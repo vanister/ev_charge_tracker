@@ -20,6 +20,7 @@
 - Use functional paradigms over imperative ones
 - Write loops as functional pipelines
 - Favor immutability and determinism over pure performance
+- Organize each file in this order: constants and static values, then public (exported) members, then private (non-exported) members
 
 ## Project Rules
 
