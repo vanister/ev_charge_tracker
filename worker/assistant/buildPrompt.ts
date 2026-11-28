@@ -9,10 +9,11 @@ const SYSTEM_PROMPTS: Record<AssistantArea, string> = {
 
 const TOOL_RESULT_CONTINUATION = 'Continue with the tool result.';
 
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+const ENTITIES: Record<string, string> = { '<': '&lt;', '>': '&gt;' };
 
+// Angle brackets are enough to stop a tag being forged. Ampersands stay as typed so names like R&D survive the round trip
 export function escapeForPrompt(text: string): string {
-  return text.replace(/[&<>]/g, (char) => ENTITIES[char]);
+  return text.replace(/[<>]/g, (char) => ENTITIES[char]);
 }
 
 function renderContext(request: AssistantRequest): string {

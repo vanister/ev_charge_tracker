@@ -15,4 +15,5 @@ coverage
 *.swp
 *.config.ts
 .DS_Store
-.envworker/worker-configuration.d.ts
+.env
+worker/worker-configuration.d.ts

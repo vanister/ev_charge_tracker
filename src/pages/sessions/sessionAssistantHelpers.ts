@@ -3,6 +3,9 @@ import type { Handle, Ref, SessionContext } from '../../../shared/assistant-cont
 import {
   LOCAL_DATE_TIME_PATTERN,
   MAX_FIND_SESSIONS_RESULTS,
+  MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
+  MAX_REFS,
   handleSchema,
   type FindSessionsArgs,
   type ProposeSessionArgs,
@@ -108,7 +111,7 @@ function issueRefs(handles: HandleMap, kind: HandleKind, entities: Entity[]) {
 
       return {
         handles: issued.handles,
-        refs: [...acc.refs, { handle: issued.handle, name: entity.name }]
+        refs: [...acc.refs, { handle: issued.handle, name: clampText(entity.name, MAX_NAME_CHARS) }]
       };
     },
     { handles, refs: [] as Ref[] }
@@ -123,6 +126,11 @@ function toLocationEntities(locations: LocationRecord[]): Entity[] {
   return locations.map((location) => ({ id: location.id, name: location.name }));
 }
 
+// The Worker rejects oversize fields, and stored names and notes have no length cap
+function clampText(text: string, max: number): string {
+  return text.slice(0, max);
+}
+
 function findName(entities: Entity[], id: string, fallback: string): string {
   return entities.find((entity) => entity.id === id)?.name ?? fallback;
 }
@@ -135,12 +143,12 @@ function toSessionSummary(
 ): SessionSummary {
   return {
     handle,
-    vehicle: findName(vehicles, session.vehicleId, UNKNOWN_VEHICLE),
-    location: findName(locations, session.locationId, UNKNOWN_LOCATION),
+    vehicle: clampText(findName(vehicles, session.vehicleId, UNKNOWN_VEHICLE), MAX_NAME_CHARS),
+    location: clampText(findName(locations, session.locationId, UNKNOWN_LOCATION), MAX_NAME_CHARS),
     energyKwh: session.energyKwh,
     ratePerKwh: session.ratePerKwh,
     chargedAt: timestampToDatetimeLocal(session.chargedAt),
-    notes: session.notes
+    notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
   };
 }
 
@@ -149,8 +157,9 @@ export function buildSessionContext(
   now: number,
   timeZone: string
 ): { context: SessionContext; handles: HandleMap } {
-  const vehicles = toVehicleEntities(input.vehicles);
-  const locations = toLocationEntities(input.locations);
+  // Only the first MAX_REFS are offered, since the Worker rejects longer lists
+  const vehicles = toVehicleEntities(input.vehicles).slice(0, MAX_REFS);
+  const locations = toLocationEntities(input.locations).slice(0, MAX_REFS);
   const vehicleRefs = issueRefs(input.handles, 'vehicle', vehicles);
   const locationRefs = issueRefs(vehicleRefs.handles, 'location', locations);
   const editingHandle = input.editing
@@ -270,6 +279,7 @@ function providedFields(args: ProposeSessionArgs): SessionField[] {
   return fieldsWhere({
     vehicleId: !!args.vehicle,
     locationId: !!args.location,
+    // A missing value is the only absent one: 0 and empty strings are real values that validation reports on
     energyKwh: args.energyKwh != null,
     // 0 is a valid rate and an empty string is not, so only a missing value counts as absent
     ratePerKwh: args.ratePerKwh != null,
@@ -287,6 +297,7 @@ function resolveCreate(args: ProposeSessionArgs, ctx: ResolveContext): Resolutio
     return clarify(ENERGY_QUESTION);
   }
 
+  // != null because a rate of 0 (free charging) is valid
   if (args.ratePerKwh != null && !isValidRate(args.ratePerKwh)) {
     return unresolved('That rate does not look right.');
   }
@@ -311,7 +322,8 @@ function resolveCreate(args: ProposeSessionArgs, ctx: ResolveContext): Resolutio
 
   const chargedAt = args.chargedAt ? parseLocalDateTime(args.chargedAt) : ctx.now;
 
-  if (chargedAt === undefined) {
+  // == null because a timestamp of 0 is a valid date
+  if (chargedAt == null) {
     return clarify(DATE_QUESTION);
   }
 
@@ -334,6 +346,7 @@ function resolveCreate(args: ProposeSessionArgs, ctx: ResolveContext): Resolutio
     defaulted: fieldsWhere({
       vehicleId: !args.vehicle,
       locationId: !args.location,
+      // == null because a rate of 0 was given and is not a default
       ratePerKwh: args.ratePerKwh == null,
       chargedAt: !args.chargedAt
     })
@@ -385,10 +398,12 @@ function resolveUpdate(args: ProposeSessionArgs, ctx: ResolveContext): Resolutio
     return clarify('What would you like to change?');
   }
 
+  // != null so a given 0 is reported as invalid instead of treated as absent
   if (args.energyKwh != null && !isPositiveNumber(args.energyKwh)) {
     return clarify(ENERGY_QUESTION);
   }
 
+  // != null because a rate of 0 (free charging) is valid
   if (args.ratePerKwh != null && !isValidRate(args.ratePerKwh)) {
     return unresolved('That rate does not look right.');
   }
@@ -424,7 +439,8 @@ function resolveUpdate(args: ProposeSessionArgs, ctx: ResolveContext): Resolutio
 
   const chargedAt = args.chargedAt ? parseLocalDateTime(args.chargedAt) : base.chargedAt;
 
-  if (chargedAt === undefined) {
+  // == null because a timestamp of 0 is a valid date
+  if (chargedAt == null) {
     return clarify(DATE_QUESTION);
   }
 
@@ -483,10 +499,6 @@ export function toProposalOutcome(resolution: Resolution, ctx: ResolveContext): 
   return { kind: 'awaiting_approval', card: buildApprovalCard(resolution, ctx) };
 }
 
-export function resolveProposal(args: ProposeSessionArgs, ctx: ResolveContext): ProposalOutcome {
-  return toProposalOutcome(resolveSessionProposal(args, ctx), ctx);
-}
-
 function resolveFilterHandle(
   handles: HandleMap,
   handle: Handle | undefined,
@@ -510,11 +522,12 @@ function resolveDateRange(
   }
 
   const start = from ? parseLocalDateTime(from) : 0;
-  const end = to ? parseLocalDateTime(to) : Number.MAX_SAFE_INTEGER;
+  const parsedTo = to ? parseLocalDateTime(to) : undefined;
+  // Inputs have minute precision, so the range runs to the end of that minute
+  const end = to ? (parsedTo == null ? undefined : parsedTo + 59_999) : Number.MAX_SAFE_INTEGER;
 
-  return start === undefined || end === undefined
-    ? failure('Invalid date range')
-    : success({ start, end });
+  // == null because 0 is a valid timestamp
+  return start == null || end == null ? failure('Invalid date range') : success({ start, end });
 }
 
 export async function runFindSessions(

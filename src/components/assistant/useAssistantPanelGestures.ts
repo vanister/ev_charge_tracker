@@ -82,7 +82,8 @@ export function useAssistantPanelGestures(options: UseAssistantPanelGesturesOpti
     const start = swipeStartRef.current;
     swipeStartRef.current = undefined;
 
-    if (start === undefined || event.clientY - start <= ASSISTANT_SWIPE_CLOSE_PX) {
+    // == null because a pointer at the very top of the screen reports 0, which is a real position
+    if (start == null || event.clientY - start <= ASSISTANT_SWIPE_CLOSE_PX) {
       return;
     }
 

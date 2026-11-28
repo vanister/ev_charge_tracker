@@ -27,8 +27,15 @@ export function useSessions() {
 
         if (filters?.vehicleId && filters?.locationId) {
           const allSessions = await query.reverse().toArray();
+          const { dateRange } = filters;
+
           return success(
-            allSessions.filter((s) => s.vehicleId === filters.vehicleId && s.locationId === filters.locationId)
+            allSessions.filter(
+              (s) =>
+                s.vehicleId === filters.vehicleId &&
+                s.locationId === filters.locationId &&
+                (!dateRange || (s.chargedAt >= dateRange.start && s.chargedAt <= dateRange.end))
+            )
           );
         }
 

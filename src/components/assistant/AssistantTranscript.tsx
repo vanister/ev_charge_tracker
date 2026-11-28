@@ -24,7 +24,7 @@ export function AssistantTranscript() {
         >
           <p
             className={clsx(
-              'max-w-[85%] rounded-2xl px-3 py-2 text-sm',
+              'max-w-[85%] rounded-2xl px-3 py-2 text-sm break-words',
               entry.role === 'user' && 'bg-primary text-white',
               entry.role === 'assistant' && 'bg-background text-body',
               entry.role === 'notice' && 'text-body-secondary italic'

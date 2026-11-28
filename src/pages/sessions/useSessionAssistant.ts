@@ -243,7 +243,9 @@ export function useSessionAssistant(options: UseSessionAssistantOptions) {
     const openInForm = (card: ApprovalCard) => {
       const editId = card.action === 'update' ? card.session.sessionId : undefined;
 
+      // Replaces the entry the open panel pushed, so Back does not land on a panel that is gone
       latestRef.current.navigate(editId ? `/sessions/${editId}/edit` : '/sessions/add', {
+        replace: true,
         state: { assistantDraft: card.session }
       });
     };

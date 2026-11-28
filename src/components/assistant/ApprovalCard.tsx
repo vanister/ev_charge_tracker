@@ -21,8 +21,12 @@ export function ApprovalCard({ entry }: ApprovalCardProps) {
 
   const handleSave = async () => {
     setIsBusy(true);
-    await approve(entry.id);
-    setIsBusy(false);
+
+    try {
+      await approve(entry.id);
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (

@@ -8,9 +8,9 @@ export const MAX_MESSAGE_CHARS = 500;
 
 // Assistant replies can be longer than a user message, but the history sent back stays bounded
 const MAX_ASSISTANT_TEXT_CHARS = 4000;
-const MAX_REFS = 50;
-const MAX_NAME_CHARS = 100;
-const MAX_NOTES_CHARS = 200;
+export const MAX_REFS = 50;
+export const MAX_NAME_CHARS = 100;
+export const MAX_NOTES_CHARS = 200;
 
 export const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 

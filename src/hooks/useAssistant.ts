@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AssistantRequest, Turn } from '../../shared/assistant-contracts';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
 import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_MAX_FOLLOW_UPS } from '../constants';
@@ -16,6 +16,8 @@ import type {
 } from '../types/assistant-types';
 import { streamAssistant } from '../utilities/assistantClient';
 import { useImmerState } from './useImmerState';
+
+type StreamOutcome = { failed: boolean; toolCall?: ToolCallEvent };
 
 export function useAssistant(
   scope: AssistantScope | undefined,
@@ -98,10 +100,11 @@ export function useAssistant(
       currentScope: AssistantScope,
       request: AssistantRequest,
       signal: AbortSignal
-    ): Promise<ToolCallEvent | undefined> => {
+    ): Promise<StreamOutcome> => {
       let textEntryId: string | undefined;
       let pendingText = '';
       let toolCall: ToolCallEvent | undefined;
+      let hasTerminalEvent = false;
 
       // Streamed text joins the history once complete, so turns stay in the order they happened
       const flushText = () => {
@@ -121,13 +124,13 @@ export function useAssistant(
 
       for await (const result of streamAssistant(request, fetch, signal)) {
         if (signal.aborted) {
-          return undefined;
+          return { failed: false };
         }
 
         if (!result.success) {
           flushText();
           addNotice(ASSISTANT_DEFAULT_ERROR_NOTICE);
-          return undefined;
+          return { failed: true };
         }
 
         const event = result.data;
@@ -154,6 +157,11 @@ export function useAssistant(
 
         if (event.type === 'tool_call') {
           toolCall = event;
+          hasTerminalEvent = true;
+        }
+
+        if (event.type === 'done') {
+          hasTerminalEvent = true;
         }
 
         if (event.type === 'error') {
@@ -164,12 +172,24 @@ export function useAssistant(
             onDisabledRef.current();
           }
 
-          return undefined;
+          return { failed: true };
         }
       }
 
+      // An aborted stream ends without an event, and its late text must not reach a conversation that was reset
+      if (signal.aborted) {
+        return { failed: false };
+      }
+
       flushText();
-      return toolCall;
+
+      // A stream that closes without done, error or a tool call was cut short, so the reply cannot be trusted as complete
+      if (!hasTerminalEvent) {
+        addNotice(ASSISTANT_DEFAULT_ERROR_NOTICE);
+        return { failed: true };
+      }
+
+      return { failed: false, toolCall };
     },
     [addEntry, appendText, pushTurn]
   );
@@ -236,22 +256,42 @@ export function useAssistant(
         history: capHistory(historyRef.current),
         context: currentScope.buildContext()
       };
+      const turnsBeforeSend = historyRef.current.length;
       pushTurn({ role: 'user', text: message });
+
+      // A failed send leaves no assistant turn, so its user turn is dropped to keep the history alternating
+      const rollBack = () => {
+        historyRef.current = historyRef.current.slice(0, turnsBeforeSend);
+      };
 
       try {
         for (let followUps = 0; request; followUps += 1) {
-          const toolCall = await consumeStream(currentScope, request, signal);
+          const outcome = await consumeStream(currentScope, request, signal);
 
-          if (!toolCall || signal.aborted) {
+          if (signal.aborted) {
+            break;
+          }
+
+          if (outcome.failed) {
+            rollBack();
+            break;
+          }
+
+          if (!outcome.toolCall) {
             break;
           }
 
           if (followUps >= ASSISTANT_MAX_FOLLOW_UPS) {
             addEntry(createEntry('notice', ASSISTANT_DEFAULT_ERROR_NOTICE));
+            rollBack();
             break;
           }
 
-          request = await buildFollowUp(currentScope, toolCall, signal);
+          request = await buildFollowUp(currentScope, outcome.toolCall, signal);
+
+          if (!request && !signal.aborted) {
+            rollBack();
+          }
         }
       } catch {
         if (!signal.aborted) {
@@ -313,5 +353,8 @@ export function useAssistant(
     setTranscript([]);
   }, [abortRequest, setTranscript]);
 
-  return { transcript, isSending, send, approve, discard, openInForm, reset };
+  return useMemo(
+    () => ({ transcript, isSending, send, approve, discard, openInForm, reset }),
+    [transcript, isSending, send, approve, discard, openInForm, reset]
+  );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { AssistantContext } from '../contexts/AssistantContext';
 import { useAssistant } from '../hooks/useAssistant';
 import type { AssistantScope } from '../types/assistant-types';
@@ -20,10 +20,15 @@ export function AssistantProvider({ children }: AssistantProviderProps) {
 
   // Done in handlers rather than effects, because StrictMode runs effects twice and would push twice
   const open = useCallback(() => {
+    // A second open would stack a second history entry for the same panel
+    if (isOpen) {
+      return;
+    }
+
     setIsOpen(true);
     setCollapsed(false);
     pushPanelEntry();
-  }, []);
+  }, [isOpen]);
 
   const close = useCallback(() => {
     setIsOpen(false);
@@ -37,22 +42,21 @@ export function AssistantProvider({ children }: AssistantProviderProps) {
     setIsOpen(false);
   }, []);
 
-  return (
-    <AssistantContext.Provider
-      value={{
-        ...assistant,
-        isOpen,
-        isCollapsed,
-        isDisabled,
-        scope,
-        open,
-        close,
-        setCollapsed,
-        registerScope,
-        clearScope
-      }}
-    >
-      {children}
-    </AssistantContext.Provider>
+  const value = useMemo(
+    () => ({
+      ...assistant,
+      isOpen,
+      isCollapsed,
+      isDisabled,
+      scope,
+      open,
+      close,
+      setCollapsed,
+      registerScope,
+      clearScope
+    }),
+    [assistant, isOpen, isCollapsed, isDisabled, scope, open, close, registerScope, clearScope]
   );
+
+  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
 }
