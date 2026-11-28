@@ -1,6 +1,6 @@
 # EV Charge Tracker
 
-An offline, mobile-optimized Progressive Web App for tracking electric vehicle charging sessions. All data is stored locally on your device using IndexedDB. No internet connection required after installation.
+An offline, mobile-optimized Progressive Web App for tracking electric vehicle charging sessions. All data is stored locally on your device using IndexedDB. No internet connection required after installation, except for the optional assistant.
 
 **Live app**: [EV Charge Tracker](https://evchargetracker.vanister.workers.dev)
 
@@ -14,6 +14,7 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 - Maintenance record tracking per vehicle
 - Dashboard with stats, charts, and gas cost comparison
 - Filterable session list with persistent filter state
+- Optional assistant on the session pages: add or edit a session by typing a sentence (online only, uses Cloudflare Workers AI)
 - Backup and restore data to JSON with configurable reminders
 - Dark/light/system theme support
 - Installable as a standalone app from the browser
@@ -26,7 +27,8 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 - [Dexie.js](https://dexie.org/) (IndexedDB)
 - [Zod](https://zod.dev/) (schema validation)
 - [Tailwind CSS v4](https://tailwindcss.com/)
-- [Cloudflare Workers](https://developers.cloudflare.com/workers/) (deployment)
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/) (deployment and the assistant API)
+- [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) (the assistant's model)
 
 ## Getting Started
 
@@ -43,11 +45,21 @@ npm ci
 npm run dev
 ```
 
+The app runs fully in `npm run dev` without a Cloudflare account. The assistant's model only runs on Cloudflare, so to try it locally:
+
+```bash
+cp .dev.vars.example .dev.vars
+npx wrangler login
+REMOTE_BINDINGS=true npm run dev
+```
+
+`.dev.vars` is gitignored. It holds the kill switch (`ASSISTANT_ENABLED`) and the optional assistant settings, which fall back to defaults when unset. Never commit real values.
+
 ### Build and Deploy
 
 ```bash
 npm run build
-npm run preview   # local preview (requires Wrangler and `wrangler login`, the assistant's AI binding runs remotely)
+npm run preview   # local preview of the production build (requires `wrangler login` for the assistant)
 npm run deploy    # deploy to Cloudflare Workers
 ```
 

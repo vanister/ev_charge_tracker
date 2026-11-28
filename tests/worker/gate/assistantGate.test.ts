@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assistantGate } from '../../../worker/gate/assistantGate';
+import type { Env } from '../../../worker/worker-types';
 
 type FakeEnvOptions = { enabled?: string; allowed?: boolean; onLimit?: (key: string) => void };
 
@@ -23,15 +24,26 @@ function request(ip?: string): Request {
 }
 
 describe('assistantGate', () => {
-  it('refuses with disabled when the kill switch is off, without touching the limiter', async () => {
-    let limiterCalls = 0;
-    const outcome = await assistantGate(
-      request('1.2.3.4'),
-      fakeEnv({ enabled: 'false', onLimit: () => (limiterCalls += 1) })
-    );
+  it('refuses with disabled when the kill switch is off or missing, without touching the limiter', async () => {
+    const keys: string[] = [];
+    const onLimit = (key: string) => keys.push(key);
 
-    expect(outcome).toEqual({ pass: false, code: 'disabled' });
-    expect(limiterCalls).toBe(0);
+    expect(await assistantGate(request('1.2.3.4'), fakeEnv({ enabled: 'false', onLimit }))).toEqual(
+      {
+        pass: false,
+        code: 'disabled'
+      }
+    );
+    expect(
+      await assistantGate(request('1.2.3.4'), {
+        ...fakeEnv({ onLimit }),
+        ASSISTANT_ENABLED: undefined
+      })
+    ).toEqual({
+      pass: false,
+      code: 'disabled'
+    });
+    expect(keys).toEqual([]);
   });
 
   it('refuses with rate_limited when the limiter says no', async () => {

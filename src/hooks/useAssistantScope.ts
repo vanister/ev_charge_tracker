@@ -1,16 +1,14 @@
 import { useEffect } from 'react';
-import type { AssistantScope } from '../types/assistant-types';
+import type { AssistantScope } from '../contexts/AssistantContext';
 import { useAssistantContext } from './useAssistantContext';
 
-export function useAssistantScope(scope: AssistantScope | undefined) {
+export function useAssistantScope(scope: AssistantScope) {
   const { registerScope, clearScope } = useAssistantContext();
 
   useEffect(() => {
-    if (scope) {
-      registerScope(scope);
-    }
+    registerScope(scope);
   }, [scope, registerScope]);
 
-  // Separate from registering so a refreshed scope does not close the panel in between
+  // Separate from registering so a refreshed scope does not end the conversation in between
   useEffect(() => clearScope, [clearScope]);
 }

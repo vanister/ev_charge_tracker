@@ -16,4 +16,3 @@ coverage
 *.config.ts
 .DS_Store
 .env
-worker/worker-configuration.d.ts

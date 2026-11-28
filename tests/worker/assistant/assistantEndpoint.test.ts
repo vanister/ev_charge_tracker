@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssistantEvent, AssistantRequest } from '../../../shared/assistant-contracts';
-import { MAX_REQUEST_BYTES } from '../../../worker/assistant/assistantLimits';
+import type { AssistantRequest } from '../../../shared/assistant-contracts';
 import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
-import type { ModelChunk, ModelClient, ModelInput } from '../../../worker/assistant/modelClient';
+import type { ModelClient, ModelInput, ModelResult } from '../../../worker/assistant/modelClient';
+import type { Env } from '../../../worker/worker-types';
 
 const REQUEST: AssistantRequest = {
   area: 'sessions',
@@ -11,21 +11,24 @@ const REQUEST: AssistantRequest = {
   context: { now: '2026-11-28T09:30', timeZone: 'UTC', mode: 'add', vehicles: [], locations: [] }
 };
 
-function fakeEnv(enabled = 'true'): Env {
+function fakeEnv(vars: Partial<Env> = {}): Env {
   return {
-    ASSISTANT_ENABLED: enabled,
-    ASSISTANT_RATE_LIMIT: { limit: async () => ({ success: true }) }
+    ASSISTANT_ENABLED: 'true',
+    ASSISTANT_RATE_LIMIT: { limit: async () => ({ success: true }) },
+    ...vars
   } as unknown as Env;
 }
 
-function fakeModel(chunks: ModelChunk[], onInput?: (input: ModelInput) => void): ModelClient {
+function fakeModel(result: ModelResult, onInput?: (input: ModelInput) => void): ModelClient {
   return {
-    async *stream(input) {
+    complete: async (input) => {
       onInput?.(input);
-      yield* chunks;
+      return result;
     }
   };
 }
+
+const OK_MODEL = fakeModel({ success: true, data: { text: 'Hello', toolCalls: [] } });
 
 function post(body: unknown, init: RequestInit = {}): Request {
   return new Request('https://example.test/api/assistant', {
@@ -33,15 +36,6 @@ function post(body: unknown, init: RequestInit = {}): Request {
     body: typeof body === 'string' ? body : JSON.stringify(body),
     ...init
   });
-}
-
-async function readEvents(response: Response): Promise<AssistantEvent[]> {
-  const text = await response.text();
-
-  return text
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
 }
 
 describe('handleAssistantRequest', () => {
@@ -55,61 +49,77 @@ describe('handleAssistantRequest', () => {
     logSpy.mockRestore();
   });
 
-  it('streams ndjson events for a happy path with no caching', async () => {
+  it('returns one JSON response with no caching for a proposal', async () => {
     let modelInput: ModelInput | undefined;
     const model = fakeModel(
-      [
-        { kind: 'text', text: 'Logging it.' },
-        { kind: 'tool_call', name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }
-      ],
+      {
+        success: true,
+        data: {
+          text: '',
+          toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
+        }
+      },
       (input) => (modelInput = input)
     );
 
     const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
 
     expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('application/x-ndjson');
+    expect(response.headers.get('Content-Type')).toContain('application/json');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(await readEvents(response)).toEqual([
-      { type: 'text_delta', text: 'Logging it.' },
-      {
-        type: 'proposal',
-        area: 'sessions',
-        tool: 'proposeSession',
-        args: { action: 'create', energyKwh: 30 }
-      },
-      { type: 'done' }
-    ]);
-    expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession', 'findSessions']);
-    expect(modelInput?.messages.at(-1)?.content).toContain('secret message text');
+    expect(await response.json()).toEqual({
+      type: 'proposal',
+      area: 'sessions',
+      tool: 'proposeSession',
+      args: { action: 'create', energyKwh: 30 }
+    });
+    expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
+    expect(modelInput?.maxTokens).toBe(512);
   });
 
-  it('returns a single disabled error without calling the model', async () => {
-    let called = false;
-    const model = fakeModel([], () => (called = true));
-    const response = await handleAssistantRequest(post(REQUEST), fakeEnv('false'), { model });
+  it('uses the optional env values when set', async () => {
+    let modelInput: ModelInput | undefined;
+    const model = fakeModel(
+      { success: true, data: { text: 'ok', toolCalls: [] } },
+      (input) => (modelInput = input)
+    );
 
-    expect(response.status).toBe(200);
-    expect(await readEvents(response)).toEqual([
-      expect.objectContaining({ type: 'error', code: 'disabled' })
-    ]);
+    await handleAssistantRequest(post(REQUEST), fakeEnv({ ASSISTANT_MAX_OUTPUT_TOKENS: '128' }), {
+      model
+    });
+
+    expect(modelInput?.maxTokens).toBe(128);
+  });
+
+  it('returns disabled without calling the model', async () => {
+    let called = false;
+    const model = fakeModel(
+      { success: true, data: { text: 'x', toolCalls: [] } },
+      () => (called = true)
+    );
+    const response = await handleAssistantRequest(
+      post(REQUEST),
+      fakeEnv({ ASSISTANT_ENABLED: 'false' }),
+      { model }
+    );
+
+    expect(await response.json()).toMatchObject({ type: 'error', code: 'disabled' });
     expect(called).toBe(false);
   });
 
   it('rejects an oversize body by declared length and by actual size', async () => {
-    const declared = post(REQUEST, { headers: { 'Content-Length': `${MAX_REQUEST_BYTES + 1}` } });
-    const actual = post(`${' '.repeat(MAX_REQUEST_BYTES + 1)}{}`);
+    const env = fakeEnv({ ASSISTANT_MAX_REQUEST_BYTES: '1000' });
+    const declared = post(REQUEST, { headers: { 'Content-Length': '1001' } });
+    const actual = post(`${' '.repeat(1001)}{}`);
 
     for (const request of [declared, actual]) {
-      const response = await handleAssistantRequest(request, fakeEnv(), { model: fakeModel([]) });
+      const response = await handleAssistantRequest(request, env, { model: OK_MODEL });
 
-      expect(await readEvents(response)).toEqual([
-        expect.objectContaining({ code: 'invalid_request' })
-      ]);
+      expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
     }
   });
 
-  it('rejects bad json, bad shapes, long messages and empty requests', async () => {
+  it('rejects bad json, bad shapes, long messages and a missing message', async () => {
     const bodies = [
       '{not json',
       { ...REQUEST, area: 'vehicles' },
@@ -118,14 +128,17 @@ describe('handleAssistantRequest', () => {
     ];
 
     for (const body of bodies) {
-      const response = await handleAssistantRequest(post(body), fakeEnv(), {
-        model: fakeModel([])
-      });
+      const response = await handleAssistantRequest(post(body), fakeEnv(), { model: OK_MODEL });
 
-      expect(await readEvents(response)).toEqual([
-        expect.objectContaining({ type: 'error', code: 'invalid_request' })
-      ]);
+      expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
     }
+  });
+
+  it('maps a model failure to its error code', async () => {
+    const model = fakeModel({ success: false, error: 'quota' });
+    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+
+    expect(await response.json()).toMatchObject({ type: 'error', code: 'quota_exhausted' });
   });
 
   it('answers a wrong method with 405', async () => {
@@ -133,38 +146,25 @@ describe('handleAssistantRequest', () => {
       new Request('https://example.test/api/assistant'),
       fakeEnv(),
       {
-        model: fakeModel([])
+        model: OK_MODEL
       }
     );
 
     expect(response.status).toBe(405);
   });
 
-  it('turns a throwing model into a model error event', async () => {
-    const model: ModelClient = {
-      // eslint-disable-next-line require-yield
-      async *stream() {
-        throw new Error('boom');
+  it('logs the outcome and versions once and never the message content', async () => {
+    const model = fakeModel({
+      success: true,
+      data: {
+        text: '',
+        toolCalls: [
+          { name: 'proposeSession', rawArgs: '{"action":"create","notes":"private note"}' }
+        ]
       }
-    };
+    });
 
-    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
-
-    expect(await readEvents(response)).toEqual([
-      expect.objectContaining({ type: 'error', code: 'model_error' })
-    ]);
-  });
-
-  it('logs counts and versions once per request and never the message content', async () => {
-    const model = fakeModel([
-      {
-        kind: 'tool_call',
-        name: 'proposeSession',
-        rawArgs: '{"action":"create","energyKwh":30,"notes":"private note"}'
-      }
-    ]);
-
-    await readEvents(await handleAssistantRequest(post(REQUEST), fakeEnv(), { model }));
+    await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
 
     expect(logSpy).toHaveBeenCalledTimes(1);
 
@@ -172,9 +172,8 @@ describe('handleAssistantRequest', () => {
 
     expect(JSON.parse(line)).toMatchObject({
       area: 'sessions',
-      outcome: 'ok',
-      proposals: 1,
-      toolCalls: 0
+      outcome: 'proposal',
+      model: '@cf/google/gemma-4-26b-a4b-it'
     });
     expect(JSON.parse(line)).toHaveProperty('promptVersion');
     expect(JSON.parse(line)).toHaveProperty('toolsVersion');

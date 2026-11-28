@@ -1,4 +1,4 @@
-import type { Success, Failure } from '../types/shared-types';
+import type { Failure, Success } from './result-types';
 
 export function success(): Success<void>;
 export function success<T>(data: T): Success<T>;

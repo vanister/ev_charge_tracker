@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { SessionFormData } from './session-types';
-import { parseAssistantDraft, toSessionFormPatch } from './sessionAssistantHelpers';
+import { parseAssistantDraft, toSessionFormPatch } from './sessionAssistantForm';
 
 type UseAssistantDraftOptions = {
   // Only once the form has finished loading, or its own defaults would overwrite the draft

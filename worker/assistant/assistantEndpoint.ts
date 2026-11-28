@@ -1,128 +1,104 @@
-import type { AssistantArea, AssistantEvent, ErrorCode } from '../../shared/assistant-contracts';
-import { assistantRequestSchema } from '../../shared/assistant-tools';
-import type { Result } from '../../src/types/shared-types';
-import { failure, success } from '../../src/utilities/resultUtils';
+import type { AssistantArea, AssistantResponse } from '../../shared/assistant-contracts';
+import {
+  assistantRequestSchema,
+  TOOLS_VERSION,
+  type ErrorCode
+} from '../../shared/assistant-tools';
+import type { Result } from '../../shared/result-types';
+import { failure, success } from '../../shared/resultUtils';
 import { assistantGate } from '../gate/assistantGate';
 import { getToolsForArea, toModelTools } from '../tools/toolRegistry';
-import {
-  MAX_OUTPUT_TOKENS,
-  MAX_REQUEST_BYTES,
-  MODEL_NAME,
-  PROMPT_VERSION,
-  TOOLS_VERSION
-} from './assistantLimits';
+import type { Env } from '../worker-types';
+import { PROMPT_VERSION, readAssistantConfig } from './assistantConfig';
+import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
-import { createErrorEvent } from './errorEvents';
 import { parseJson } from './jsonUtils';
-import type { ModelClient } from './modelClient';
-import { normalizeStream } from './normalizeStream';
+import type { ModelClient, ModelErrorKind } from './modelClient';
 
 type AssistantDeps = { model: ModelClient };
 
-type LogStats = { proposals: number; toolCalls: number; outcome: string };
+type Handled = { area: AssistantArea | 'unknown'; model: string; response: AssistantResponse };
 
-const NDJSON_HEADERS = {
-  'Content-Type': 'application/x-ndjson',
-  'Cache-Control': 'no-store'
+const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
+
+const MODEL_ERROR_CODES: Record<ModelErrorKind, ErrorCode> = {
+  quota: 'quota_exhausted',
+  capacity: 'unavailable',
+  model: 'model_error'
 };
 
-const encoder = new TextEncoder();
-
-function isTerminalEvent(event: AssistantEvent): boolean {
-  return event.type === 'done' || event.type === 'error' || event.type === 'tool_call';
-}
-
-function updateStats(stats: LogStats, event: AssistantEvent): LogStats {
-  switch (event.type) {
-    case 'proposal':
-      return { ...stats, proposals: stats.proposals + 1 };
-    case 'tool_call':
-      return { ...stats, toolCalls: stats.toolCalls + 1, outcome: 'tool_call' };
-    case 'error':
-      return { ...stats, outcome: event.code };
-    case 'done':
-      return { ...stats, outcome: 'ok' };
-    default:
-      return stats;
+// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape to handle
+export async function handleAssistantRequest(
+  request: Request,
+  env: Env,
+  deps: AssistantDeps
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return Response.json(
+      { error: 'Method not allowed' },
+      { status: 405, headers: { Allow: 'POST' } }
+    );
   }
+
+  const handled = await handleRequest(request, env, deps);
+
+  logRequest(handled);
+
+  return Response.json(handled.response, { headers: RESPONSE_HEADERS });
 }
 
-// Only counts and versions are logged, never message text, history, context or tool arguments
-function logRequest(area: AssistantArea | 'unknown', stats: LogStats): void {
+async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
+  const config = readAssistantConfig(env);
+  const gate = await assistantGate(request, env);
+
+  if (!gate.pass) {
+    return { area: 'unknown', model: config.model, response: createErrorResponse(gate.code) };
+  }
+
+  const body = await readBodyWithLimit(request, config.maxRequestBytes);
+  const json = body.success ? parseJson(body.data) : body;
+  const parsed = json.success ? assistantRequestSchema.safeParse(json.data) : undefined;
+
+  if (!parsed?.success) {
+    return {
+      area: 'unknown',
+      model: config.model,
+      response: createErrorResponse('invalid_request')
+    };
+  }
+
+  const tools = getToolsForArea(parsed.data.area);
+  const result = await deps.model.complete({
+    messages: buildPrompt(parsed.data),
+    tools: toModelTools(tools),
+    maxTokens: config.maxOutputTokens
+  });
+
+  return {
+    area: parsed.data.area,
+    model: config.model,
+    response: result.success
+      ? toAssistantResponse(result.data, tools)
+      : createErrorResponse(MODEL_ERROR_CODES[result.error])
+  };
+}
+
+// Only the outcome and versions are logged, never message text, history, context or tool arguments
+function logRequest(handled: Handled): void {
+  const { response } = handled;
+
   console.log(
     JSON.stringify({
-      area,
-      outcome: stats.outcome,
-      proposals: stats.proposals,
-      toolCalls: stats.toolCalls,
+      area: handled.area,
+      outcome: response.type === 'error' ? response.code : response.type,
       promptVersion: PROMPT_VERSION,
       toolsVersion: TOOLS_VERSION,
-      model: MODEL_NAME
+      model: handled.model
     })
   );
 }
 
-function eventsToResponse(
-  events: AsyncGenerator<AssistantEvent>,
-  area: AssistantArea | 'unknown'
-): Response {
-  let stats: LogStats = { proposals: 0, toolCalls: 0, outcome: 'ended' };
-  let isLogged = false;
-
-  const finish = (): void => {
-    if (isLogged) {
-      return;
-    }
-
-    isLogged = true;
-    logRequest(area, stats);
-  };
-
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const next = await events.next();
-
-        if (next.done) {
-          finish();
-          controller.close();
-          return;
-        }
-
-        stats = updateStats(stats, next.value);
-        controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
-
-        if (isTerminalEvent(next.value)) {
-          // The generator's own end is not needed once a terminal event is out
-          await events.return(undefined);
-          finish();
-          controller.close();
-        }
-      } catch {
-        stats = updateStats(stats, createErrorEvent('model_error'));
-        controller.enqueue(encoder.encode(`${JSON.stringify(createErrorEvent('model_error'))}\n`));
-        finish();
-        controller.close();
-      }
-    },
-    async cancel() {
-      stats = { ...stats, outcome: 'cancelled' };
-      await events.return(undefined);
-      finish();
-    }
-  });
-
-  return new Response(body, { status: 200, headers: NDJSON_HEADERS });
-}
-
-async function* singleEvent(event: AssistantEvent): AsyncGenerator<AssistantEvent> {
-  yield event;
-}
-
-function errorResponse(code: ErrorCode, area: AssistantArea | 'unknown' = 'unknown'): Response {
-  return eventsToResponse(singleEvent(createErrorEvent(code)), area);
-}
-
+// Reads the stream with a running count, since Content-Length can be missing or wrong
 async function readBodyWithLimit(request: Request, maxBytes: number): Promise<Result<string>> {
   const declaredLength = +(request.headers.get('Content-Length') || 0);
 
@@ -156,47 +132,4 @@ async function readBodyWithLimit(request: Request, maxBytes: number): Promise<Re
   }
 
   return success(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-}
-
-export async function handleAssistantRequest(
-  request: Request,
-  env: Env,
-  deps: AssistantDeps
-): Promise<Response> {
-  if (request.method !== 'POST') {
-    return Response.json(
-      { error: 'Method not allowed' },
-      { status: 405, headers: { Allow: 'POST' } }
-    );
-  }
-
-  // Runs before the body is read so a refused request costs almost nothing
-  const gate = await assistantGate(request, env);
-
-  if (!gate.pass) {
-    return errorResponse(gate.code);
-  }
-
-  const body = await readBodyWithLimit(request, MAX_REQUEST_BYTES);
-  const json = body.success ? parseJson(body.data) : body;
-
-  if (!json.success) {
-    return errorResponse('invalid_request');
-  }
-
-  const parsed = assistantRequestSchema.safeParse(json.data);
-
-  // A request needs either new user text or the result of a tool call
-  if (!parsed.success || (!parsed.data.message && !parsed.data.toolResult)) {
-    return errorResponse('invalid_request');
-  }
-
-  const tools = getToolsForArea(parsed.data.area);
-  const chunks = deps.model.stream({
-    messages: buildPrompt(parsed.data),
-    tools: toModelTools(tools),
-    maxTokens: MAX_OUTPUT_TOKENS
-  });
-
-  return eventsToResponse(normalizeStream(chunks, tools), parsed.data.area);
 }

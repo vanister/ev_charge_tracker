@@ -1,32 +1,14 @@
 import type { ZodIssue } from 'zod';
 import type { ToolDefinition } from '../../shared/assistant-tools';
-import type { Result } from '../../src/types/shared-types';
-import { failure, success } from '../../src/utilities/resultUtils';
+import type { Result } from '../../shared/result-types';
+import { failure, success } from '../../shared/resultUtils';
 import { parseJson } from './jsonUtils';
 
 // Required fields cannot be dropped, so a bad value in one makes the whole call unusable
 const REQUIRED_FIELDS = ['action'];
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-function collectInvalidKeys(issues: ZodIssue[]): string[] {
-  return issues.flatMap((issue) => {
-    if (issue.code === 'unrecognized_keys') {
-      return issue.keys;
-    }
-
-    return typeof issue.path[0] === 'string' ? [issue.path[0]] : [];
-  });
-}
-
-function omitKeys(value: Record<string, unknown>, keys: string[]): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
-}
-
 export function validateToolArgs(tool: ToolDefinition, rawArgs: string): Result<unknown> {
-  // A tool with no arguments is streamed as an empty string
+  // A tool with no arguments can arrive as an empty string
   const json = parseJson(rawArgs.trim() || '{}');
 
   if (!json.success || !isPlainObject(json.data)) {
@@ -54,4 +36,22 @@ export function validateToolArgs(tool: ToolDefinition, rawArgs: string): Result<
   const second = tool.argsSchema.safeParse(cleaned);
 
   return second.success ? success(second.data) : failure('Tool arguments are not usable');
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function collectInvalidKeys(issues: ZodIssue[]): string[] {
+  return issues.flatMap((issue) => {
+    if (issue.code === 'unrecognized_keys') {
+      return issue.keys;
+    }
+
+    return typeof issue.path[0] === 'string' ? [issue.path[0]] : [];
+  });
+}
+
+function omitKeys(value: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
 }

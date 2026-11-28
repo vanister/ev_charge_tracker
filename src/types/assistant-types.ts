@@ -1,37 +1,32 @@
-import type {
-  AssistantArea,
-  AssistantEvent,
-  SessionContext,
-  ToolResult
-} from '../../shared/assistant-contracts';
-import type { Result } from './shared-types';
+import type { ChargingSessionRecord } from '../data/data-types';
 
-export type ProposalEvent = Extract<AssistantEvent, { type: 'proposal' }>;
-export type ToolCallEvent = Extract<AssistantEvent, { type: 'tool_call' }>;
+export type AssistantMode = 'list' | 'add' | 'edit';
 
-export type ResolvedSession = {
+export type AssistantPanelSize = 'half' | 'full';
+
+// The fields a chat can set; cost is derived and gas price and odometer stay with the form
+export type ResolvedSession = Omit<
+  ChargingSessionRecord,
+  'id' | 'costCents' | 'gasPriceCents' | 'odometer'
+> & {
   sessionId?: string;
-  vehicleId: string;
-  locationId: string;
-  energyKwh: number;
-  ratePerKwh: number;
-  chargedAt: number;
-  notes?: string;
 };
+
+export type SessionField = keyof ResolvedSession;
 
 export type ApprovalCard = {
   action: 'create' | 'update';
   session: ResolvedSession;
-  display: {
-    vehicle: string;
-    location: string;
-    energy: string;
-    rate: string;
-    chargedAt: string;
-    notes?: string;
-  };
+  // Display text keyed by the same fields as the session it describes
+  display: Partial<Record<SessionField, string>>;
   // Fields the assistant filled in on its own, so the user can spot them before saving
-  defaulted: (keyof ResolvedSession)[];
+  defaulted: SessionField[];
+};
+
+export type ApprovalRow = {
+  label: string;
+  value: string;
+  isDefaulted: boolean;
 };
 
 export type ProposalOutcome =
@@ -40,33 +35,18 @@ export type ProposalOutcome =
   | { kind: 'needs_clarification'; question: string }
   | { kind: 'rejected'; reason: string };
 
-export type AssistantScope = {
-  area: AssistantArea;
-  mode: 'list' | 'add' | 'edit';
-  sessionId?: string;
-  buildContext: () => SessionContext;
-  runTool: (call: ToolCallEvent) => Promise<Result<ToolResult>>;
-  onProposal: (proposal: ProposalEvent) => ProposalOutcome;
-  approve: (card: ApprovalCard) => Promise<Result<void>>;
-  openInForm: (card: ApprovalCard) => void;
-};
-
-export type TranscriptEntry = {
+export type AssistantMessage = {
   id: string;
   role: 'user' | 'assistant' | 'notice';
   text: string;
   card?: ApprovalCard;
   cardState?: 'pending' | 'saved' | 'discarded';
-  // Lets the panel collapse when an outcome needs the page underneath to be seen
-  outcomeKind?: ProposalOutcome['kind'];
 };
 
-export type UseAssistantResult = {
-  transcript: TranscriptEntry[];
-  isSending: boolean;
-  send: (text: string) => Promise<void>;
-  approve: (entryId: string) => Promise<void>;
-  discard: (entryId: string) => void;
-  openInForm: (entryId: string) => void;
-  reset: () => void;
+// What one round trip adds to the conversation
+export type AssistantReply = {
+  message?: AssistantMessage;
+  assistantTurn?: string;
+  isDisabled: boolean;
+  shouldShrinkPanel: boolean;
 };

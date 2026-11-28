@@ -1,108 +1,56 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addToolFragment,
   classifyAiError,
   createWorkersAiClient,
-  flushToolCalls,
-  parseWorkersAiChunk,
-  type ModelChunk,
-  type ModelInput,
-  type ToolCallState
+  parseWorkersAiResponse,
+  type ModelInput
 } from '../../../worker/assistant/modelClient';
-import { SAMPLE_STREAM } from '../__fixtures__/workersAiStream';
 
-const INPUT: ModelInput = { messages: [], tools: [], maxTokens: 10 };
+const INPUT: ModelInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
 
-function fakeAi(response: unknown): Ai {
-  return { run: async () => response } as unknown as Ai;
-}
+describe('parseWorkersAiResponse', () => {
+  it('reads the documented response and tool_calls shape', () => {
+    const raw = {
+      response: 'Logging it.',
+      tool_calls: [{ name: 'proposeSession', arguments: { action: 'create' } }]
+    };
 
-function toStream(text: string, chunkSize = 17): ReadableStream<Uint8Array> {
-  const bytes = new TextEncoder().encode(text);
-  const slices = Array.from({ length: Math.ceil(bytes.length / chunkSize) }, (_, i) =>
-    bytes.slice(i * chunkSize, (i + 1) * chunkSize)
-  );
-
-  return new ReadableStream({
-    start(controller) {
-      slices.forEach((slice) => controller.enqueue(slice));
-      controller.close();
-    }
-  });
-}
-
-async function collect(iterable: AsyncIterable<ModelChunk>): Promise<ModelChunk[]> {
-  const chunks: ModelChunk[] = [];
-
-  for await (const chunk of iterable) {
-    chunks.push(chunk);
-  }
-
-  return chunks;
-}
-
-describe('parseWorkersAiChunk', () => {
-  it('parses a text delta', () => {
-    const line = 'data: {"choices":[{"index":0,"delta":{"content":"Hello"}}]}';
-
-    expect(parseWorkersAiChunk(line)).toEqual([{ kind: 'text', text: 'Hello' }]);
-  });
-
-  it('parses a tool call fragment', () => {
-    const line =
-      'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"name":"findSessions","arguments":"{}"}}]}}]}';
-
-    expect(parseWorkersAiChunk(line)).toEqual([
-      { kind: 'tool_fragment', index: 1, name: 'findSessions', argsFragment: '{}' }
-    ]);
-  });
-
-  it('serializes arguments sent as an object', () => {
-    const line =
-      'data: {"choices":[{"delta":{"tool_calls":[{"function":{"name":"findSessions","arguments":{"limit":2}}}]}}]}';
-
-    expect(parseWorkersAiChunk(line)).toEqual([
-      { kind: 'tool_fragment', index: 0, name: 'findSessions', argsFragment: '{"limit":2}' }
-    ]);
-  });
-
-  it('reads the older top-level response field', () => {
-    expect(parseWorkersAiChunk('data: {"response":"Hi"}')).toEqual([{ kind: 'text', text: 'Hi' }]);
-  });
-
-  it('recognizes the end marker', () => {
-    expect(parseWorkersAiChunk('data: [DONE]')).toEqual([{ kind: 'end' }]);
-  });
-
-  it('ignores blank lines, other fields and malformed json', () => {
-    expect(parseWorkersAiChunk('')).toEqual([]);
-    expect(parseWorkersAiChunk('event: ping')).toEqual([]);
-    expect(parseWorkersAiChunk('data: {not json')).toEqual([]);
-  });
-});
-
-describe('tool call accumulator', () => {
-  it('joins fragments by index without mutating earlier state', () => {
-    const empty: ToolCallState = new Map();
-    const first = addToolFragment(empty, {
-      kind: 'tool_fragment',
-      index: 0,
-      name: 'proposeSession',
-      argsFragment: '{"action"'
+    expect(parseWorkersAiResponse(raw)).toEqual({
+      text: 'Logging it.',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create"}' }]
     });
-    const second = addToolFragment(first, {
-      kind: 'tool_fragment',
-      index: 0,
-      argsFragment: ':"create"}'
-    });
+  });
 
-    expect(empty.size).toBe(0);
-    expect(flushToolCalls(first)).toEqual([
-      { kind: 'tool_call', name: 'proposeSession', rawArgs: '{"action"' }
-    ]);
-    expect(flushToolCalls(second)).toEqual([
-      { kind: 'tool_call', name: 'proposeSession', rawArgs: '{"action":"create"}' }
-    ]);
+  it('reads the OpenAI style choices shape with string arguments', () => {
+    const raw = {
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: 'c1',
+                type: 'function',
+                function: { name: 'proposeSession', arguments: '{"a":1}' }
+              }
+            ]
+          }
+        }
+      ]
+    };
+
+    expect(parseWorkersAiResponse(raw)).toEqual({
+      text: '',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"a":1}' }]
+    });
+  });
+
+  it('drops tool calls without a name and returns undefined for unknown shapes', () => {
+    expect(parseWorkersAiResponse({ response: 'hi', tool_calls: [{ arguments: '{}' }] })).toEqual({
+      text: 'hi',
+      toolCalls: []
+    });
+    expect(parseWorkersAiResponse({ response: 42 })).toBeUndefined();
   });
 });
 
@@ -117,31 +65,41 @@ describe('classifyAiError', () => {
 });
 
 describe('createWorkersAiClient', () => {
-  it('streams text then the joined tool call, even when lines split across reads', async () => {
-    const client = createWorkersAiClient(fakeAi(toStream(SAMPLE_STREAM)), 'model');
+  it('sends the input without streaming and with thinking off', async () => {
+    let sent: { model?: string; inputs?: Record<string, unknown> } = {};
+    const ai = {
+      run: async (model: string, inputs: Record<string, unknown>) => {
+        sent = { model, inputs };
+        return { response: 'ok' };
+      }
+    } as unknown as Ai;
 
-    expect(await collect(client.stream(INPUT))).toEqual([
-      { kind: 'text', text: 'Logging ' },
-      { kind: 'text', text: 'that now.' },
-      { kind: 'tool_call', name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }
-    ]);
+    const result = await createWorkersAiClient(ai, 'model-x').complete(INPUT);
+
+    expect(result).toEqual({ success: true, data: { text: 'ok', toolCalls: [] } });
+    expect(sent.model).toBe('model-x');
+    expect(sent.inputs).toMatchObject({
+      max_tokens: 10,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    expect(sent.inputs).not.toHaveProperty('stream');
   });
 
-  it('maps a thrown quota error to an error chunk', async () => {
-    const ai = {
+  it('maps a thrown quota error and an unreadable response', async () => {
+    const throwing = {
       run: async () => {
         throw new Error('3036: daily free allocation used up');
       }
     } as unknown as Ai;
+    const unreadable = { run: async () => 'not an object' } as unknown as Ai;
 
-    expect(await collect(createWorkersAiClient(ai, 'model').stream(INPUT))).toEqual([
-      { kind: 'error', error: 'quota' }
-    ]);
-  });
-
-  it('treats a non-stream response as a model error', async () => {
-    const client = createWorkersAiClient(fakeAi({ response: 'x' }), 'model');
-
-    expect(await collect(client.stream(INPUT))).toEqual([{ kind: 'error', error: 'model' }]);
+    expect(await createWorkersAiClient(throwing, 'm').complete(INPUT)).toMatchObject({
+      success: false,
+      error: 'quota'
+    });
+    expect(await createWorkersAiClient(unreadable, 'm').complete(INPUT)).toMatchObject({
+      success: false,
+      error: 'model'
+    });
   });
 });

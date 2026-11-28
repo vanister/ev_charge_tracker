@@ -10,5 +10,9 @@ export function Assistant() {
     return null;
   }
 
-  return isOpen ? <AssistantPanel /> : <AssistantButton />;
+  if (isOpen) {
+    return <AssistantPanel />;
+  }
+
+  return <AssistantButton />;
 }

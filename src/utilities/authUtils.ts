@@ -2,8 +2,8 @@ import { OAUTH_PROVIDERS } from '../constants';
 import type { OAuthProvider } from '../types/shared-types';
 import type { OAuthTokensRecord } from '../data/data-types';
 import type { TokenExchangeConfig } from '../types/auth-types';
-import { success, failure } from './resultUtils';
-import type { Result } from '../types/shared-types';
+import { success, failure } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 
 const OAUTH_STATE_KEY = 'oauth_state';
 const OAUTH_CODE_VERIFIER_KEY = 'oauth_code_verifier';

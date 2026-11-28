@@ -28,6 +28,8 @@ import {
   Wrench,
   MessageCircle,
   Send,
+  Maximize2,
+  Minimize2,
   type LucideProps
 } from 'lucide-react';
 import { type IconName } from '../types/shared-types';
@@ -61,5 +63,7 @@ export const iconMap: Record<IconName, React.FC<LucideProps>> = {
   bell: Bell,
   wrench: Wrench,
   'message-circle': MessageCircle,
-  send: Send
+  send: Send,
+  'maximize-2': Maximize2,
+  'minimize-2': Minimize2
 };

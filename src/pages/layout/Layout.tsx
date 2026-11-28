@@ -3,11 +3,10 @@ import { useAppUpdateAvailable } from '../../hooks/useAppUpdateAvailable';
 import { useBackupReminder } from '../../hooks/useBackupReminder';
 import { useServiceWorkerMessages } from '../../hooks/useServiceWorkerMessages';
 import { Assistant } from '../../components/assistant/Assistant';
-import { AssistantProvider } from '../../providers/AssistantProvider';
 import { LayoutConfigProvider } from '../../providers/LayoutConfigProvider';
 import { AppHeader } from './AppHeader';
 import { BottomTabBar } from './BottomTabBar';
-import { PAGE_TRANSITION_DURATION } from '../../constants';
+import { PageTransition } from './PageTransition';
 import { useState } from 'react';
 
 export function Layout() {
@@ -25,16 +24,10 @@ export function Layout() {
 
       <main className="flex-1 pt-14 pb-28">
         <LayoutConfigProvider value={{ title, setTitle, hideTabBar, setHideTabBar }}>
-          <AssistantProvider>
-            <div
-              key={location.key}
-              className="animate-page-enter"
-              style={{ animationDuration: `${PAGE_TRANSITION_DURATION}ms` }}
-            >
-              <Outlet />
-            </div>
-            <Assistant />
-          </AssistantProvider>
+          <PageTransition>
+            <Outlet />
+          </PageTransition>
+          <Assistant />
         </LayoutConfigProvider>
       </main>
 

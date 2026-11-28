@@ -4,7 +4,7 @@
     "target": "ES2023",
     "lib": ["ES2023"],
     "module": "ESNext",
-    "types": [],
+    "types": ["@cloudflare/workers-types"],
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -22,11 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": [
-    "worker",
-    "shared",
-    "tests/worker",
-    "src/types/shared-types.ts",
-    "src/utilities/resultUtils.ts"
-  ]
+  "include": ["worker", "shared", "tests/worker"]
 }

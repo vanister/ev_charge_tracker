@@ -67,7 +67,15 @@ export function SessionsList() {
     });
   }, [setState]);
 
-  useSessionAssistant({ mode: 'list', onSaved: handleAssistantSaved });
+  useSessionAssistant({
+    mode: 'list',
+    vehicles: state.vehicles,
+    locations: state.locations,
+    preferences,
+    updatePreferences,
+    dateTimePrefs,
+    onSaved: handleAssistantSaved
+  });
 
   const sessionsByDate = useMemo(
     () => groupSessionsByDate(state.sessions, vehicleMap, locationMap),

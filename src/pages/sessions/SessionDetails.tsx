@@ -5,7 +5,7 @@ import { useVehicles } from '../../hooks/useVehicles';
 import { useLocations } from '../../hooks/useLocations';
 import { useSettings } from '../../hooks/useSettings';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
-import type { VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
+import type { ChargingSessionRecord, VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
@@ -31,6 +31,8 @@ type SessionPageState = SessionFormData & {
   error: string;
   isInitialized: boolean;
   sessionNotFound: boolean;
+  // Kept so the assistant can describe and update the stored session, not just the form fields
+  editingSession?: ChargingSessionRecord;
 };
 
 const NEW_SESSION: Omit<SessionPageState, 'isInitialized' | 'chargedAt'> = {
@@ -80,7 +82,15 @@ export function SessionDetails() {
     [setFormState]
   );
 
-  useSessionAssistant({ mode: isEditMode ? 'edit' : 'add', sessionId: id, patchForm });
+  useSessionAssistant({
+    mode: isEditMode ? 'edit' : 'add',
+    vehicles,
+    locations,
+    preferences,
+    updatePreferences,
+    editing: formState.editingSession,
+    patchForm
+  });
 
   useEffect(() => {
     const loadVehicles = async () => {
@@ -190,6 +200,7 @@ export function SessionDetails() {
       }
 
       setFormState((draft) => {
+        draft.editingSession = session;
         draft.vehicleId = session.vehicleId;
         draft.locationId = session.locationId;
         draft.energyKwh = session.energyKwh.toFixed(2);

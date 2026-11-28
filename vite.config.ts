@@ -39,9 +39,8 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: {
         importScripts: ['./sw-notifications.js'],
-        // The assistant API must never be served from the SPA fallback or cached
-        navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [{ urlPattern: /^\/api\//, handler: 'NetworkOnly' }]
+        // The assistant API must never be answered with the SPA shell; it is not precached, so it always goes to the network
+        navigateFallbackDenylist: [/^\/api\//]
       },
       manifest: {
         name: 'EV Charge Tracker',

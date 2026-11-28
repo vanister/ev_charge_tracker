@@ -1,19 +1,23 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener('online', onChange);
-  window.addEventListener('offline', onChange);
+type OnlineStatus = {
+  isOnline: boolean;
+};
 
-  return () => {
-    window.removeEventListener('online', onChange);
-    window.removeEventListener('offline', onChange);
-  };
-}
+export function useOnlineStatus(): OnlineStatus {
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
-function getSnapshot(): boolean {
-  return navigator.onLine;
-}
+  useEffect(() => {
+    const handleChange = () => setIsOnline(navigator.onLine);
 
-export function useOnlineStatus(): { isOnline: boolean } {
-  return { isOnline: useSyncExternalStore(subscribe, getSnapshot) };
+    window.addEventListener('online', handleChange);
+    window.addEventListener('offline', handleChange);
+
+    return () => {
+      window.removeEventListener('online', handleChange);
+      window.removeEventListener('offline', handleChange);
+    };
+  }, []);
+
+  return { isOnline };
 }

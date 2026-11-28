@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useDatabase } from './useDatabase';
-import { success, failure } from '../utilities/resultUtils';
-import type { Result } from '../types/shared-types';
+import { success, failure } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 
 export function useResetApp() {
   const { db } = useDatabase();

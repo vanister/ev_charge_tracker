@@ -4,6 +4,13 @@
 
 Nov 27, 2026
 
+> **v1 revision (Nov 28, 2026).** After review, v1 was simplified. Where this doc disagrees, the revision wins and [ARCHITECTURE.md](../ARCHITECTURE.md) describes the current code.
+> - No streaming: one request, one JSON response (`reply`, `proposal` or `error`). Streaming may come back later.
+> - No read tools: `findSessions` is dropped, so the list only adds and edits happen on the edit page. History holds user and assistant text only.
+> - `AssistantProvider` is the single owner of assistant state and sits above every route; pages pass in data they already loaded.
+> - The panel opens at half height with expand, shrink and close buttons; no swipe, collapse-to-handle or back gesture.
+> - Model and limits are optional Worker vars; the Worker gets its types from `@cloudflare/workers-types`.
+
 ## Goal
 
 Onboarded users can add and edit charging sessions by typing natural language, backed by a free-tier Cloudflare LLM. Later phases extend the assistant to other areas of the app.

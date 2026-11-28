@@ -1,5 +1,5 @@
-import type { Result } from '../../src/types/shared-types';
-import { failure, success } from '../../src/utilities/resultUtils';
+import type { Result } from '../../shared/result-types';
+import { failure, success } from '../../shared/resultUtils';
 
 export function parseJson(text: string): Result<unknown> {
   try {

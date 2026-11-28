@@ -215,3 +215,14 @@ Unit tests on the seams, a security pass for the public repo, verification, then
   - Title: `Session assistant (v1): add and edit sessions by chat`.
   - Body: a short summary, one bullet per phase, links to `docs/session-assistant-design.md` and `docs/session-assistant-tasks.md`, the manual-check results from task 36, and a note that no secrets are in the diff and secret scanning stays on.
   - Follow the repo's PR template if one exists. Leave it as a draft for review; do not merge.
+
+## Follow-ups
+
+Noted during PR review, not done in v1.
+
+- [ ] Clean up the filtering logic in `useSessions.getSessionList`.
+- [ ] Clean up `SessionDetails` (its load and defaulting effects).
+- [ ] Reduce the number of effects in `SessionsList`.
+- [ ] Add streaming back to the assistant once single-turn replies work well.
+- [ ] Consider a session lookup tool (`findSessions`) so sessions can be edited from the list.
+- [ ] The backup reminder toast can cover the assistant panel's buttons at full height.

@@ -1,6 +1,6 @@
 import type { IconName, LocationColorOption } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
-import type { ErrorCode } from '../shared/assistant-contracts';
+import type { ErrorCode } from '../shared/assistant-tools';
 
 // Storage keys
 export const THEME_STORAGE_KEY = 'ev-charge-tracker-theme';
@@ -118,7 +118,6 @@ export const OAUTH_PROVIDERS = {
 } as const;
 
 // Assistant
-export const ASSISTANT_MAX_FOLLOW_UPS = 2;
 export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
 
 // A missing entry means the assistant stays quiet, the disabled state just hides it
@@ -129,10 +128,15 @@ export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
   unavailable: ASSISTANT_DEFAULT_ERROR_NOTICE,
   invalid_request: ASSISTANT_DEFAULT_ERROR_NOTICE
 };
-export const ASSISTANT_SWIPE_CLOSE_PX = 80;
 
 // First pass placement: clear of the floating tab bar, or of the fixed form footer when the tab bar is hidden
-export const ASSISTANT_BOTTOM_CLASS = {
+export const ASSISTANT_BUTTON_BOTTOM_CLASS = {
   tabs: 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]',
   form: 'bottom-[calc(env(safe-area-inset-bottom)+7.5rem)]'
+} as const;
+
+// dvh follows the software keyboard when the viewport is set to resize with it; full height stops under the app header
+export const ASSISTANT_PANEL_HEIGHT_CLASS = {
+  half: 'h-[50dvh]',
+  full: 'h-[calc(100dvh-3.5rem)]'
 } as const;

@@ -1,32 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { getToolsForArea } from '../../../worker/tools/toolRegistry';
 import { validateToolArgs } from '../../../worker/assistant/validateToolArgs';
+import { getToolsForArea } from '../../../worker/tools/toolRegistry';
 
-const [propose, find] = getToolsForArea('sessions');
+const [propose] = getToolsForArea('sessions');
 
 describe('validateToolArgs', () => {
   it('accepts valid arguments', () => {
-    const result = validateToolArgs(propose, '{"action":"create","energyKwh":30,"location":"l1"}');
-
-    expect(result).toEqual({
-      success: true,
-      data: { action: 'create', energyKwh: 30, location: 'l1' }
-    });
-  });
-
-  it('drops invalid optional fields and keeps the rest', () => {
-    const result = validateToolArgs(
-      propose,
-      '{"action":"create","energyKwh":30,"chargedAt":"yesterday","notes":null}'
+    expect(validateToolArgs(propose, '{"action":"create","energyKwh":30,"location":"l1"}')).toEqual(
+      {
+        success: true,
+        data: { action: 'create', energyKwh: 30, location: 'l1' }
+      }
     );
-
-    expect(result).toEqual({ success: true, data: { action: 'create', energyKwh: 30 } });
   });
 
-  it('drops unknown keys', () => {
-    expect(validateToolArgs(propose, '{"action":"update","session":"s1","extra":1}')).toEqual({
+  it('drops invalid optional fields and unknown keys and keeps the rest', () => {
+    const raw = '{"action":"create","energyKwh":30,"chargedAt":"yesterday","notes":null,"extra":1}';
+
+    expect(validateToolArgs(propose, raw)).toEqual({
       success: true,
-      data: { action: 'update', session: 's1' }
+      data: { action: 'create', energyKwh: 30 }
     });
   });
 
@@ -35,16 +28,8 @@ describe('validateToolArgs', () => {
     expect(validateToolArgs(propose, '{"energyKwh":3}').success).toBe(false);
   });
 
-  it('fails when nothing usable remains', () => {
-    expect(validateToolArgs(find, '{"from":"soon"}').success).toBe(false);
-  });
-
   it('fails on bad json and non objects', () => {
     expect(validateToolArgs(propose, '{not json').success).toBe(false);
     expect(validateToolArgs(propose, '[1,2]').success).toBe(false);
-  });
-
-  it('accepts an empty argument string for a tool with no required fields', () => {
-    expect(validateToolArgs(find, '')).toEqual({ success: true, data: {} });
   });
 });

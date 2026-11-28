@@ -1,5 +1,5 @@
-import { success, failure } from './resultUtils';
-import type { Result } from '../types/shared-types';
+import { success, failure } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 
 type PkcePair = {
   codeVerifier: string;

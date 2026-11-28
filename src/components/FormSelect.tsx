@@ -9,6 +9,8 @@ type FormSelectProps = {
   label: string;
   required?: boolean;
   labelClassName?: string;
+  // Rings a field that was filled in for the user, so it gets a second look
+  isHighlighted?: boolean;
   options?: SelectOption[];
   children?: ReactNode;
 } & SelectHTMLAttributes<HTMLSelectElement>;
@@ -18,6 +20,7 @@ export function FormSelect({
   label,
   required,
   labelClassName,
+  isHighlighted,
   className,
   options,
   children,
@@ -37,6 +40,7 @@ export function FormSelect({
             'bg-surface border-default w-full rounded-lg border px-3 py-2',
             'text-body appearance-none focus:outline-none',
             'focus:ring-primary focus:border-transparent focus:ring-2',
+            { 'ring-accent ring-2': isHighlighted },
             className
           )}
           {...selectProps}
