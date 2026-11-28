@@ -1,3 +1,7 @@
+import { handleAssistantRequest } from './assistant/assistantEndpoint';
+import { MODEL_NAME } from './assistant/assistantLimits';
+import { createWorkersAiClient } from './assistant/modelClient';
+
 function jsonResponse(body: unknown, status: number): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
@@ -7,8 +11,9 @@ export default {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/api/assistant') {
-      // Replaced by the real endpoint once the pipeline lands
-      return jsonResponse({ error: 'Not implemented' }, 501);
+      return handleAssistantRequest(request, env, {
+        model: createWorkersAiClient(env.AI, MODEL_NAME)
+      });
     }
 
     if (pathname.startsWith('/api/')) {
