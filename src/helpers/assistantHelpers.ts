@@ -1,7 +1,12 @@
 import type { ErrorCode, Turn } from '../../shared/assistant-contracts';
 import { MAX_HISTORY_TURNS } from '../../shared/assistant-tools';
 import { ASSISTANT_ERROR_NOTICES } from '../constants';
-import type { ProposalOutcome, TranscriptEntry } from '../types/assistant-types';
+import type {
+  ApprovalCard,
+  ProposalOutcome,
+  ResolvedSession,
+  TranscriptEntry
+} from '../types/assistant-types';
 
 const APPROVAL_PROMPT = 'Here is what I have. Review it, then save.';
 
@@ -36,4 +41,25 @@ export function outcomeToEntry(outcome: ProposalOutcome): TranscriptEntry {
     case 'rejected':
       return createEntry('assistant', outcome.reason, { outcomeKind: outcome.kind });
   }
+}
+
+export type ApprovalRow = {
+  label: string;
+  value: string;
+  isDefaulted: boolean;
+};
+
+export function getApprovalRows(card: ApprovalCard): ApprovalRow[] {
+  const isDefaulted = (field: keyof ResolvedSession) => card.defaulted.includes(field);
+  const rows: ApprovalRow[] = [
+    { label: 'Vehicle', value: card.display.vehicle, isDefaulted: isDefaulted('vehicleId') },
+    { label: 'Location', value: card.display.location, isDefaulted: isDefaulted('locationId') },
+    { label: 'Energy', value: card.display.energy, isDefaulted: isDefaulted('energyKwh') },
+    { label: 'Rate', value: card.display.rate, isDefaulted: isDefaulted('ratePerKwh') },
+    { label: 'When', value: card.display.chargedAt, isDefaulted: isDefaulted('chargedAt') }
+  ];
+
+  return card.display.notes
+    ? [...rows, { label: 'Notes', value: card.display.notes, isDefaulted: false }]
+    : rows;
 }

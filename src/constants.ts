@@ -129,3 +129,10 @@ export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
   unavailable: ASSISTANT_DEFAULT_ERROR_NOTICE,
   invalid_request: ASSISTANT_DEFAULT_ERROR_NOTICE
 };
+export const ASSISTANT_SWIPE_CLOSE_PX = 80;
+
+// First pass placement: clear of the floating tab bar, or of the fixed form footer when the tab bar is hidden
+export const ASSISTANT_BOTTOM_CLASS = {
+  tabs: 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]',
+  form: 'bottom-[calc(env(safe-area-inset-bottom)+7.5rem)]'
+} as const;

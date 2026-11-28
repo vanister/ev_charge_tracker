@@ -166,7 +166,7 @@ Context building, proposal resolving and applying, behind one hook that each ses
 
 The floating button and collapsible panel, with approval cards, closing gestures, keyboard handling and error states.
 
-- [ ] 31. Scaffold each component with `evs-component` under `src/components/assistant/`, one per file. All read state from `AssistantContext`; none hold business logic.
+- [x] 31. Scaffold each component with `evs-component` under `src/components/assistant/`, one per file. All read state from `AssistantContext`; none hold business logic.
   - `Assistant`: renders nothing unless a scope is registered and `isDisabled` is false; otherwise `AssistantButton` when closed, `AssistantPanel` when open.
   - `AssistantButton`: fixed, `right-4`, above the tab bar on tab pages and above `FormFooter` when `hideTabBar` is true; opens the panel.
   - `AssistantPanel`: a bottom sheet with a header (title, X), `AssistantTranscript` and `AssistantInput`. Collapsed state shows only a handle bar with the last transcript line; tapping it expands.
@@ -174,16 +174,16 @@ The floating button and collapsible panel, with approval cards, closing gestures
   - `AssistantInput`: text field with `maxLength={MAX_MESSAGE_CHARS}` and a send button; disabled while sending or offline, with a "The assistant needs an internet connection" note when offline.
   - `ApprovalCard`: the display fields, a "default" tag on fields in `defaulted`, and Save, Open in form and Discard buttons; after Save or Discard it shows its final state and the buttons go away.
   - Add any missing icons (for example `message-circle`, `send`) to `ALL_ICONS` and `iconMap.ts`.
-- [ ] 32. Panel behavior, in a small `useAssistantPanelGestures` hook next to the components:
+- [x] 32. Panel behavior, in a small `useAssistantPanelGestures` hook next to the components:
   - Close: header X; a downward swipe on the handle past 80px while collapsed; the device back gesture (`history.pushState` when opening, close on `popstate`, and `history.back()` when closed by X or swipe so no stale entry remains).
   - Keyboard: position the panel bottom at `window.innerHeight - visualViewport.height` while the input is focused, updated on `visualViewport` `resize`.
   - When an approval card appears or a form patch is applied: blur the input and collapse the panel.
-- [ ] 33. Friendly copy for errors, as transcript notices:
+- [x] 33. Friendly copy for errors, as transcript notices:
   - `rate_limited`: "Too many messages. Try again in a minute."
   - `quota_exhausted`: "The assistant is resting until the daily reset."
   - `model_error` / `unavailable` / `invalid_request`: "Something went wrong. Try again."
   - `disabled`: no notice; the assistant hides until reload.
-- [ ] Commit Phase 5: `Session assistant: assistant UI`
+- [x] Commit Phase 5: `Session assistant: assistant UI`
 
 ## Phase 6: Tests, docs, verification
 

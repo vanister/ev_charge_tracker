@@ -26,6 +26,8 @@ import {
   Info,
   Bell,
   Wrench,
+  MessageCircle,
+  Send,
   type LucideProps
 } from 'lucide-react';
 import { type IconName } from '../types/shared-types';
@@ -57,5 +59,7 @@ export const iconMap: Record<IconName, React.FC<LucideProps>> = {
   'alert-triangle': AlertTriangle,
   info: Info,
   bell: Bell,
-  wrench: Wrench
+  wrench: Wrench,
+  'message-circle': MessageCircle,
+  send: Send
 };

@@ -44,7 +44,9 @@ export const ALL_ICONS = [
   'alert-triangle',
   'info',
   'bell',
-  'wrench'
+  'wrench',
+  'message-circle',
+  'send'
 ] as const;
 
 export type IconName = (typeof ALL_ICONS)[number];

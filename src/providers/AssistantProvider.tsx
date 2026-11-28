@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { AssistantContext } from '../contexts/AssistantContext';
 import { useAssistant } from '../hooks/useAssistant';
 import type { AssistantScope } from '../types/assistant-types';
+import { popPanelEntry, pushPanelEntry } from '../utilities/assistantHistoryUtils';
 
 type AssistantProviderProps = {
   children: ReactNode;
@@ -17,12 +18,17 @@ export function AssistantProvider({ children }: AssistantProviderProps) {
   const disable = useCallback(() => setIsDisabled(true), []);
   const assistant = useAssistant(scope, disable);
 
+  // Done in handlers rather than effects, because StrictMode runs effects twice and would push twice
   const open = useCallback(() => {
     setIsOpen(true);
     setCollapsed(false);
+    pushPanelEntry();
   }, []);
 
-  const close = useCallback(() => setIsOpen(false), []);
+  const close = useCallback(() => {
+    setIsOpen(false);
+    popPanelEntry();
+  }, []);
 
   const registerScope = useCallback((next: AssistantScope) => setScope(next), []);
 

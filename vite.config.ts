@@ -32,7 +32,9 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    cloudflare(),
+    // The AI binding only runs remotely and needs a Cloudflare login, so it is opt-in and the rest of the app
+    // keeps working offline in dev. Run with REMOTE_BINDINGS=true to try the assistant against the real model.
+    cloudflare({ remoteBindings: process.env.REMOTE_BINDINGS === 'true' }),
     VitePWA({
       registerType: 'prompt',
       workbox: {
