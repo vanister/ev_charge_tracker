@@ -16,7 +16,9 @@ These apply to every task.
 - Validation uses `zod` (already a dependency). Tool argument schemas are defined once in zod and converted to JSON Schema for the model with `z.toJSONSchema`.
 - The Worker may import the `Result` type from `src/types/shared-types.ts` and `success`/`failure` from `src/utilities/resultUtils.ts` (both pure). It imports nothing else from `src/`.
 - Testability seams are required from the start: the model sits behind `ModelClient`, the clock and time zone are inputs, and the prompt and tool set carry versions. The eval suite itself is a later phase.
-- Model: `@cf/google/gemma-4-26b-a4b-it` (Workers Free plan, function calling, `response_format` JSON Schema, streaming). Fallback candidate: `@cf/zai-org/glm-4.7-flash`. The name lives only in `assistantLimits`.
+- Model: `@cf/google/gemma-4-26b-a4b-it` (available on the Workers Free plan, function calling, streaming). Fallback candidate: `@cf/zai-org/glm-4.7-flash`. The name lives only in `assistantLimits`.
+  - Structured output comes from function calling: the tool parameters are JSON Schema and the Worker validates the arguments. Do not use `response_format` (JSON Mode): the docs say it does not support streaming, and its supported-model list does not include this model.
+  - Free budget: the model costs $0.10 per million input tokens and $0.30 per million output tokens, about 9 neurons per 1k input tokens and 27 per 1k output tokens. A request of about 1,500 input and 150 output tokens costs about 18 neurons, so the 10,000-neuron daily allowance covers roughly 500 requests. Keep the system prompt and context short.
 - Never guess a Cloudflare API shape (stream chunk format, error codes, config keys). Look it up in the Cloudflare docs, then isolate it in one small tested function.
 - Git: work on one feature branch. Each phase ends with its own commit task; commit only when that phase's tasks are all checked and the build and tests pass. Do not squash phases together. The last task opens a draft pull request to `main`.
 
@@ -45,7 +47,7 @@ The contracts both sides import, the Worker entry and its config, with the API k
   - `POST /api/assistant` calls the endpoint. Until task 15 lands, return a 501 JSON stub.
   - Any other `/api/*` returns a 404 JSON body.
   - Everything else returns `env.ASSETS.fetch(request)`.
-- [ ] 5. Update `wrangler.jsonc` (keep existing keys). No account id in the file; the rate limit `namespace_id` is a number you choose, not a secret.
+- [ ] 5. Update `wrangler.jsonc` (keep existing keys). No account id in the file; the rate limit `namespace_id` is an integer unique to your account that you choose, not a secret. The docs say the limit is counted per Cloudflare location and can be exceeded slightly, and `period` must be 10 or 60. That is fine for abuse protection, but tests must not rely on exact counts.
 
   ```jsonc
   "main": "worker/index.ts",
@@ -69,9 +71,11 @@ The stateless endpoint: gate, prompt, model, normalized event stream, and conten
 - [ ] 9. Create `worker/assistant/modelClient.ts`:
   - `interface ModelClient { stream(input: ModelInput): AsyncIterable<ModelChunk> }`.
   - `ModelInput = { messages: ModelMessage[]; tools: ModelTool[]; maxTokens: number }` where `ModelTool` is `{ name, description, parameters }` (JSON Schema).
-  - `ModelChunk = { kind: 'text'; text } | { kind: 'tool_call'; name; rawArgs: string } | { kind: 'error'; error: 'quota' | 'model' }`.
+  - `ModelChunk = { kind: 'text'; text } | { kind: 'tool_call'; name; rawArgs: string } | { kind: 'error'; error: 'quota' | 'capacity' | 'model' }`.
   - `createWorkersAiClient(ai: Ai, modelName: string): ModelClient` calls `ai.run(modelName, { messages, tools, stream: true, max_completion_tokens })`.
-  - First read the model page and the Workers AI function-calling and errors docs for the exact stream chunk shape and the daily-allocation error code. Put raw chunk parsing in a pure `parseWorkersAiChunk(line: string): ModelChunk[]` and the quota codes in a `QUOTA_ERROR_CODES` constant.
+  - Stream shape (from the model page's schema, which follows the OpenAI chat-completions format): with `stream: true` the binding returns a `ReadableStream` of server-sent events. Each `data:` line is JSON with `choices[0].delta.content` for text and `choices[0].delta.tool_calls` for tool calls, whose `function.arguments` arrive in fragments to join by `index`. The stream ends with `data: [DONE]`. Before coding, run one real streamed call locally with `wrangler dev` (within the free allowance) and save its raw output as a test fixture. If the shape differs (for example a top-level `response` field), follow what you observe. Put the parsing in a pure `parseWorkersAiChunk(line: string): ModelChunk[]` plus a small accumulator for tool-call fragments.
+  - Errors (from the Workers AI errors page): `3036` (HTTP 429, daily free allocation used up) maps to `quota`; `3040` (HTTP 429, out of capacity) maps to `capacity`; everything else maps to `model`. Keep the codes in `QUOTA_ERROR_CODES` and `CAPACITY_ERROR_CODES` constants.
+  - Thinking mode: the model has a built-in thinking mode, and thinking tokens cost neurons and add delay. Check the model page's `chat_template_kwargs` for how to turn it off, and turn it off.
   - Done when: `parseWorkersAiChunk` has unit tests for a text chunk, a tool-call chunk and the end marker.
 - [ ] 10. Create `worker/tools/toolRegistry.ts`: `getToolsForArea(area: AssistantArea): ToolDefinition[]` returning `proposeSession` (`propose`, `client`) and `findSessions` (`read`, `client`) built from the shared schemas, plus `toModelTools(tools): ModelTool[]` using `z.toJSONSchema`. Only the request's area is ever exposed.
 - [ ] 11. Create `worker/gate/assistantGate.ts`:
@@ -87,7 +91,7 @@ The stateless endpoint: gate, prompt, model, normalized event stream, and conten
 - [ ] 14. Create `worker/assistant/normalizeStream.ts`: `async function* normalizeStream(chunks: AsyncIterable<ModelChunk>, tools: ToolDefinition[]): AsyncGenerator<AssistantEvent>`.
   - `text` becomes `text_delta`.
   - `tool_call` is validated (task 13). Propose tools become `proposal`. Read tools become `tool_call` with `callId = crypto.randomUUID()`, and the generator stops right after it (no `done`).
-  - Invalid args become `error` with `model_error`. `error` chunks become `quota_exhausted` or `model_error`. Stop after any error.
+  - Invalid args become `error` with `model_error`. `error` chunks map `quota` to `quota_exhausted`, `capacity` to `unavailable`, and `model` to `model_error`. Stop after any error.
   - More than `MAX_TOOL_CALLS_PER_MESSAGE` tool calls: ignore the extras.
   - If the source ends normally, emit `done`. Exactly one terminal event (`done`, `error` or a read `tool_call`) per stream.
 - [ ] 15. Create `worker/assistant/assistantEndpoint.ts`: `handleAssistantRequest(request: Request, env: Env, deps: { model: ModelClient }): Promise<Response>`. Wire it into `worker/index.ts` with `createWorkersAiClient(env.AI, MODEL_NAME)`.
