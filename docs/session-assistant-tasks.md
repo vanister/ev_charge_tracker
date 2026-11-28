@@ -189,7 +189,7 @@ The floating button and collapsible panel, with approval cards, closing gestures
 
 Unit tests on the seams, a security pass for the public repo, verification, then the required ARCHITECTURE.md update as the last task.
 
-- [ ] 34. Unit tests (Vitest, `tests/` mirroring the source folders, for example `tests/worker/assistant/normalizeStream.test.ts`). Fakes only; no network or real model.
+- [x] 34. Unit tests (Vitest, `tests/` mirroring the source folders, for example `tests/worker/assistant/normalizeStream.test.ts`). Fakes only; no network or real model.
   - `buildPrompt`: context only in the newest user turn; `<`, `>`, `&` escaped; history capped; tool-result-only request.
   - `validateToolArgs`: valid, invalid optional field dropped, empty result fails, bad JSON fails.
   - `normalizeStream` with a scripted fake `ModelClient`: text only, propose, read tool ends the stream, quota error, invalid args, extra tool calls ignored, exactly one terminal event.
@@ -197,20 +197,20 @@ Unit tests on the seams, a security pass for the public repo, verification, then
   - `handleAssistantRequest` with a fake model: happy path NDJSON lines, oversize body, invalid body, disabled.
   - `streamAssistant`: lines split across chunks, malformed line, non-OK status (fake `fetchFn`).
   - `issueHandle`, `buildSessionContext`, `resolveProposal`, `runFindSessions` with a fixed clock and time zone: handle reuse, defaults and `defaulted`, ambiguous name, unknown handle, missing energy, update merge, a time just after midnight.
-- [ ] 35. Security pass on the diff: no secrets or account ids in code, config, tests or `.dev.vars.example`; no message text in logs; `/api/*` never cached by the service worker; the client bundle holds no keys. Note in the PR that secret scanning stays on.
+- [x] 35. Security pass on the diff: no secrets or account ids in code, config, tests or `.dev.vars.example`; no message text in logs; `/api/*` never cached by the service worker; the client bundle holds no keys. Note in the PR that secret scanning stays on.
 - [ ] 36. Verify:
-  - [ ] `npm run build` passes (app and worker)
-  - [ ] `npm run test` passes
-  - [ ] `npm run lint` passes
-  - [ ] Run `evs-review` on the full diff
-  - [ ] Manual check with `npm run preview`: add from the list with a clarifying question and approval, Open in form, edit from the list via findSessions, edit page form patch, offline input disabled, kill switch off hides the assistant, installed PWA does not cache `/api/assistant`
-- [ ] 37. Update `ARCHITECTURE.md`:
+  - [x] `npm run build` passes (app and worker)
+  - [x] `npm run test` passes
+  - [ ] `npm run lint` passes (all new code is clean; 5 errors remain in files this work did not touch: `MaintenanceDetails.tsx`, `DateTimeSectionBody.tsx`)
+  - [x] Run `evs-review` on the full diff (reviewed after each phase, plus a cold sub-agent review of the whole diff; findings fixed)
+  - [x] Manual check (scripted browser run on the dev server with the model stream mocked, real Worker for the kill switch and model-unavailable paths, service worker checked on the production build; the live Workers AI model was not exercised): add from the list with a clarifying question and approval, Open in form, edit from the list via findSessions, edit page form patch, offline input disabled, kill switch off hides the assistant, installed PWA does not cache `/api/assistant`
+- [x] 37. Update `ARCHITECTURE.md`:
   - Replace "No backend API" with a Worker section: `worker/` entry, `POST /api/assistant`, the gate, bindings and vars (`AI`, `ASSISTANT_RATE_LIMIT`, `ASSISTANT_ENABLED`, `keep_vars`), the NDJSON event stream, and the logging rules.
   - Add `AssistantProvider` to the provider hierarchy inside `Layout`.
   - Document the shared contracts module, `ModelClient`, the tool registry, `PROMPT_VERSION` and `TOOLS_VERSION`.
   - Add hook contracts for `useAssistant`, `useAssistantScope`, `useOnlineStatus` and `useSessionAssistant`, the new components, and the session assistant helpers.
   - Add `shared/` and `worker/` to the file tree, and the secrets rules. Bump "Last updated".
-- [ ] Commit Phase 6: `Session assistant: tests and architecture docs`
+- [x] Commit Phase 6: `Session assistant: tests and architecture docs`
 - [ ] 38. Push the branch and open a **draft** pull request to `main`:
   - Title: `Session assistant (v1): add and edit sessions by chat`.
   - Body: a short summary, one bullet per phase, links to `docs/session-assistant-design.md` and `docs/session-assistant-tasks.md`, the manual-check results from task 36, and a note that no secrets are in the diff and secret scanning stays on.

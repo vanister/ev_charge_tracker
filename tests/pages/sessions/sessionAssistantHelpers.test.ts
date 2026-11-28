@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ProposeSessionArgs } from '../../../shared/assistant-tools';
 import type {
   ChargingSessionRecord,
   LocationRecord,
@@ -8,8 +9,9 @@ import {
   buildSessionContext,
   issueHandle,
   parseAssistantDraft,
-  resolveProposal,
+  resolveSessionProposal,
   runFindSessions,
+  toProposalOutcome,
   toSessionFormPatch,
   type HandleMap,
   type ResolveContext
@@ -58,6 +60,10 @@ const SESSION: ChargingSessionRecord = {
   chargedAt: new Date(2026, 10, 27, 20, 0).getTime(),
   notes: 'overnight'
 };
+
+function resolveProposal(args: ProposeSessionArgs, ctx: ResolveContext) {
+  return toProposalOutcome(resolveSessionProposal(args, ctx), ctx);
+}
 
 function withHandles(): HandleMap {
   const first = issueHandle(new Map(), 'vehicle', 'veh-a');
@@ -135,6 +141,29 @@ describe('buildSessionContext', () => {
       chargedAt: '2026-11-27T20:00'
     });
     expect(second.context).toEqual(first.context);
+  });
+
+  it('clamps long names and notes and caps the number of refs to what the Worker accepts', () => {
+    const manyLocations = Array.from({ length: 60 }, (_, i) => ({
+      ...HOME,
+      id: `loc-${i}`,
+      name: 'N'.repeat(150)
+    }));
+    const { context } = buildSessionContext(
+      {
+        mode: 'edit',
+        vehicles: [VEHICLE_A],
+        locations: manyLocations,
+        editing: { ...SESSION, locationId: 'loc-0', notes: 'x'.repeat(500) },
+        handles: new Map()
+      },
+      NOW,
+      TZ
+    );
+
+    expect(context.locations).toHaveLength(50);
+    expect(context.locations[0].name).toHaveLength(100);
+    expect(context.editing?.notes).toHaveLength(200);
   });
 
   it('keeps a local date-time just after midnight on the right day', () => {
@@ -348,7 +377,7 @@ describe('runFindSessions', () => {
       locationId: 'loc-home',
       dateRange: {
         start: new Date(2026, 10, 26, 0, 0).getTime(),
-        end: new Date(2026, 10, 27, 23, 59).getTime()
+        end: new Date(2026, 10, 27, 23, 59).getTime() + 59_999
       }
     });
     expect(result.success && result.data.summaries).toEqual([

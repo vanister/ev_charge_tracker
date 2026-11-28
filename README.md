@@ -47,7 +47,7 @@ npm run dev
 
 ```bash
 npm run build
-npm run preview   # local preview (requires Wrangler)
+npm run preview   # local preview (requires Wrangler and `wrangler login`, the assistant's AI binding runs remotely)
 npm run deploy    # deploy to Cloudflare Workers
 ```
 
