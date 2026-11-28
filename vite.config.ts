@@ -36,7 +36,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       workbox: {
-        importScripts: ['./sw-notifications.js']
+        importScripts: ['./sw-notifications.js'],
+        // The assistant API must never be served from the SPA fallback or cached
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [{ urlPattern: /^\/api\//, handler: 'NetworkOnly' }]
       },
       manifest: {
         name: 'EV Charge Tracker',

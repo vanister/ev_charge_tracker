@@ -23,5 +23,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["tests", "src"]
+  "include": ["tests", "src", "shared"],
+  // Worker tests are checked by tsconfig.worker.json: the Workers runtime types clash with the DOM lib
+  "exclude": ["tests/worker"]
 }

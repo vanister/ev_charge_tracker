@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local values. .dev.vars is gitignored, never commit real values.
+ASSISTANT_ENABLED=true

@@ -26,28 +26,28 @@ These apply to every task.
 
 The contracts both sides import, the Worker entry and its config, with the API kept out of the PWA cache.
 
-- [ ] 1. Create `shared/assistant-contracts.ts` with the types from the design's Contracts section. Use a `type` discriminant on every union:
+- [x] 1. Create `shared/assistant-contracts.ts` with the types from the design's Contracts section. Use a `type` discriminant on every union:
   - `AssistantEvent`: `{ type: 'text_delta'; text }`, `{ type: 'proposal'; area; tool: 'proposeSession'; args: ProposeSessionArgs }`, `{ type: 'tool_call'; callId; tool: 'findSessions'; args: FindSessionsArgs }`, `{ type: 'error'; code: ErrorCode; message }`, `{ type: 'done' }`.
   - `Turn`: `{ role: 'user'; text }`, `{ role: 'assistant'; text }`, `{ role: 'tool_call'; callId; tool; args }`, `{ role: 'tool_result'; callId; result }`.
   - Also `ErrorCode`, `AssistantRequest`, `ToolResult`, `SessionContext`, `Ref`, `Handle` (string), `SessionSummary`, `AssistantArea = 'sessions'`.
   - Dates in the contract are local date-time strings (`YYYY-MM-DDTHH:mm`, the same format as `timestampToDatetimeLocal`) plus `timeZone`, never epoch ms.
   - Done when: the file compiles and has no imports from `src/` or `worker/`.
-- [ ] 2. Create `shared/assistant-tools.ts`:
+- [x] 2. Create `shared/assistant-tools.ts`:
   - zod schemas `handleSchema` (`/^[vls]\d+$/`), `proposeSessionArgsSchema`, `findSessionsArgsSchema`, `sessionSummarySchema`, `assistantRequestSchema` (all `z.strictObject`). Infer `ProposeSessionArgs` and `FindSessionsArgs` from them and use those in task 1.
   - `ToolDefinition` type: `area`, `name`, `kind: 'read' | 'propose'`, `runsOn: 'client' | 'worker'`, `description`, `argsSchema`.
   - Constants both sides need: `TOOLS_VERSION` (start at `'1'`), `MAX_FIND_SESSIONS_RESULTS` (10), `MAX_HISTORY_TURNS` (8), `MAX_MESSAGE_CHARS` (500).
   - Done when: `z.toJSONSchema(proposeSessionArgsSchema)` produces an object schema (quick unit test).
-- [ ] 3. TypeScript configs:
+- [x] 3. TypeScript configs:
   - Add `shared` to `include` in `tsconfig.app.json`.
   - Add `tsconfig.worker.json`: copy `compilerOptions` from `tsconfig.node.json`, set its own `tsBuildInfoFile`, `types: []`, and `include: ["worker", "shared", "src/types/shared-types.ts", "src/utilities/resultUtils.ts"]`.
   - Generate runtime types with `npx wrangler types worker/worker-configuration.d.ts` (after task 5) and commit the file. Add an `npm` script `cf-typegen` that runs the same command.
   - Reference the new config from `tsconfig.json`. Make sure `tsconfig.test.json` includes `worker` and `shared` so tests type-check.
   - Done when: `npm run build` type-checks all four configs.
-- [ ] 4. Create `worker/index.ts` as the Worker entry (`export default { fetch(request, env, ctx) }`):
+- [x] 4. Create `worker/index.ts` as the Worker entry (`export default { fetch(request, env, ctx) }`):
   - `POST /api/assistant` calls the endpoint. Until task 15 lands, return a 501 JSON stub.
   - Any other `/api/*` returns a 404 JSON body.
   - Everything else returns `env.ASSETS.fetch(request)`.
-- [ ] 5. Update `wrangler.jsonc` (keep existing keys). No account id in the file; the rate limit `namespace_id` is an integer unique to your account that you choose, not a secret. The docs say the limit is counted per Cloudflare location and can be exceeded slightly, and `period` must be 10 or 60. That is fine for abuse protection, but tests must not rely on exact counts.
+- [x] 5. Update `wrangler.jsonc` (keep existing keys). No account id in the file; the rate limit `namespace_id` is an integer unique to your account that you choose, not a secret. The docs say the limit is counted per Cloudflare location and can be exceeded slightly, and `period` must be 10 or 60. That is fine for abuse protection, but tests must not rely on exact counts.
 
   ```jsonc
   "main": "worker/index.ts",
@@ -59,9 +59,9 @@ The contracts both sides import, the Worker entry and its config, with the API k
   "keep_vars": true
   ```
 
-- [ ] 6. Add `.dev.vars.example` containing `ASSISTANT_ENABLED=true` and a comment that real local values go in `.dev.vars`. Done when: `git check-ignore .dev.vars` matches and `git check-ignore .dev.vars.example` does not.
-- [ ] 7. Keep the API out of the PWA in `vite.config.ts`, inside the existing `workbox` block: `navigateFallbackDenylist: [/^\/api\//]` and `runtimeCaching: [{ urlPattern: /^\/api\//, handler: 'NetworkOnly' }]`. Done when: the built `dist/sw.js` contains the denylist.
-- [ ] Commit Phase 1: `Session assistant: shared contracts and Worker scaffolding`
+- [x] 6. Add `.dev.vars.example` containing `ASSISTANT_ENABLED=true` and a comment that real local values go in `.dev.vars`. Done when: `git check-ignore .dev.vars` matches and `git check-ignore .dev.vars.example` does not.
+- [x] 7. Keep the API out of the PWA in `vite.config.ts`, inside the existing `workbox` block: `navigateFallbackDenylist: [/^\/api\//]` and `runtimeCaching: [{ urlPattern: /^\/api\//, handler: 'NetworkOnly' }]`. Done when: the built `dist/sw.js` contains the denylist.
+- [x] Commit Phase 1: `Session assistant: shared contracts and Worker scaffolding`
 
 ## Phase 2: Worker pipeline
 

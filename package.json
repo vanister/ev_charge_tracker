@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "cf-typegen": "wrangler types worker/worker-configuration.d.ts --strict-vars=false",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "npm run build && wrangler dev",
