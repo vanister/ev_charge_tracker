@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
@@ -14,11 +14,14 @@ import { FormFooter } from '../../components/FormFooter';
 import { SessionForm } from './SessionForm';
 import type { SessionFormData } from './session-types';
 import { SessionFormEmptyStates } from './SessionFormEmptyStates';
+import { useAssistantDraft } from './useAssistantDraft';
+import { useSessionAssistant } from './useSessionAssistant';
 import { timestampToDatetimeLocal } from '../../utilities/dateUtils';
 import {
   calculateCostCents,
   getDefaultDateTime,
-  datetimeLocalToTimestamp
+  datetimeLocalToTimestamp,
+  resolveHasManualRate
 } from './sessionFormHelpers';
 import { DEFAULT_GAS_PRICE_CENTS } from '../../constants';
 
@@ -64,6 +67,20 @@ export function SessionDetails() {
     chargedAt: getDefaultDateTime(),
     isInitialized: !isEditMode
   });
+  const [highlightedFields, setHighlightedFields] = useState<ReadonlySet<keyof SessionFormData>>(new Set());
+
+  const patchForm = useCallback(
+    (patch: Partial<SessionFormData>) => {
+      setFormState((draft) => {
+        Object.assign(draft, patch);
+        draft.hasManualRate = resolveHasManualRate(patch, draft.hasManualRate);
+      });
+      setHighlightedFields((current) => new Set([...current, ...(Object.keys(patch) as (keyof SessionFormData)[])]));
+    },
+    [setFormState]
+  );
+
+  useSessionAssistant({ mode: isEditMode ? 'edit' : 'add', sessionId: id, patchForm });
 
   useEffect(() => {
     const loadVehicles = async () => {
@@ -205,6 +222,8 @@ export function SessionDetails() {
   }, [formState.locationId, formState.hasManualRate, formState.isInitialized, locations, setFormState]);
 
   const handleChange = (field: keyof SessionFormData, value: string) => {
+    setHighlightedFields((current) => new Set([...current].filter((highlighted) => highlighted !== field)));
+
     setFormState((draft) => {
       draft[field] = value;
 
@@ -221,6 +240,11 @@ export function SessionDetails() {
       }
     });
   };
+
+  useAssistantDraft({
+    isReady: formState.isInitialized && vehicles.length > 0 && locations.length > 0,
+    patchForm
+  });
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -299,6 +323,7 @@ export function SessionDetails() {
         vehicles={vehicles}
         locations={locations}
         calculatedCost={calculatedCost}
+        highlightedFields={highlightedFields}
       />
 
       <FormFooter>

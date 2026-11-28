@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
@@ -13,6 +13,7 @@ import { ItemListButton } from '../../components/ItemListButton';
 import { FilterPanel } from '../../components/FilterPanel';
 import { SessionDateGroup } from './SessionDateGroup';
 import { SessionsEmptyState } from './SessionsEmptyState';
+import { useSessionAssistant } from './useSessionAssistant';
 import { formatDateGroupHeader, getDateRangeForTimeFilter } from '../../utilities/dateUtils';
 import { createVehicleMap, createLocationMap, groupSessionsByDate } from '../../helpers/sessionHelpers';
 import type { TimeFilterValue } from '../../types/shared-types';
@@ -26,6 +27,8 @@ type SessionsListState = {
   sessions: ChargingSessionRecord[];
   locations: AppLocation[];
   hasAnySessions: boolean;
+  // Bumped when the assistant saves a session, so the list reloads
+  refreshKey: number;
 };
 
 const DEFAULT_STATE: SessionsListState = {
@@ -36,7 +39,8 @@ const DEFAULT_STATE: SessionsListState = {
   isLoading: true,
   sessions: [],
   locations: [],
-  hasAnySessions: false
+  hasAnySessions: false,
+  refreshKey: 0
 };
 
 export function SessionsList() {
@@ -56,6 +60,15 @@ export function SessionsList() {
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
   const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
   const locationMap = useMemo(() => createLocationMap(state.locations), [state.locations]);
+  const handleAssistantSaved = useCallback(() => {
+    setState((draft) => {
+      draft.refreshKey += 1;
+      draft.hasAnySessions = true;
+    });
+  }, [setState]);
+
+  useSessionAssistant({ mode: 'list', onSaved: handleAssistantSaved });
+
   const sessionsByDate = useMemo(
     () => groupSessionsByDate(state.sessions, vehicleMap, locationMap),
     [state.sessions, vehicleMap, locationMap]
@@ -141,7 +154,14 @@ export function SessionsList() {
     };
 
     loadSessions();
-  }, [getSessionList, state.selectedVehicleId, state.selectedLocationId, state.selectedTimeRange, setState]);
+  }, [
+    getSessionList,
+    state.selectedVehicleId,
+    state.selectedLocationId,
+    state.selectedTimeRange,
+    state.refreshKey,
+    setState
+  ]);
 
   // Run once on mount to distinguish "no sessions exist" from "no sessions match filter"
   useEffect(() => {

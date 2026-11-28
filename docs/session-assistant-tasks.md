@@ -132,11 +132,11 @@ The area-agnostic provider, hooks and stream client, mounted in the Layout under
 
 Context building, proposal resolving and applying, behind one hook that each session page calls.
 
-- [ ] 24. Create `src/pages/sessions/sessionAssistantHelpers.ts` with the handle map and context builder (all pure, named function declarations):
+- [x] 24. Create `src/pages/sessions/sessionAssistantHelpers.ts` with the handle map and context builder (all pure, named function declarations):
   - `type HandleTarget = { kind: 'vehicle' | 'location' | 'session'; id: string }` and `type HandleMap = ReadonlyMap<Handle, HandleTarget>`.
   - `issueHandle(handles, kind, id): { handle; handles }`: reuse the existing handle when the id already has one, otherwise the next number for that prefix (`v`, `l`, `s`). Returns a new map; never mutates.
   - `buildSessionContext(input: { mode; vehicles; locations; editing?: ChargingSessionRecord; handles: HandleMap }, now: number, timeZone: string): { context: SessionContext; handles: HandleMap }`. Active vehicles named with `getVehicleDisplayName`, active locations by `name`, the edited session as a `SessionSummary`, `now` formatted with `timestampToDatetimeLocal`. `now` and `timeZone` are parameters, never read inside.
-- [ ] 25. In the same file add `resolveProposal(args: ProposeSessionArgs, ctx: ResolveContext): ProposalOutcome`, pure, where `ResolveContext = { mode; handles; vehicles; locations; preferences: UserPreferences; editing?: ChargingSessionRecord; sessions: ReadonlyMap<string, ChargingSessionRecord>; now: number }`.
+- [x] 25. In the same file add `resolveProposal(args: ProposeSessionArgs, ctx: ResolveContext): ProposalOutcome`, pure, where `ResolveContext = { mode; handles; vehicles; locations; preferences: UserPreferences; editing?: ChargingSessionRecord; sessions: ReadonlyMap<string, ChargingSessionRecord>; now: number }`.
   - Handles: look up in `handles`; a handle that is missing or of the wrong kind is `rejected`.
   - Free text: case-insensitive exact match on name first, then `includes`. Zero matches or more than one is `needs_clarification` naming the options.
   - Create defaults, each added to `defaulted`: vehicle = `preferences.lastVehicleId`, or the only active vehicle; location = `preferences.lastLocationId`, or the only active location; rate = the location's `defaultRate`; `chargedAt` = `now`.
@@ -144,9 +144,9 @@ Context building, proposal resolving and applying, behind one hook that each ses
   - Update: `session` must be a known `s` handle (or the edited session in edit mode). Start from the stored session, apply only the fields given, `defaulted` stays empty.
   - Dates: validate `/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/`, then convert with the existing `datetimeLocalToTimestamp`. An invalid date is `needs_clarification`.
   - Success: list mode returns `awaiting_approval` with an `ApprovalCard` (display strings via `formatEnergy`, `formatRate`, `formatDateTime`); form mode returns `applied` with a short summary.
-- [ ] 26. Add `runFindSessions(args: FindSessionsArgs, deps: { getSessionList; handles; vehicles; locations; now }): Promise<Result<{ summaries: SessionSummary[]; handles: HandleMap }>>`. Map `from`/`to` to `dateRange` and vehicle/location handles to ids for `SessionFilters`, sort newest first, take `min(args.limit ?? MAX, MAX_FIND_SESSIONS_RESULTS)`, issue `s` handles, and return summaries.
-- [ ] 27. Add `toSessionFormPatch(session: ResolvedSession): Partial<SessionFormData>` (numbers to strings, `chargedAt` via `timestampToDatetimeLocal`) and `toCreateSessionInput(session)` to the helpers file.
-- [ ] 28. Create `src/pages/sessions/useSessionAssistant.ts`: `useSessionAssistant(options: { mode: 'list' | 'add' | 'edit'; sessionId?: string; patchForm?: (patch: Partial<SessionFormData>) => void; clock?: () => number; timeZone?: string })`. Defaults: `clock = Date.now`, `timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone`.
+- [x] 26. Add `runFindSessions(args: FindSessionsArgs, deps: { getSessionList; handles; vehicles; locations; now }): Promise<Result<{ summaries: SessionSummary[]; handles: HandleMap }>>`. Map `from`/`to` to `dateRange` and vehicle/location handles to ids for `SessionFilters`, sort newest first, take `min(args.limit ?? MAX, MAX_FIND_SESSIONS_RESULTS)`, issue `s` handles, and return summaries.
+- [x] 27. Add `toSessionFormPatch(session: ResolvedSession): Partial<SessionFormData>` (numbers to strings, `chargedAt` via `timestampToDatetimeLocal`) and `toCreateSessionInput(session)` to the helpers file.
+- [x] 28. Create `src/pages/sessions/useSessionAssistant.ts`: `useSessionAssistant(options: { mode: 'list' | 'add' | 'edit'; sessionId?: string; patchForm?: (patch: Partial<SessionFormData>) => void; clock?: () => number; timeZone?: string })`. Defaults: `clock = Date.now`, `timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone`.
   - Loads active vehicles, locations, preferences, and the edited session in edit mode, through the existing hooks.
   - Keeps the `HandleMap` and the sessions seen via `findSessions` in refs for the conversation.
   - Builds a memoized `AssistantScope` and registers it with `useAssistantScope`. Register nothing until data has loaded.
@@ -154,13 +154,13 @@ Context building, proposal resolving and applying, behind one hook that each ses
   - `onProposal`: calls `resolveProposal`; in add/edit mode, on `applied`, calls `patchForm(toSessionFormPatch(...))`.
   - `approve(card)`: validate `toCreateSessionInput(card.session)` with `ChargingSessionRecordSchema.omit({ id: true, costCents: true })`, then `createSession` or `updateSession`; on success update `lastVehicleId`/`lastLocationId` preferences (like `SessionDetails`) and show a success toast; on failure show an error toast and return `failure`.
   - `openInForm(card)`: `navigate('/sessions/add', { state: { assistantDraft: card.session } })`, or `/sessions/<id>/edit` for updates.
-- [ ] 29. Wire `SessionsList`: add `useSessionAssistant({ mode: 'list' })`. No other changes.
-- [ ] 30. Wire `SessionDetails` and `SessionForm`:
+- [x] 29. Wire `SessionsList`: add `useSessionAssistant({ mode: 'list' })`. No other changes.
+- [x] 30. Wire `SessionDetails` and `SessionForm`:
   - Add a `patchForm` callback that merges the patch into the existing `useImmerState` form and records the patched keys in a `highlightedFields` state (`ReadonlySet<keyof SessionFormData>`). Set `hasManualRate` when `ratePerKwh` is patched.
   - Call `useSessionAssistant({ mode: isEditMode ? 'edit' : 'add', sessionId: id, patchForm })`.
   - On mount, if `location.state?.assistantDraft` exists, apply it once through `patchForm`, then clear it with `navigate(..., { replace: true, state: null })`.
   - Add an optional `highlightedFields` prop to `SessionForm`; highlighted inputs get an accent ring (`clsx`). A field leaves the set when the user edits it.
-- [ ] Commit Phase 4: `Session assistant: sessions area`
+- [x] Commit Phase 4: `Session assistant: sessions area`
 
 ## Phase 5: Assistant UI
 

@@ -5,7 +5,7 @@ import { success, failure } from '../utilities/resultUtils';
 import type { Result } from '../types/shared-types';
 import { generateId } from '../utilities/dataUtils';
 
-type SessionFilters = {
+export type SessionFilters = {
   vehicleId?: string;
   locationId?: string;
   dateRange?: {

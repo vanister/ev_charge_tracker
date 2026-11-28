@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { FormInput } from '../../components/FormInput';
 import { FormTextarea } from '../../components/FormTextarea';
 import { FormSelect } from '../../components/FormSelect';
@@ -16,13 +17,20 @@ type SessionFormProps = {
   vehicles: VehicleRecord[];
   locations: LocationRecord[];
   calculatedCost: number;
+  // Fields the assistant filled in, ringed until the user edits them
+  highlightedFields?: ReadonlySet<keyof SessionFormData>;
 };
 
+const HIGHLIGHT_CLASS = 'ring-accent ring-2';
+
 export function SessionForm(props: SessionFormProps) {
+  const highlight = (field: keyof SessionFormData) => clsx(props.highlightedFields?.has(field) && HIGHLIGHT_CLASS);
+
   return (
     <form id={props.id} onSubmit={props.onSubmit} className="space-y-4">
       <FormSelect
         id="vehicle"
+        className={highlight('vehicleId')}
         label="Vehicle"
         required
         value={props.formData.vehicleId}
@@ -36,6 +44,7 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormSelect
         id="location"
+        className={highlight('locationId')}
         label="Location"
         required
         value={props.formData.locationId}
@@ -49,6 +58,7 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="energy"
+        className={highlight('energyKwh')}
         label="Energy (kWh)"
         type="number"
         required
@@ -62,6 +72,7 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="rate"
+        className={highlight('ratePerKwh')}
         label="Rate ($/kWh)"
         type="number"
         required
@@ -75,6 +86,7 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="charged-at"
+        className={highlight('chargedAt')}
         label="Charged At"
         type="datetime-local"
         required
@@ -109,6 +121,7 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormTextarea
         id="notes"
+        className={highlight('notes')}
         label="Notes (optional)"
         rows={3}
         value={props.formData.notes}
