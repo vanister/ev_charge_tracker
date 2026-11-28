@@ -105,19 +105,19 @@ The stateless endpoint: gate, prompt, model, normalized event stream, and conten
 
 The area-agnostic provider, hooks and stream client, mounted in the Layout under the onboarding guard.
 
-- [ ] 17. Create `src/utilities/assistantClient.ts`: `async function* streamAssistant(request: AssistantRequest, fetchFn: typeof fetch = fetch, signal?: AbortSignal): AsyncGenerator<Result<AssistantEvent>>`.
+- [x] 17. Create `src/utilities/assistantClient.ts`: `async function* streamAssistant(request: AssistantRequest, fetchFn: typeof fetch = fetch, signal?: AbortSignal): AsyncGenerator<Result<AssistantEvent>>`.
   - `POST /api/assistant` with a JSON body. Read `response.body` with a `TextDecoder`, split on newlines, keep the partial last line in a buffer, `JSON.parse` each full line.
   - Yield `failure` (and stop) for a network error, a non-OK status or a malformed line. An abort ends the generator silently.
-- [ ] 18. Create `src/hooks/useOnlineStatus.ts`: `useOnlineStatus(): { isOnline: boolean }` from `navigator.onLine` plus `online`/`offline` window events, cleaned up on unmount.
-- [ ] 19. Create `src/types/assistant-types.ts` (used by the shell and the sessions area):
+- [x] 18. Create `src/hooks/useOnlineStatus.ts`: `useOnlineStatus(): { isOnline: boolean }` from `navigator.onLine` plus `online`/`offline` window events, cleaned up on unmount.
+- [x] 19. Create `src/types/assistant-types.ts` (used by the shell and the sessions area):
   - `AssistantScope` exactly as in the design's Scope contract.
   - `ProposalOutcome = { kind: 'applied'; summary } | { kind: 'awaiting_approval'; card: ApprovalCard } | { kind: 'needs_clarification'; question } | { kind: 'rejected'; reason }`.
   - `ApprovalCard = { action: 'create' | 'update'; session: ResolvedSession; display: { vehicle; location; energy; rate; chargedAt; notes? }; defaulted: (keyof ResolvedSession)[] }`.
   - `ResolvedSession = { sessionId?: string; vehicleId; locationId; energyKwh; ratePerKwh; chargedAt: number; notes?: string }`.
   - `TranscriptEntry = { id; role: 'user' | 'assistant' | 'notice'; text; card?: ApprovalCard; cardState?: 'pending' | 'saved' | 'discarded' }`.
-- [ ] 20. Create `src/contexts/AssistantContext.ts` and `src/providers/AssistantProvider.tsx`. The context value: `isOpen`, `isCollapsed`, `isDisabled`, `scope`, `open()`, `close()`, `setCollapsed(value)`, `registerScope(scope)`, `clearScope()`, plus everything `useAssistant` returns. `isDisabled` is set on a `disabled` error and lasts until reload (plain state, not stored).
-- [ ] 21. Create `src/hooks/useAssistantScope.ts`: `useAssistantScope(scope: AssistantScope | undefined)` calls `registerScope` in an effect and `clearScope` in its cleanup. Callers pass a memoized scope.
-- [ ] 22. Create `src/hooks/useAssistant.ts`: `useAssistant(scope?: AssistantScope): { transcript; isSending; send(text); approve(entryId); discard(entryId); openInForm(entryId); reset() }`. Used only by `AssistantProvider`.
+- [x] 20. Create `src/contexts/AssistantContext.ts` and `src/providers/AssistantProvider.tsx`. The context value: `isOpen`, `isCollapsed`, `isDisabled`, `scope`, `open()`, `close()`, `setCollapsed(value)`, `registerScope(scope)`, `clearScope()`, plus everything `useAssistant` returns. `isDisabled` is set on a `disabled` error and lasts until reload (plain state, not stored).
+- [x] 21. Create `src/hooks/useAssistantScope.ts`: `useAssistantScope(scope: AssistantScope | undefined)` calls `registerScope` in an effect and `clearScope` in its cleanup. Callers pass a memoized scope.
+- [x] 22. Create `src/hooks/useAssistant.ts`: `useAssistant(scope?: AssistantScope): { transcript; isSending; send(text); approve(entryId); discard(entryId); openInForm(entryId); reset() }`. Used only by `AssistantProvider`.
   - Keeps `transcript` (for display) and `history: Turn[]` (for requests) in state. Nothing is written to IndexedDB or `localStorage`.
   - `send(text)`: ignore while `isSending` or when text is empty or over `MAX_MESSAGE_CHARS`. Append a user turn, build the request with `scope.buildContext()` and the last `MAX_HISTORY_TURNS` turns, then consume `streamAssistant`.
   - `text_delta`: append to the current assistant entry (create it on the first delta).
@@ -125,8 +125,8 @@ The area-agnostic provider, hooks and stream client, mounted in the Layout under
   - `proposal`: call `scope.onProposal`. `awaiting_approval` adds an entry with the card; the others add the summary, question or reason as assistant text. Append the assistant text to `history` too.
   - `error`: map each `ErrorCode` to friendly copy (task 33) as a `notice` entry; on `disabled`, call the provider's disable.
   - Abort the in-flight request on `reset` and on unmount. `reset` runs when the scope's area or mode changes.
-- [ ] 23. In `src/pages/layout/Layout.tsx`, wrap the existing content inside `LayoutConfigProvider` with `AssistantProvider` and render `<Assistant />` (Phase 5; a placeholder `null` component until then) inside the provider, right after the animated page `div`. It is fixed-positioned, so its place in the DOM does not matter, and it can read `hideTabBar` from `useLayoutConfig`. Layout already sits under `RequireOnboarding`, which gives the onboarding gate. Done when: the app runs unchanged with no scope registered.
-- [ ] Commit Phase 3: `Session assistant: client shell`
+- [x] 23. In `src/pages/layout/Layout.tsx`, wrap the existing content inside `LayoutConfigProvider` with `AssistantProvider` and render `<Assistant />` (Phase 5; a placeholder `null` component until then) inside the provider, right after the animated page `div`. It is fixed-positioned, so its place in the DOM does not matter, and it can read `hideTabBar` from `useLayoutConfig`. Layout already sits under `RequireOnboarding`, which gives the onboarding gate. Done when: the app runs unchanged with no scope registered.
+- [x] Commit Phase 3: `Session assistant: client shell`
 
 ## Phase 4: Sessions area
 

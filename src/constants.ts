@@ -1,5 +1,6 @@
 import type { IconName, LocationColorOption } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
+import type { ErrorCode } from '../shared/assistant-contracts';
 
 // Storage keys
 export const THEME_STORAGE_KEY = 'ev-charge-tracker-theme';
@@ -115,3 +116,16 @@ export const OAUTH_PROVIDERS = {
     scope: 'https://www.googleapis.com/auth/drive.appdata'
   }
 } as const;
+
+// Assistant
+export const ASSISTANT_MAX_FOLLOW_UPS = 2;
+export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
+
+// A missing entry means the assistant stays quiet, the disabled state just hides it
+export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
+  rate_limited: 'Too many messages. Try again in a minute.',
+  quota_exhausted: 'The assistant is resting until the daily reset.',
+  model_error: ASSISTANT_DEFAULT_ERROR_NOTICE,
+  unavailable: ASSISTANT_DEFAULT_ERROR_NOTICE,
+  invalid_request: ASSISTANT_DEFAULT_ERROR_NOTICE
+};
