@@ -14,38 +14,30 @@ export type ResolvedSession = Omit<
 
 export type SessionField = keyof ResolvedSession;
 
-export type ApprovalCard = {
-  action: 'create' | 'update';
-  session: ResolvedSession;
-  // Display text keyed by the same fields as the session it describes
-  display: Partial<Record<SessionField, string>>;
-  // Fields the assistant filled in on its own, so the user can spot them before saving
-  defaulted: SessionField[];
-};
-
 export type ApprovalRow = {
   label: string;
   value: string;
+  // Filled in by the assistant on its own, so the user can spot it before approving
   isDefaulted: boolean;
 };
 
-// A proposal either becomes a card to approve, or a short message asking for what is missing
-export type ProposalOutcome =
-  | { kind: 'card'; card: ApprovalCard }
-  | { kind: 'message'; text: string };
+export type ApprovalCard = {
+  action: 'create' | 'update';
+  session: ResolvedSession;
+  rows: ApprovalRow[];
+};
 
 export type AssistantMessage = {
   id: string;
   role: 'user' | 'assistant' | 'notice';
   text: string;
   card?: ApprovalCard;
-  cardState?: 'pending' | 'saved' | 'discarded';
+  cardState?: 'pending' | 'approved' | 'discarded';
 };
 
 // What one round trip adds to the conversation
 export type AssistantReply = {
   message?: AssistantMessage;
-  assistantTurn?: string;
   isDisabled: boolean;
 };
 

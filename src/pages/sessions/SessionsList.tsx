@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
-import type { ChargingSessionRecord, VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
+import type {
+  ChargingSessionRecord,
+  VehicleRecord,
+  LocationRecord as AppLocation
+} from '../../data/data-types';
 import { useLocations } from '../../hooks/useLocations';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
@@ -16,7 +20,11 @@ import { FilterPanel } from '../../components/FilterPanel';
 import { SessionDateGroup } from './SessionDateGroup';
 import { SessionsEmptyState } from './SessionsEmptyState';
 import { formatDateGroupHeader, getDateRangeForTimeFilter } from '../../utilities/dateUtils';
-import { createVehicleMap, createLocationMap, groupSessionsByDate } from '../../helpers/sessionHelpers';
+import {
+  createVehicleMap,
+  createLocationMap,
+  groupSessionsByDate
+} from '../../helpers/sessionHelpers';
 import type { TimeFilterValue } from '../../types/shared-types';
 
 type SessionsListState = {
@@ -56,8 +64,8 @@ export function SessionsList() {
   const { getVehicleList } = useVehicles();
   const { showToast } = useToast();
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
-  // Changes after the assistant saves a session, so the list below reloads
-  const { savedCount } = useAssistantContext();
+  // Changes after the assistant saves an approved session, so the list below reloads
+  const { approvedCount } = useAssistantContext();
   const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
   const locationMap = useMemo(() => createLocationMap(state.locations), [state.locations]);
   const sessionsByDate = useMemo(
@@ -104,7 +112,9 @@ export function SessionsList() {
     }
 
     setState((draft) => {
-      draft.selectedVehicleId = draft.vehicles.find((v) => v.id === preferences.sessionsFilterVehicleId)?.id;
+      draft.selectedVehicleId = draft.vehicles.find(
+        (v) => v.id === preferences.sessionsFilterVehicleId
+      )?.id;
     });
     // Only run once after the vehicle list first loads; preferences are stable across this effect
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +127,9 @@ export function SessionsList() {
     }
 
     setState((draft) => {
-      draft.selectedLocationId = draft.locations.find((l) => l.id === preferences.sessionsFilterLocationId)?.id;
+      draft.selectedLocationId = draft.locations.find(
+        (l) => l.id === preferences.sessionsFilterLocationId
+      )?.id;
     });
     // Only run once after the location list first loads; preferences are stable across this effect
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,7 +163,7 @@ export function SessionsList() {
     state.selectedVehicleId,
     state.selectedLocationId,
     state.selectedTimeRange,
-    savedCount,
+    approvedCount,
     setState
   ]);
 
@@ -168,7 +180,7 @@ export function SessionsList() {
     };
 
     checkForSessions();
-  }, [hasAnySessions, savedCount, setState]);
+  }, [hasAnySessions, approvedCount, setState]);
 
   const handleEdit = (id: string) => {
     navigate(`/sessions/${id}/edit`);

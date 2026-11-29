@@ -1,4 +1,4 @@
-import type { ContextSession, SessionContext, ShortId } from '../../shared/assistant-contracts';
+import type { ContextSession, SessionContext, ShortId } from '../../shared/assistant-types';
 import {
   LOCAL_DATE_TIME_PATTERN,
   MAX_CONTEXT_SESSIONS,
@@ -8,17 +8,28 @@ import {
   SHORT_ID_LENGTH,
   type ProposeSessionArgs
 } from '../../shared/assistant-tools';
-import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type {
+  ChargingSessionRecord,
+  CreateSessionInput,
+  LocationRecord,
+  VehicleRecord
+} from '../data/data-types';
+import type {
+  ApprovalRow,
   AssistantData,
-  ProposalOutcome,
+  AssistantMessage,
   ResolvedSession,
   SessionField
 } from '../types/assistant-types';
 import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
 import { formatEnergy, formatRate } from '../utilities/formatUtils';
+import { createMessage } from './assistantHelpers';
 import { getVehicleDisplayName } from './sessionHelpers';
 
+// Fields the assistant filled in on its own rather than taking from the user
+type Defaulted = Partial<Record<SessionField, boolean>>;
+
+const APPROVAL_PROMPT = 'Here is what I have. Review it, then approve.';
 const ENERGY_QUESTION = 'How many kWh did you add?';
 const DATE_QUESTION = 'I could not read that date. When was it?';
 const SESSION_QUESTION = 'Which session? I can only change sessions shown in your list.';
@@ -51,11 +62,11 @@ export function resolveProposal(
   args: ProposeSessionArgs,
   data: AssistantData,
   now: number
-): ProposalOutcome {
+): AssistantMessage {
   return args.action === 'update' ? resolveUpdate(args, data) : resolveCreate(args, data, now);
 }
 
-export function toSessionInput(session: ResolvedSession) {
+export function toSessionInput(session: ResolvedSession): CreateSessionInput {
   return {
     vehicleId: session.vehicleId,
     locationId: session.locationId,
@@ -70,7 +81,7 @@ function resolveCreate(
   args: ProposeSessionArgs,
   data: AssistantData,
   now: number
-): ProposalOutcome {
+): AssistantMessage {
   if (!args.energyKwh) {
     return ask(ENERGY_QUESTION);
   }
@@ -110,23 +121,19 @@ function resolveCreate(
     notes: args.notes
   };
 
-  const defaulted = (
-    [
-      ['vehicleId', !args.vehicleId],
-      ['locationId', !args.locationId],
-      // == null because a rate of 0 (free charging) is a real value
-      ['ratePerKwh', args.ratePerKwh == null],
-      ['chargedAt', !args.chargedAt]
-    ] as [SessionField, boolean][]
-  )
-    .filter(([, isDefaulted]) => isDefaulted)
-    .map(([field]) => field);
+  const defaulted: Defaulted = {
+    vehicleId: !args.vehicleId,
+    locationId: !args.locationId,
+    // == null because a rate of 0 (free charging) is a real value
+    ratePerKwh: args.ratePerKwh == null,
+    chargedAt: !args.chargedAt
+  };
 
-  return toCard('create', session, defaulted, data);
+  return toCardMessage('create', session, defaulted, data);
 }
 
 // Only the fields the model gave change; everything else keeps the stored value
-function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): ProposalOutcome {
+function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): AssistantMessage {
   const existing = args.sessionId ? findByShortId(data.sessions, args.sessionId) : undefined;
 
   if (!existing) {
@@ -169,34 +176,46 @@ function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): ProposalO
     notes: args.notes ?? existing.notes
   };
 
-  return toCard('update', session, [], data);
+  return toCardMessage('update', session, {}, data);
 }
 
-function toCard(
+function toCardMessage(
   action: 'create' | 'update',
   session: ResolvedSession,
-  defaulted: SessionField[],
+  defaulted: Defaulted,
   data: AssistantData
-): ProposalOutcome {
+): AssistantMessage {
   const vehicle = data.vehicles.find((candidate) => candidate.id === session.vehicleId);
   const location = data.locations.find((candidate) => candidate.id === session.locationId);
+  const rows: ApprovalRow[] = [
+    {
+      label: 'Vehicle',
+      value: vehicle ? getVehicleDisplayName(vehicle) : 'Unknown vehicle',
+      isDefaulted: !!defaulted.vehicleId
+    },
+    {
+      label: 'Location',
+      value: location?.name ?? 'Unknown location',
+      isDefaulted: !!defaulted.locationId
+    },
+    { label: 'Energy', value: formatEnergy(session.energyKwh, 2), isDefaulted: false },
+    {
+      label: 'Rate',
+      value: formatRate(session.ratePerKwh, 3),
+      isDefaulted: !!defaulted.ratePerKwh
+    },
+    {
+      label: 'When',
+      value: formatDateTime(session.chargedAt, data.dateTimePrefs),
+      isDefaulted: !!defaulted.chargedAt
+    },
+    { label: 'Notes', value: session.notes ?? '', isDefaulted: false }
+  ];
 
-  return {
-    kind: 'card',
-    card: {
-      action,
-      session,
-      display: {
-        vehicleId: vehicle ? getVehicleDisplayName(vehicle) : 'Unknown vehicle',
-        locationId: location?.name ?? 'Unknown location',
-        energyKwh: formatEnergy(session.energyKwh, 2),
-        ratePerKwh: formatRate(session.ratePerKwh, 3),
-        chargedAt: formatDateTime(session.chargedAt, data.dateTimePrefs),
-        notes: session.notes
-      },
-      defaulted
-    }
-  };
+  return createMessage('assistant', APPROVAL_PROMPT, {
+    card: { action, session, rows: rows.filter((row) => !!row.value) },
+    cardState: 'pending'
+  });
 }
 
 function toContextSession(session: ChargingSessionRecord): ContextSession {
@@ -228,14 +247,14 @@ function preferOrOnly<T extends VehicleRecord | LocationRecord>(
   );
 }
 
-function askWhich(label: string, names: string[]): ProposalOutcome {
+function askWhich(label: string, names: string[]): AssistantMessage {
   return names.length > 0
     ? ask(`Which ${label}: ${names.join(', ')}?`)
     : ask(`Add a ${label} in Settings first.`);
 }
 
-function ask(text: string): ProposalOutcome {
-  return { kind: 'message', text };
+function ask(text: string): AssistantMessage {
+  return createMessage('assistant', text);
 }
 
 function parseLocalDateTime(text: string): number | undefined {

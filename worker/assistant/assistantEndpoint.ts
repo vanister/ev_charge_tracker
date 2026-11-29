@@ -1,23 +1,24 @@
-import type { AssistantArea, AssistantResponse } from '../../shared/assistant-contracts';
-import {
-  assistantRequestSchema,
-  TOOLS_VERSION,
-  type ErrorCode
-} from '../../shared/assistant-tools';
+import type { AssistantArea, AssistantResponse } from '../../shared/assistant-types';
+import { assistantRequestSchema, type ErrorCode } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
 import { assistantGate } from '../gate/assistantGate';
-import { getToolsForArea, toModelTools } from '../tools/toolRegistry';
 import type { Env } from '../worker-types';
-import { PROMPT_VERSION, readAssistantConfig } from './assistantConfig';
+import { AREAS } from './areaRegistry';
+import { readAssistantConfig } from './assistantConfig';
 import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
 import { parseJson } from './jsonUtils';
-import type { ModelClient, ModelErrorKind } from './modelClient';
+import { toModelTools, type ModelClient, type ModelErrorKind } from './modelClient';
 
 type AssistantDeps = { model: ModelClient };
 
-type Handled = { area: AssistantArea | 'unknown'; model: string; response: AssistantResponse };
+type Handled = {
+  area: AssistantArea | 'unknown';
+  promptVersion?: number;
+  model: string;
+  response: AssistantResponse;
+};
 
 const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
 
@@ -67,18 +68,19 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
     };
   }
 
-  const tools = getToolsForArea(parsed.data.area);
+  const area = AREAS[parsed.data.area];
   const result = await deps.model.complete({
     messages: buildPrompt(parsed.data),
-    tools: toModelTools(tools),
+    tools: toModelTools(area.tools),
     maxTokens: config.maxOutputTokens
   });
 
   return {
     area: parsed.data.area,
+    promptVersion: area.prompt.version,
     model: config.model,
     response: result.success
-      ? toAssistantResponse(result.data, tools)
+      ? toAssistantResponse(result.data, area.tools)
       : createErrorResponse(MODEL_ERROR_CODES[result.error])
   };
 }
@@ -91,8 +93,7 @@ function logRequest(handled: Handled): void {
     JSON.stringify({
       area: handled.area,
       outcome: response.type === 'error' ? response.code : response.type,
-      promptVersion: PROMPT_VERSION,
-      toolsVersion: TOOLS_VERSION,
+      promptVersion: handled.promptVersion,
       model: handled.model
     })
   );

@@ -7,17 +7,17 @@ type ApprovalCardStatusProps = {
 };
 
 export function ApprovalCardStatus(props: ApprovalCardStatusProps) {
-  const isSaved = props.cardState === 'saved';
+  const isApproved = props.cardState === 'approved';
 
   return (
     <p
       className={clsx('approval-card-status flex items-center gap-1.5 text-sm font-medium', {
-        'text-secondary': isSaved,
-        'text-body-secondary': !isSaved
+        'text-secondary': isApproved,
+        'text-body-secondary': !isApproved
       })}
     >
-      <Icon name={isSaved ? 'check-circle' : 'x-circle'} size="sm" />
-      {isSaved ? 'Saved' : 'Discarded'}
+      <Icon name={isApproved ? 'check-circle' : 'x-circle'} size="sm" />
+      {isApproved ? 'Approved' : 'Discarded'}
     </p>
   );
 }

@@ -7,7 +7,7 @@ import { AssistantInput } from './AssistantInput';
 import { AssistantTranscript } from './AssistantTranscript';
 
 type AssistantPanelProps = {
-  onSend: (text: string) => void;
+  onSend: (msg: string) => void;
 };
 
 export function AssistantPanel(props: AssistantPanelProps) {
@@ -19,16 +19,20 @@ export function AssistantPanel(props: AssistantPanelProps) {
       role="dialog"
       aria-label="Assistant"
       className={clsx(
-        'assistant-panel bg-surface border-default fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl flex-col rounded-t-2xl border shadow-2xl',
+        'assistant-panel',
+        'fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl flex-col',
+        'bg-surface border-default rounded-t-2xl border shadow-2xl',
         ASSISTANT_PANEL_HEIGHT_CLASS[panelSize]
       )}
     >
       <div className="flex items-center justify-between px-4 pt-3 pb-1">
-        <h2 className="text-body text-sm font-semibold">Assistant</h2>
         <div className="flex items-center gap-1">
           <Button variant="ghost" aria-label="New conversation" onClick={newConversation}>
             <Icon name="plus" size="md" />
           </Button>
+          <h2 className="text-body text-sm font-semibold">Assistant</h2>
+        </div>
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             aria-label={isFull ? 'Shrink assistant' : 'Expand assistant'}

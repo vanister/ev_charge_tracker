@@ -1,4 +1,4 @@
-import type { AssistantRequest, AssistantResponse } from '../../shared/assistant-contracts';
+import type { AssistantRequest, AssistantResponse } from '../../shared/assistant-types';
 import { assistantResponseSchema } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
@@ -9,15 +9,6 @@ export async function postAssistantMessage(
   request: AssistantRequest,
   fetchFn: typeof fetch = fetch
 ): Promise<Result<AssistantResponse>> {
-  const response = await sendRequest(request, fetchFn);
-
-  return response.success ? parseResponse(response.data) : response;
-}
-
-async function sendRequest(
-  request: AssistantRequest,
-  fetchFn: typeof fetch
-): Promise<Result<Response>> {
   try {
     const response = await fetchFn(ASSISTANT_ENDPOINT, {
       method: 'POST',
@@ -25,20 +16,14 @@ async function sendRequest(
       body: JSON.stringify(request)
     });
 
-    return response.ok
-      ? success(response)
-      : failure(`Assistant request failed (${response.status})`);
-  } catch {
-    return failure('Could not reach the assistant');
-  }
-}
+    if (!response.ok) {
+      return failure(`Assistant request failed (${response.status})`);
+    }
 
-async function parseResponse(response: Response): Promise<Result<AssistantResponse>> {
-  try {
     const parsed = assistantResponseSchema.safeParse(await response.json());
 
     return parsed.success ? success(parsed.data) : failure('Unexpected assistant response');
   } catch {
-    return failure('Malformed assistant response');
+    return failure('Could not reach the assistant');
   }
 }

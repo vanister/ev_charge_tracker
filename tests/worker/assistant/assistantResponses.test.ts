@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { toAssistantResponse } from '../../../worker/assistant/assistantResponses';
-import { getToolsForArea } from '../../../worker/tools/toolRegistry';
+import { SESSION_TOOLS } from '../../../worker/tools/sessionTools';
 
-const TOOLS = getToolsForArea('sessions');
+const TOOLS = SESSION_TOOLS;
 
 describe('toAssistantResponse', () => {
   it('turns plain text into a reply', () => {
@@ -23,7 +23,6 @@ describe('toAssistantResponse', () => {
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
       type: 'proposal',
-      area: 'sessions',
       tool: 'proposeSession',
       args: { action: 'create', energyKwh: 30 }
     });

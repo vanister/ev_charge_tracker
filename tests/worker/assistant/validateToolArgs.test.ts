@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateToolArgs } from '../../../worker/assistant/validateToolArgs';
-import { getToolsForArea } from '../../../worker/tools/toolRegistry';
+import { SESSION_TOOLS } from '../../../worker/tools/sessionTools';
 
-const [propose] = getToolsForArea('sessions');
+const [propose] = SESSION_TOOLS;
 
 describe('validateToolArgs', () => {
   it('accepts valid arguments', () => {

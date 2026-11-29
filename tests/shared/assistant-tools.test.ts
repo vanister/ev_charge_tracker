@@ -63,7 +63,6 @@ describe('assistant tools schemas', () => {
   it('parses each response type and rejects a malformed proposal', () => {
     const proposal = {
       type: 'proposal',
-      area: 'sessions',
       tool: 'proposeSession',
       args: { action: 'create' }
     };

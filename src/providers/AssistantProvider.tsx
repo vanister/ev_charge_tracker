@@ -1,13 +1,12 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
-import type { Turn } from '../../shared/assistant-contracts';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
 import { AssistantContext } from '../contexts/AssistantContext';
 import type { ChargingSessionRecord } from '../data/data-types';
 import {
-  appendExchange,
   buildAssistantRequest,
   createMessage,
-  toAssistantReply
+  toAssistantReply,
+  toHistory
 } from '../helpers/assistantHelpers';
 import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
 import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
@@ -25,23 +24,21 @@ type AssistantProviderProps = {
 
 type AssistantState = {
   messages: AssistantMessage[];
-  history: Turn[];
   isOpen: boolean;
   panelSize: AssistantPanelSize;
   isSending: boolean;
   // A disabled assistant stays hidden until the page reloads, so this is never stored
   isDisabled: boolean;
-  savedCount: number;
+  approvedCount: number;
 };
 
 const INITIAL_STATE: AssistantState = {
   messages: [],
-  history: [],
   isOpen: false,
   panelSize: 'half',
   isSending: false,
   isDisabled: false,
-  savedCount: 0
+  approvedCount: 0
 };
 
 // Owns the one conversation, which lasts across pages until the user starts a new one
@@ -57,6 +54,8 @@ export function AssistantProvider(props: AssistantProviderProps) {
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   const saveSession = useSaveAssistantSession();
 
+  // todo - vehicles and locations are loaded on many screens. Follow up with a provider that loads them
+  //        once with Dexie's liveQuery, then drop this loader
   const loadData = useCallback(
     async (sessions: ChargingSessionRecord[]): Promise<AssistantData> => {
       const [vehicles, locations] = await Promise.all([getVehicleList(), getLocationList()]);
@@ -73,14 +72,15 @@ export function AssistantProvider(props: AssistantProviderProps) {
   );
 
   const send = useCallback(
-    async (text: string, sessionsInView: ChargingSessionRecord[]) => {
-      const message = text.trim();
+    async (msg: string, sessionsInView: ChargingSessionRecord[]) => {
+      const message = msg.trim();
 
       if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
         return;
       }
 
       const conversation = conversationRef.current;
+      const history = toHistory(state.messages);
       isSendingRef.current = true;
 
       setState((draft) => {
@@ -94,9 +94,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
         Date.now(),
         Intl.DateTimeFormat().resolvedOptions().timeZone
       );
-      const result = await postAssistantMessage(
-        buildAssistantRequest(message, state.history, context)
-      );
+      const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
       if (conversation !== conversationRef.current) {
         return;
@@ -112,13 +110,9 @@ export function AssistantProvider(props: AssistantProviderProps) {
         if (reply.message) {
           draft.messages.push(reply.message);
         }
-
-        if (reply.assistantTurn) {
-          draft.history = appendExchange(draft.history, message, reply.assistantTurn);
-        }
       });
     },
-    [state.history, setState, loadData]
+    [state.messages, setState, loadData]
   );
 
   const approve = useCallback(
@@ -137,13 +131,13 @@ export function AssistantProvider(props: AssistantProviderProps) {
       }
 
       setState((draft) => {
-        const saved = draft.messages.find((candidate) => candidate.id === messageId);
+        const approved = draft.messages.find((candidate) => candidate.id === messageId);
 
-        if (saved) {
-          saved.cardState = 'saved';
+        if (approved) {
+          approved.cardState = 'approved';
         }
 
-        draft.savedCount += 1;
+        draft.approvedCount += 1;
       });
     },
     [state.messages, setState, saveSession]
@@ -168,7 +162,6 @@ export function AssistantProvider(props: AssistantProviderProps) {
 
     setState((draft) => {
       draft.messages = [];
-      draft.history = [];
       draft.isSending = false;
     });
   }, [setState]);
@@ -199,7 +192,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       panelSize: state.panelSize,
       isSending: state.isSending,
       isDisabled: state.isDisabled,
-      savedCount: state.savedCount,
+      approvedCount: state.approvedCount,
       open,
       close,
       togglePanelSize,

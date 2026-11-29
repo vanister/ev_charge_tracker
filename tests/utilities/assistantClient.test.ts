@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AssistantRequest } from '../../shared/assistant-contracts';
+import type { AssistantRequest } from '../../shared/assistant-types';
 import { postAssistantMessage } from '../../src/utilities/assistantClient';
 
 const REQUEST: AssistantRequest = {

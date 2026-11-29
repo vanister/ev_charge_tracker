@@ -1,4 +1,4 @@
-import type { AssistantResponse } from '../../shared/assistant-contracts';
+import type { AssistantResponse } from '../../shared/assistant-types';
 import type { ErrorCode, ProposeSessionArgs, ToolDefinition } from '../../shared/assistant-tools';
 import type { ModelOutput } from './modelClient';
 import { validateToolArgs } from './validateToolArgs';
@@ -38,7 +38,6 @@ export function toAssistantResponse(
 
   return {
     type: 'proposal',
-    area: tool.area,
     tool: 'proposeSession',
     args: args.data as ProposeSessionArgs
   };

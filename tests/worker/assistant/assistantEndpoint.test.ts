@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssistantRequest } from '../../../shared/assistant-contracts';
+import type { AssistantRequest } from '../../../shared/assistant-types';
 import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
 import type { ModelClient, ModelInput, ModelResult } from '../../../worker/assistant/modelClient';
+import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
 import type { Env } from '../../../worker/worker-types';
 
 const REQUEST: AssistantRequest = {
@@ -69,7 +70,6 @@ describe('handleAssistantRequest', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
       type: 'proposal',
-      area: 'sessions',
       tool: 'proposeSession',
       args: { action: 'create', energyKwh: 30 }
     });
@@ -175,8 +175,7 @@ describe('handleAssistantRequest', () => {
       outcome: 'proposal',
       model: '@cf/google/gemma-4-26b-a4b-it'
     });
-    expect(JSON.parse(line)).toHaveProperty('promptVersion');
-    expect(JSON.parse(line)).toHaveProperty('toolsVersion');
+    expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);
     expect(line).not.toContain('secret message text');
     expect(line).not.toContain('private note');
   });

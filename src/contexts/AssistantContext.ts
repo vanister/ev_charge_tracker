@@ -8,13 +8,13 @@ export type AssistantContextValue = {
   panelSize: AssistantPanelSize;
   isSending: boolean;
   isDisabled: boolean;
-  // Bumped after each approved save, so the sessions list knows to reload
-  savedCount: number;
+  // Bumped after each approved card is saved, so the sessions list knows to reload
+  approvedCount: number;
   open: () => void;
   close: () => void;
   togglePanelSize: () => void;
   newConversation: () => void;
-  send: (text: string, sessionsInView: ChargingSessionRecord[]) => Promise<void>;
+  send: (msg: string, sessionsInView: ChargingSessionRecord[]) => Promise<void>;
   approve: (messageId: string) => Promise<void>;
   discard: (messageId: string) => void;
 };

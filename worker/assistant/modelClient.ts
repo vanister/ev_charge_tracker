@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ToolDefinition } from '../../shared/assistant-tools';
 import type { Failure, Success } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
 
@@ -69,6 +70,15 @@ export function createWorkersAiClient(ai: Ai, modelName: string): ModelClient {
   return { complete: (input) => completeWithWorkersAi(ai, modelName, input) };
 }
 
+export function toModelTools(tools: ToolDefinition[]): ModelTool[] {
+  return tools.map((tool) => {
+    // The model's tool format has no use for the schema dialect marker
+    const { $schema: _dialect, ...parameters } = z.toJSONSchema(tool.argsSchema);
+
+    return { name: tool.name, description: tool.description, parameters };
+  });
+}
+
 export function parseWorkersAiResponse(raw: unknown): ModelOutput | undefined {
   const parsed = responseSchema.safeParse(raw);
 
@@ -105,7 +115,8 @@ async function completeWithWorkersAi(
   input: ModelInput
 ): Promise<ModelResult> {
   try {
-    const output = parseWorkersAiResponse(await runModel(ai, modelName, input));
+    const raw = await runModel(ai, modelName, input);
+    const output = parseWorkersAiResponse(raw);
 
     return output ? success(output) : { ...failure('model'), error: 'model' };
   } catch (error) {

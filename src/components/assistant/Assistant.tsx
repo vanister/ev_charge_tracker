@@ -20,7 +20,7 @@ export function Assistant(props: AssistantProps) {
   // Portaled out of the page, whose enter animation creates a stacking context that would put the tab bar on top
   if (isOpen) {
     return createPortal(
-      <AssistantPanel onSend={(text) => send(text, props.sessionsInView)} />,
+      <AssistantPanel onSend={(msg) => send(msg, props.sessionsInView)} />,
       document.body
     );
   }

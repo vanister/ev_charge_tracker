@@ -1,18 +1,14 @@
-import type { AssistantArea, AssistantRequest, Turn } from '../../shared/assistant-contracts';
+import type { AssistantRequest, Turn } from '../../shared/assistant-types';
 import { MAX_HISTORY_TURNS } from '../../shared/assistant-tools';
+import { AREAS } from './areaRegistry';
 import type { ModelMessage } from './modelClient';
-import { SESSIONS_SYSTEM_PROMPT } from './prompts/sessions';
-
-const SYSTEM_PROMPTS: Record<AssistantArea, string> = {
-  sessions: SESSIONS_SYSTEM_PROMPT
-};
 
 const ENTITIES: Record<string, string> = { '<': '&lt;', '>': '&gt;' };
 
 // The context rides in the newest user turn only, so the system prompt never changes and older turns carry no stale data
 export function buildPrompt(request: AssistantRequest): ModelMessage[] {
   return [
-    { role: 'system', content: SYSTEM_PROMPTS[request.area] },
+    { role: 'system', content: AREAS[request.area].prompt.text },
     ...request.history.slice(-MAX_HISTORY_TURNS).map(toModelMessage),
     {
       role: 'user',

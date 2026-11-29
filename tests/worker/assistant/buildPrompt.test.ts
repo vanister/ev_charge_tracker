@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AssistantRequest, Turn } from '../../../shared/assistant-contracts';
+import type { AssistantRequest, Turn } from '../../../shared/assistant-types';
 import { buildPrompt, escapeForPrompt } from '../../../worker/assistant/buildPrompt';
 
 const CONTEXT: AssistantRequest['context'] = {

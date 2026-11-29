@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { Button } from '../Button';
 
 type ApprovalCardActionsProps = {
-  onSave: () => Promise<void>;
+  onApprove: () => Promise<void>;
   onDiscard: () => void;
 };
 
 export function ApprovalCardActions(props: ApprovalCardActionsProps) {
-  const [isSaving, setIsSaving] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
 
-  const handleSave = async () => {
-    setIsSaving(true);
+  const handleApprove = async () => {
+    setIsApproving(true);
 
     try {
-      await props.onSave();
+      await props.onApprove();
     } finally {
-      setIsSaving(false);
+      setIsApproving(false);
     }
   };
 
@@ -24,15 +24,15 @@ export function ApprovalCardActions(props: ApprovalCardActionsProps) {
       <Button
         variant="primary"
         className="px-4 py-2 text-sm"
-        disabled={isSaving}
-        onClick={handleSave}
+        disabled={isApproving}
+        onClick={handleApprove}
       >
-        {isSaving ? 'Saving...' : 'Save'}
+        {isApproving ? 'Approving...' : 'Approve'}
       </Button>
       <Button
         variant="ghost"
         className="px-3 text-sm"
-        disabled={isSaving}
+        disabled={isApproving}
         onClick={props.onDiscard}
       >
         Discard

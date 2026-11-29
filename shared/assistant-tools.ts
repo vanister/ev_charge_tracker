@@ -1,16 +1,12 @@
 import { z } from 'zod';
-import type { AssistantArea, AssistantRequest, AssistantResponse } from './assistant-contracts';
+import type { AssistantRequest, AssistantResponse } from './assistant-types';
 
 export type ToolDefinition = {
-  area: AssistantArea;
   name: string;
-  kind: 'read' | 'propose';
-  runsOn: 'client' | 'worker';
   description: string;
   argsSchema: z.ZodType;
 };
 
-export const TOOLS_VERSION = '3';
 export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_TURNS = 8;
 export const MAX_MESSAGE_CHARS = 500;
@@ -83,7 +79,6 @@ export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discrimin
   z.object({ type: z.literal('reply'), text: z.string() }),
   z.object({
     type: z.literal('proposal'),
-    area: z.literal('sessions'),
     tool: z.literal('proposeSession'),
     args: proposeSessionArgsSchema
   }),

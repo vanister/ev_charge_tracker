@@ -10,7 +10,7 @@ import {
   resolveProposal,
   toShortId
 } from '../../src/helpers/sessionAssistantHelpers';
-import type { AssistantData } from '../../src/types/assistant-types';
+import type { AssistantData, AssistantMessage } from '../../src/types/assistant-types';
 
 const TZ = 'America/Chicago';
 const NOW = new Date(2026, 10, 28, 9, 30).getTime();
@@ -70,6 +70,10 @@ function resolve(args: ProposeSessionArgs, overrides: Partial<AssistantData> = {
   return resolveProposal(args, data(overrides), NOW);
 }
 
+function defaultedLabels(message: AssistantMessage): string[] | undefined {
+  return message.card?.rows.filter((row) => row.isDefaulted).map((row) => row.label);
+}
+
 describe('buildSessionContext', () => {
   it('sends short ids, names and the sessions in view with local dates', () => {
     expect(buildSessionContext(data(), NOW, TZ)).toEqual({
@@ -116,10 +120,12 @@ describe('buildSessionContext', () => {
 
 describe('resolveProposal create', () => {
   it('fills defaults, marks them and shows names on the card', () => {
-    const outcome = resolve({ action: 'create', energyKwh: 30, notes: 'Milano' });
+    const message = resolve({ action: 'create', energyKwh: 30, notes: 'Milano' });
 
-    expect(outcome).toMatchObject({
-      kind: 'card',
+    expect(message).toMatchObject({
+      role: 'assistant',
+      text: 'Here is what I have. Review it, then approve.',
+      cardState: 'pending',
       card: {
         action: 'create',
         session: {
@@ -128,67 +134,69 @@ describe('resolveProposal create', () => {
           energyKwh: 30,
           ratePerKwh: 0.125,
           chargedAt: NOW
-        },
-        display: {
-          vehicleId: 'Mach-E',
-          locationId: 'Home',
-          energyKwh: '30.00 kWh',
-          notes: 'Milano'
-        },
-        defaulted: ['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt']
+        }
       }
     });
+    expect(message.card?.rows.map((row) => [row.label, row.value])).toEqual([
+      ['Vehicle', 'Mach-E'],
+      ['Location', 'Home'],
+      ['Energy', '30.00 kWh'],
+      ['Rate', expect.any(String)],
+      ['When', expect.any(String)],
+      ['Notes', 'Milano']
+    ]);
+    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When']);
   });
 
   it('looks up the ids the model gave and uses that location rate', () => {
-    const outcome = resolve({
+    const message = resolve({
       action: 'create',
       energyKwh: 12,
       locationId: '33334',
       chargedAt: '2026-11-27T23:50'
     });
 
-    expect(outcome.kind === 'card' && outcome.card.session).toMatchObject({
+    expect(message.card?.session).toMatchObject({
       locationId: WORK.id,
       ratePerKwh: 0.2
     });
-    expect(outcome.kind === 'card' && outcome.card.defaulted).toEqual(['vehicleId', 'ratePerKwh']);
+    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate']);
   });
 
   it('asks for energy when it is missing', () => {
-    expect(resolve({ action: 'create', locationId: '11112' })).toEqual({
-      kind: 'message',
+    expect(resolve({ action: 'create', locationId: '11112' })).toMatchObject({
+      role: 'assistant',
       text: 'How many kWh did you add?'
     });
   });
 
   it('asks which vehicle for an unknown id or when no default is clear', () => {
-    const which = { kind: 'message', text: 'Which vehicle: Mach-E, Model 3?' };
+    const which = { text: 'Which vehicle: Mach-E, Model 3?' };
     const twoVehicles = { vehicles: [MACH_E, MODEL_3], preferences: { recentSessionsLimit: 10 } };
 
-    expect(resolve({ action: 'create', energyKwh: 5, vehicleId: 'zzzzz' }, twoVehicles)).toEqual(
-      which
-    );
-    expect(resolve({ action: 'create', energyKwh: 5 }, twoVehicles)).toEqual(which);
-    expect(resolve({ action: 'create', energyKwh: 5 }, { vehicles: [] })).toEqual({
-      kind: 'message',
+    expect(
+      resolve({ action: 'create', energyKwh: 5, vehicleId: 'zzzzz' }, twoVehicles)
+    ).toMatchObject(which);
+    expect(resolve({ action: 'create', energyKwh: 5 }, twoVehicles)).toMatchObject(which);
+    expect(resolve({ action: 'create', energyKwh: 5 }, { vehicles: [] })).toMatchObject({
       text: 'Add a vehicle in Settings first.'
     });
   });
 
   it('asks again when the date does not exist', () => {
-    expect(resolve({ action: 'create', energyKwh: 5, chargedAt: '2026-02-30T10:00' }).kind).toBe(
-      'message'
-    );
+    expect(
+      resolve({ action: 'create', energyKwh: 5, chargedAt: '2026-02-30T10:00' })
+    ).toMatchObject({
+      text: 'I could not read that date. When was it?'
+    });
   });
 });
 
 describe('resolveProposal update', () => {
   it('changes only the given fields of a session in view', () => {
-    const outcome = resolve({ action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 });
+    const message = resolve({ action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 });
 
-    expect(outcome).toMatchObject({
-      kind: 'card',
+    expect(message).toMatchObject({
       card: {
         action: 'update',
         session: {
@@ -199,22 +207,23 @@ describe('resolveProposal update', () => {
           ratePerKwh: 0.125,
           chargedAt: SESSION.chargedAt,
           notes: 'overnight'
-        },
-        defaulted: []
+        }
       }
     });
+    expect(defaultedLabels(message)).toEqual([]);
   });
 
   it('asks which session when it is not in view', () => {
     const question = {
-      kind: 'message',
       text: 'Which session? I can only change sessions shown in your list.'
     };
 
-    expect(resolve({ action: 'update', sessionId: 'zzzzz', energyKwh: 40 })).toEqual(question);
-    expect(resolve({ action: 'update', energyKwh: 40 })).toEqual(question);
+    expect(resolve({ action: 'update', sessionId: 'zzzzz', energyKwh: 40 })).toMatchObject(
+      question
+    );
+    expect(resolve({ action: 'update', energyKwh: 40 })).toMatchObject(question);
     expect(
       resolve({ action: 'update', sessionId: 'abcde', energyKwh: 40 }, { sessions: [] })
-    ).toEqual(question);
+    ).toMatchObject(question);
   });
 });

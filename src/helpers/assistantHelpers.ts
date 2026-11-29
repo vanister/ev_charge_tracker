@@ -3,7 +3,7 @@ import type {
   AssistantResponse,
   SessionContext,
   Turn
-} from '../../shared/assistant-contracts';
+} from '../../shared/assistant-types';
 import {
   MAX_ASSISTANT_TEXT_CHARS,
   MAX_HISTORY_TURNS,
@@ -11,25 +11,8 @@ import {
 } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../constants';
-import type {
-  ApprovalCard,
-  ApprovalRow,
-  AssistantMessage,
-  AssistantReply,
-  ProposalOutcome,
-  SessionField
-} from '../types/assistant-types';
-
-const APPROVAL_PROMPT = 'Here is what I have. Review it, then save.';
-
-const APPROVAL_LABELS: [SessionField, string][] = [
-  ['vehicleId', 'Vehicle'],
-  ['locationId', 'Location'],
-  ['energyKwh', 'Energy'],
-  ['ratePerKwh', 'Rate'],
-  ['chargedAt', 'When'],
-  ['notes', 'Notes']
-];
+import type { AssistantMessage, AssistantReply } from '../types/assistant-types';
+import { generateId } from '../utilities/dataUtils';
 
 const NO_REPLY: AssistantReply = { isDisabled: false };
 
@@ -38,7 +21,7 @@ export function createMessage(
   text: string,
   extras: Partial<Omit<AssistantMessage, 'id' | 'role' | 'text'>> = {}
 ): AssistantMessage {
-  return { id: crypto.randomUUID(), role, text, ...extras };
+  return { id: generateId(), role, text, ...extras };
 }
 
 export function buildAssistantRequest(
@@ -49,10 +32,26 @@ export function buildAssistantRequest(
   return { area: 'sessions', message, history, context };
 }
 
-// Turns a round trip into what the panel shows and what the next request remembers
+// Only user messages that got an assistant reply are kept, so turns alternate as the model expects
+export function toHistory(messages: AssistantMessage[]): Turn[] {
+  return messages
+    .flatMap((message, index): Turn[] => {
+      const next = messages[index + 1];
+
+      return message.role === 'user' && next?.role === 'assistant'
+        ? [
+            { role: 'user', text: message.text },
+            { role: 'assistant', text: next.text.slice(0, MAX_ASSISTANT_TEXT_CHARS) }
+          ]
+        : [];
+    })
+    .slice(-MAX_HISTORY_TURNS);
+}
+
+// Turns a round trip into what the panel shows
 export function toAssistantReply(
   result: Result<AssistantResponse>,
-  resolve: (args: ProposeSessionArgs) => ProposalOutcome
+  resolve: (args: ProposeSessionArgs) => AssistantMessage
 ): AssistantReply {
   if (!result.success) {
     return { ...NO_REPLY, message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE) };
@@ -67,36 +66,11 @@ export function toAssistantReply(
   }
 
   const message =
-    response.type === 'reply'
-      ? createMessage('assistant', response.text)
-      : outcomeToMessage(resolve(response.args));
+    response.type === 'reply' ? createMessage('assistant', response.text) : resolve(response.args);
 
-  return { ...NO_REPLY, message, assistantTurn: message.text };
-}
-
-// Only completed exchanges are remembered, so a failed send leaves no dangling user turn
-export function appendExchange(history: Turn[], userText: string, assistantText: string): Turn[] {
-  return [
-    ...history,
-    { role: 'user' as const, text: userText },
-    { role: 'assistant' as const, text: assistantText.slice(0, MAX_ASSISTANT_TEXT_CHARS) }
-  ].slice(-MAX_HISTORY_TURNS);
-}
-
-export function getApprovalRows(card: ApprovalCard): ApprovalRow[] {
-  return APPROVAL_LABELS.filter(([field]) => !!card.display[field]).map(([field, label]) => ({
-    label,
-    value: card.display[field] ?? '',
-    isDefaulted: card.defaulted.includes(field)
-  }));
+  return { ...NO_REPLY, message };
 }
 
 function toNotice(text: string | undefined): AssistantMessage | undefined {
   return text ? createMessage('notice', text) : undefined;
-}
-
-function outcomeToMessage(outcome: ProposalOutcome): AssistantMessage {
-  return outcome.kind === 'card'
-    ? createMessage('assistant', APPROVAL_PROMPT, { card: outcome.card, cardState: 'pending' })
-    : createMessage('assistant', outcome.text);
 }

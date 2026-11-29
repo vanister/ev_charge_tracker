@@ -44,5 +44,5 @@ export type AssistantRequest = {
 
 export type AssistantResponse =
   | { type: 'reply'; text: string }
-  | { type: 'proposal'; area: AssistantArea; tool: 'proposeSession'; args: ProposeSessionArgs }
+  | { type: 'proposal'; tool: 'proposeSession'; args: ProposeSessionArgs }
   | { type: 'error'; code: ErrorCode; message: string };
