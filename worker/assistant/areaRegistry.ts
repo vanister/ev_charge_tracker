@@ -1,6 +1,6 @@
 import type { AssistantArea } from '../../shared/assistant-types';
 import { SESSION_TOOLS } from '../tools/sessionTools';
-import type { AreaDefinition } from '../worker-types';
+import type { AreaDefinition } from './area-types';
 import { SESSIONS_PROMPT } from './prompts/sessions';
 
 // A new area adds one entry here: its prompt and the tools the model may call for it

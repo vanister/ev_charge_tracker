@@ -7,6 +7,7 @@ Last updated: 2026-11-29
 <!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
 <!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
 <!-- todo - follow up PR: one provider for vehicles and locations, loaded once with Dexie's liveQuery -->
+<!-- todo - follow up PR: give SessionsList.tsx some TLC, it has grown too large -->
 
 ---
 
@@ -14,29 +15,16 @@ Last updated: 2026-11-29
 
 Providers wrap the app in a specific order. New providers must slot into this hierarchy correctly.
 
-```tsx
-<ErrorBoundary>
-  <DatabaseProvider>
-    {/* Dexie db instance */}
-    <ThemeProvider>
-      {/* light, dark or system theme */}
-      <AppInitializationProvider>
-        {/* seeds defaults, loads config */}
-        <RouterProvider>
-          <App>
-            <ToastProvider>
-              {/* toast notifications */}
-              <AssistantProvider>
-                {/* assistant state for every route, above Layout */}
-                <Outlet />
-              </AssistantProvider>
-            </ToastProvider>
-          </App>
-        </RouterProvider>
-      </AppInitializationProvider>
-    </ThemeProvider>
-  </DatabaseProvider>
-</ErrorBoundary>
+```
+ErrorBoundary
+└── DatabaseProvider                           Dexie db instance
+    └── ThemeProvider                          light, dark or system theme
+        └── AppInitializationProvider          seeds defaults, loads config
+            └── RouterProvider
+                └── App
+                    └── ToastProvider          toast notifications
+                        └── AssistantProvider  assistant state for every route, above Layout
+                            └── Outlet
 ```
 
 `AssistantProvider` sits above every route so the conversation is not tied to one page; it lasts until the user starts a new one. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
@@ -169,7 +157,7 @@ function useSessions(): {
 // SessionFilters = { vehicleId?: string; locationId?: string; dateRange?: { start: number; end: number } }
 // CreateSessionInput = Omit<ChargingSession, 'id' | 'costCents'>  (cost auto-calculated)
 // UpdateSessionInput = Partial<Omit<ChargingSession, 'id'>>
-// Input types defined locally in the hook file
+// CreateSessionInput is defined in src/pages/sessions/session-types.ts, UpdateSessionInput locally in the hook file
 ```
 
 ### useLocations
@@ -274,7 +262,7 @@ function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles and locations, takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last turns, so turns alternate and a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
+**One round trip per message.** `send` loads vehicles and locations, takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
 
 ---
 
@@ -315,7 +303,7 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 **Seams.**
 - `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
-- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }`. The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format.
+- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format.
 - Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
 - Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
 
@@ -472,7 +460,7 @@ clearPreferences(storage?): void
 // assistantHelpers.ts
 createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
 buildAssistantRequest(message, history, context): AssistantRequest
-toHistory(messages): Turn[]                            // answered user messages only, last turns
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
 
@@ -507,7 +495,7 @@ Resolving: ids from the model are looked up by prefix, and a miss asks which one
 
 ```
 shared/               ← assistant types, tool schemas and Result, imported by both the Worker and the client
-worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts, assistant/ (endpoint, config, area registry, prompts, model client), gate/, tools/ (one file per area)
+worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts (Env only), assistant/ (endpoint, config, area registry and types, prompts, model client), gate/, tools/ (one file per area)
 tests/                ← Vitest tests, mirroring src/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
 src/
 ├── components/       ← shared, reusable UI components

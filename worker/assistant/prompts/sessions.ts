@@ -1,4 +1,4 @@
-import type { AssistantPrompt } from '../../worker-types';
+import type { AssistantPrompt } from '../area-types';
 
 export const SESSIONS_PROMPT: AssistantPrompt = {
   version: 4,

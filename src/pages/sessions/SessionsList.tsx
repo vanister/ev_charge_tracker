@@ -27,6 +27,7 @@ import {
 } from '../../helpers/sessionHelpers';
 import type { TimeFilterValue } from '../../types/shared-types';
 
+// todo - needs TLC. This page has grown too large, so split its state, effects and assistant wiring into hooks
 type SessionsListState = {
   selectedVehicleId: string | undefined;
   selectedLocationId: string | undefined;

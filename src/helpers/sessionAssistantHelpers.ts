@@ -8,12 +8,8 @@ import {
   SHORT_ID_LENGTH,
   type ProposeSessionArgs
 } from '../../shared/assistant-tools';
-import type {
-  ChargingSessionRecord,
-  CreateSessionInput,
-  LocationRecord,
-  VehicleRecord
-} from '../data/data-types';
+import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type { CreateSessionInput } from '../pages/sessions/session-types';
 import type {
   ApprovalRow,
   AssistantData,

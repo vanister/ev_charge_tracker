@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useDatabase } from './useDatabase';
-import type { ChargingSessionRecord, CreateSessionInput } from '../data/data-types';
+import type { ChargingSessionRecord } from '../data/data-types';
+import type { CreateSessionInput } from '../pages/sessions/session-types';
 import { success, failure } from '../../shared/resultUtils';
 import type { Result } from '../../shared/result-types';
 import { generateId } from '../utilities/dataUtils';

@@ -16,8 +16,6 @@ export type ActiveState = 0 | 1;
 export type VehicleRecord = z.infer<typeof VehicleRecordSchema>;
 export type LocationRecord = z.infer<typeof LocationRecordSchema>;
 export type ChargingSessionRecord = z.infer<typeof ChargingSessionRecordSchema>;
-// Cost is derived from energy and rate on save
-export type CreateSessionInput = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
 export type SettingsRecord = z.infer<typeof SettingsRecordSchema>;
 export type SystemConfigRecord = z.infer<typeof SystemConfigRecordSchema>;
 export type ProviderConfigRecord = z.infer<typeof ProviderConfigRecordSchema>;

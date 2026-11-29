@@ -15,6 +15,8 @@ import type { AssistantMessage, AssistantReply } from '../types/assistant-types'
 import { generateId } from '../utilities/dataUtils';
 
 const NO_REPLY: AssistantReply = { isDisabled: false };
+// Each exchange is a user turn and an assistant turn
+const MAX_HISTORY_EXCHANGES = Math.floor(MAX_HISTORY_TURNS / 2);
 
 export function createMessage(
   role: AssistantMessage['role'],
@@ -35,17 +37,14 @@ export function buildAssistantRequest(
 // Only user messages that got an assistant reply are kept, so turns alternate as the model expects
 export function toHistory(messages: AssistantMessage[]): Turn[] {
   return messages
-    .flatMap((message, index): Turn[] => {
-      const next = messages[index + 1];
-
-      return message.role === 'user' && next?.role === 'assistant'
-        ? [
-            { role: 'user', text: message.text },
-            { role: 'assistant', text: next.text.slice(0, MAX_ASSISTANT_TEXT_CHARS) }
-          ]
-        : [];
-    })
-    .slice(-MAX_HISTORY_TURNS);
+    .slice(1)
+    .map((reply, index) => [messages[index], reply] as const)
+    .filter(([message, reply]) => message.role === 'user' && reply.role === 'assistant')
+    .slice(-MAX_HISTORY_EXCHANGES)
+    .flatMap(([message, reply]): Turn[] => [
+      { role: 'user', text: message.text },
+      { role: 'assistant', text: reply.text.slice(0, MAX_ASSISTANT_TEXT_CHARS) }
+    ]);
 }
 
 // Turns a round trip into what the panel shows
