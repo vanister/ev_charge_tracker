@@ -239,7 +239,6 @@ function useBackupReminder(dontShow?: boolean): { needsReminder: boolean; dismis
 function useAppUpdateAvailable(dontToast?: boolean): { needsUpdate: boolean; applyUpdate(): void };
 function useScrollToHash(): void;
 function useNotificationPermission(): { permission: NotificationPermission; requestPermission(): Promise<void> };
-function useOAuth(): { saveTokens, getTokens, getProviderConfig, exchangeAndSave };
 ```
 
 ### Assistant Hooks
@@ -369,7 +368,6 @@ React Router v7 with this route tree:
 ```
 /error                                → ErrorPage
 /onboarding                           → Onboarding (3-step wizard)
-/auth/callback                        → OAuthCallback
 
 [RequireOnboarding guard]
   [Layout shell — header + tab bar]
@@ -511,9 +509,6 @@ Resolving: handles must exist and be the right kind; free text matches a name ca
 // backupUtils.ts — exportBackup, readBackupFile, restoreBackup, isBackupOverdue
 // themeUtils.ts — getSystemTheme, getStoredTheme, applyTheme
 // notificationUtils.ts — browser notification API helpers
-// authUtils.ts — OAuth helpers: buildAuthorizationUrl, parseAuthCallback, exchangeCodeForTokens, state/verifier storage
-// syncUtils.ts — buildSyncFile, parseSyncFile, exportSyncFile, importSyncFile
-// pkceUtils.ts — generatePkcePair
 // assistantClient.ts — postAssistantMessage(request, fetchFn?): Promise<Result<AssistantResponse>>
 ```
 
@@ -542,8 +537,7 @@ src/
 │   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
 │   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications
 │   │   └── vehicles/ ← vehicles settings section, details/form
-│   ├── onboarding/   ← 3-step wizard
-│   └── auth/         ← OAuth callback (infrastructure only)
+│   └── onboarding/   ← 3-step wizard
 ├── App.tsx           ← root component (init check + ToastProvider)
 ├── main.tsx          ← entry point (provider hierarchy)
 ├── router.tsx        ← route definitions
