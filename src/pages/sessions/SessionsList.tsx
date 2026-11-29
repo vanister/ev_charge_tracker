@@ -67,7 +67,8 @@ export function SessionsList() {
 
   const hasActiveFilters = Boolean(state.selectedVehicleId || state.selectedLocationId);
   const hasTimeRangeFilter = state.selectedTimeRange !== 'all';
-
+  // todo - locations and vehicles rarely change but they're fetched at the list and details page.
+  //        move this into a provider at a higher level so that they only load once when the app starts
   useEffect(() => {
     const loadLocations = async () => {
       const result = await getLocationList();

@@ -44,6 +44,7 @@ const NEW_SESSION: Omit<SessionPageState, 'isInitialized' | 'chargedAt'> = {
   sessionNotFound: false
 };
 
+// todo - clean this up
 export function SessionDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ export function SessionDetails() {
 
   usePageConfig(isEditMode ? 'Edit Session' : 'Add Session', true);
 
+  // todo - move the session detail prep and loading into a useSessionDetails hook
   const { getSession, createSession, updateSession } = useSessions();
   const { getSettings } = useSettings();
   const { showToast } = useToast();
