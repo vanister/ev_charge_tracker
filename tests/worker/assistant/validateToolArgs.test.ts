@@ -6,12 +6,12 @@ const [propose] = getToolsForArea('sessions');
 
 describe('validateToolArgs', () => {
   it('accepts valid arguments', () => {
-    expect(validateToolArgs(propose, '{"action":"create","energyKwh":30,"location":"l1"}')).toEqual(
-      {
-        success: true,
-        data: { action: 'create', energyKwh: 30, location: 'l1' }
-      }
-    );
+    expect(
+      validateToolArgs(propose, '{"action":"create","energyKwh":30,"locationId":"a1b2c"}')
+    ).toEqual({
+      success: true,
+      data: { action: 'create', energyKwh: 30, locationId: 'a1b2c' }
+    });
   });
 
   it('drops invalid optional fields and unknown keys and keeps the rest', () => {

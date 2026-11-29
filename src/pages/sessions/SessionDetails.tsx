@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
 import { useLocations } from '../../hooks/useLocations';
 import { useSettings } from '../../hooks/useSettings';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
-import type { ChargingSessionRecord, VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
+import type { VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
@@ -14,14 +14,11 @@ import { FormFooter } from '../../components/FormFooter';
 import { SessionForm } from './SessionForm';
 import type { SessionFormData } from './session-types';
 import { SessionFormEmptyStates } from './SessionFormEmptyStates';
-import { useAssistantDraft } from './useAssistantDraft';
-import { useSessionAssistant } from './useSessionAssistant';
 import { timestampToDatetimeLocal } from '../../utilities/dateUtils';
 import {
   calculateCostCents,
   getDefaultDateTime,
-  datetimeLocalToTimestamp,
-  resolveHasManualRate
+  datetimeLocalToTimestamp
 } from './sessionFormHelpers';
 import { DEFAULT_GAS_PRICE_CENTS } from '../../constants';
 
@@ -31,8 +28,6 @@ type SessionPageState = SessionFormData & {
   error: string;
   isInitialized: boolean;
   sessionNotFound: boolean;
-  // Kept so the assistant can describe and update the stored session, not just the form fields
-  editingSession?: ChargingSessionRecord;
 };
 
 const NEW_SESSION: Omit<SessionPageState, 'isInitialized' | 'chargedAt'> = {
@@ -68,28 +63,6 @@ export function SessionDetails() {
     ...NEW_SESSION,
     chargedAt: getDefaultDateTime(),
     isInitialized: !isEditMode
-  });
-  const [highlightedFields, setHighlightedFields] = useState<ReadonlySet<keyof SessionFormData>>(new Set());
-
-  const patchForm = useCallback(
-    (patch: Partial<SessionFormData>) => {
-      setFormState((draft) => {
-        Object.assign(draft, patch);
-        draft.hasManualRate = resolveHasManualRate(patch, draft.hasManualRate);
-      });
-      setHighlightedFields((current) => new Set([...current, ...(Object.keys(patch) as (keyof SessionFormData)[])]));
-    },
-    [setFormState]
-  );
-
-  useSessionAssistant({
-    mode: isEditMode ? 'edit' : 'add',
-    vehicles,
-    locations,
-    preferences,
-    updatePreferences,
-    editing: formState.editingSession,
-    patchForm
   });
 
   useEffect(() => {
@@ -200,7 +173,6 @@ export function SessionDetails() {
       }
 
       setFormState((draft) => {
-        draft.editingSession = session;
         draft.vehicleId = session.vehicleId;
         draft.locationId = session.locationId;
         draft.energyKwh = session.energyKwh.toFixed(2);
@@ -233,8 +205,6 @@ export function SessionDetails() {
   }, [formState.locationId, formState.hasManualRate, formState.isInitialized, locations, setFormState]);
 
   const handleChange = (field: keyof SessionFormData, value: string) => {
-    setHighlightedFields((current) => new Set([...current].filter((highlighted) => highlighted !== field)));
-
     setFormState((draft) => {
       draft[field] = value;
 
@@ -251,11 +221,6 @@ export function SessionDetails() {
       }
     });
   };
-
-  useAssistantDraft({
-    isReady: formState.isInitialized && vehicles.length > 0 && locations.length > 0,
-    patchForm
-  });
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -334,7 +299,6 @@ export function SessionDetails() {
         vehicles={vehicles}
         locations={locations}
         calculatedCost={calculatedCost}
-        highlightedFields={highlightedFields}
       />
 
       <FormFooter>

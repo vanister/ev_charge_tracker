@@ -5,9 +5,9 @@ import { buildPrompt, escapeForPrompt } from '../../../worker/assistant/buildPro
 const CONTEXT: AssistantRequest['context'] = {
   now: '2026-11-28T09:30',
   timeZone: 'America/Chicago',
-  mode: 'add',
-  vehicles: [{ handle: 'v1', name: 'Car <b>' }],
-  locations: []
+  vehicles: [{ id: 'a1b2c', name: 'Car <b>' }],
+  locations: [],
+  sessions: []
 };
 
 function request(overrides: Partial<AssistantRequest> = {}): AssistantRequest {

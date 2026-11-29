@@ -2,7 +2,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useAppUpdateAvailable } from '../../hooks/useAppUpdateAvailable';
 import { useBackupReminder } from '../../hooks/useBackupReminder';
 import { useServiceWorkerMessages } from '../../hooks/useServiceWorkerMessages';
-import { Assistant } from '../../components/assistant/Assistant';
 import { LayoutConfigProvider } from '../../providers/LayoutConfigProvider';
 import { AppHeader } from './AppHeader';
 import { BottomTabBar } from './BottomTabBar';
@@ -27,7 +26,6 @@ export function Layout() {
           <PageTransition>
             <Outlet />
           </PageTransition>
-          <Assistant />
         </LayoutConfigProvider>
       </main>
 

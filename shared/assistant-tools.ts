@@ -10,16 +10,16 @@ export type ToolDefinition = {
   argsSchema: z.ZodType;
 };
 
-export const TOOLS_VERSION = '2';
+export const TOOLS_VERSION = '3';
+export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_TURNS = 8;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
 export const MAX_REFS = 50;
+export const MAX_CONTEXT_SESSIONS = 30;
 export const MAX_NAME_CHARS = 100;
 export const MAX_NOTES_CHARS = 200;
 export const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-
-export const handleSchema = z.string().regex(/^[vls]\d+$/);
 
 export const errorCodeSchema = z.enum([
   'invalid_request',
@@ -31,30 +31,33 @@ export const errorCodeSchema = z.enum([
 ]);
 
 const localDateTimeSchema = z.string().regex(LOCAL_DATE_TIME_PATTERN);
+const shortIdSchema = z.string().min(1).max(40);
 
+// Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here
 export const proposeSessionArgsSchema = z.strictObject({
   action: z.enum(['create', 'update']),
-  vehicle: z.string().max(MAX_NAME_CHARS).optional(),
-  location: z.string().max(MAX_NAME_CHARS).optional(),
+  sessionId: shortIdSchema.optional(),
+  vehicleId: shortIdSchema.optional(),
+  locationId: shortIdSchema.optional(),
   energyKwh: z.number().positive().optional(),
   ratePerKwh: z.number().min(0).optional(),
   chargedAt: localDateTimeSchema.optional(),
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
-export const sessionSummarySchema = z.strictObject({
-  handle: handleSchema,
-  vehicle: z.string().max(MAX_NAME_CHARS),
-  location: z.string().max(MAX_NAME_CHARS),
+const refSchema = z.strictObject({
+  id: shortIdSchema,
+  name: z.string().max(MAX_NAME_CHARS)
+});
+
+const contextSessionSchema = z.strictObject({
+  id: shortIdSchema,
+  vehicleId: shortIdSchema,
+  locationId: shortIdSchema,
   energyKwh: z.number(),
   ratePerKwh: z.number(),
   chargedAt: localDateTimeSchema,
   notes: z.string().max(MAX_NOTES_CHARS).optional()
-});
-
-const refSchema = z.strictObject({
-  handle: handleSchema,
-  name: z.string().max(MAX_NAME_CHARS)
 });
 
 const turnSchema = z.discriminatedUnion('role', [
@@ -69,10 +72,9 @@ export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObjec
   context: z.strictObject({
     now: localDateTimeSchema,
     timeZone: z.string().max(64),
-    mode: z.enum(['add', 'edit']),
     vehicles: z.array(refSchema).max(MAX_REFS),
     locations: z.array(refSchema).max(MAX_REFS),
-    editing: sessionSummarySchema.optional()
+    sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS)
   })
 });
 
@@ -89,5 +91,4 @@ export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discrimin
 ]);
 
 export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;
-export type SessionSummary = z.infer<typeof sessionSummarySchema>;
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

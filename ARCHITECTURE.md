@@ -22,9 +22,9 @@ ErrorBoundary
                                      └─ Outlet (routes)
 ```
 
-`AssistantProvider` sits above every route so the conversation is not tied to one page. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
+`AssistantProvider` sits above every route so the conversation is not tied to one page; it lasts until the user starts a new one. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
 
-`LayoutConfigProvider` is rendered inside `Layout.tsx` (wraps the main content area with tab bar/header state). `Layout` also renders the `<Assistant />` UI, so the floating button can read `hideTabBar`, and wraps `<Outlet />` in `PageTransition` for the enter animation.
+`LayoutConfigProvider` is rendered inside `Layout.tsx` (wraps the main content area with tab bar/header state). `Layout` wraps `<Outlet />` in `PageTransition` for the enter animation.
 
 ---
 
@@ -243,41 +243,21 @@ function useNotificationPermission(): { permission: NotificationPermission; requ
 
 ### Assistant Hooks
 
-The assistant is an optional, online-only feature. `AssistantProvider` is the single owner of its state (`useImmerState`): the registered scope, messages, the short history sent with each request, open state, panel size, sending and disabled. Nothing assistant-related is written to IndexedDB or `localStorage`; it all resets on reload.
+The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): messages, the short history sent with each request, open state, panel size, sending, disabled, and a `savedCount` the list watches to reload. The thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
 
 ```ts
 function useAssistantContext(): AssistantContextValue;
-// scope, messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled,
-// open(), close(), togglePanelSize(), send(text), approve(messageId), discard(messageId), openInForm(messageId),
-// registerScope(scope), clearScope()
+// messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled, savedCount,
+// open(), close(), togglePanelSize(), newConversation(),
+// send(text, sessionsInView), approve(messageId), discard(messageId)
 
-// Registers a page's scope while the page is mounted. Callers pass a memoized scope.
-function useAssistantScope(scope: AssistantScope): void;
+// Saves an approved card like the session form does: schema check, create or update, last used vehicle and location, toast
+function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
 
 function useOnlineStatus(): { isOnline: boolean };
-
-// Sessions area. SessionsList (mode 'list') and SessionDetails ('add' | 'edit') pass in what they already loaded.
-function useSessionAssistant(options: {
-  mode: AssistantMode;                     // 'list' | 'add' | 'edit'
-  vehicles: VehicleRecord[];
-  locations: LocationRecord[];
-  preferences: UserPreferences;
-  updatePreferences(partial: Partial<UserPreferences>): void;
-  editing?: ChargingSessionRecord;         // edit mode: the stored session
-  dateTimePrefs?: DateTimeFormatPrefs;     // list mode: card date format
-  patchForm?: (patch: Partial<SessionFormData>) => void;  // form modes: merges a proposal into the open form
-  onSaved?: () => void;                    // list mode: reload after an approved save
-  clock?: () => number;                    // defaults to Date.now
-  timeZone?: string;                       // defaults to the device time zone
-}): void;
-
-// SessionDetails only. Applies a draft handed over by "Open in form" once the form has loaded.
-function useAssistantDraft(options: { isReady: boolean; patchForm: (patch: Partial<SessionFormData>) => void }): void;
 ```
 
-`AssistantScope` (`src/contexts/AssistantContext.ts`) is what a page registers: `area`, `mode`, `buildContext()`, `onProposal(args)`, `approve(card)` and `openInForm(card)`. A scope from a different area or mode starts the conversation over; leaving the page clears it and closes the panel.
-
-**One round trip per message.** `send` posts the message, the capped history and `scope.buildContext()`, then waits for one JSON response. A reply is shown as text; a proposal goes to `scope.onProposal` and its outcome is shown (an approval card on the list, a patched form on the add and edit pages, or a question). Only completed exchanges join the history, so a failed send leaves nothing behind. A reply that arrives after the conversation started over is dropped.
+**One round trip per message.** `send` loads vehicles and locations, takes the sessions the list is showing, builds the context, posts the message with the capped history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Save, Discard) or a short question. Only completed exchanges join the history, so a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
 
 ---
 
@@ -333,11 +313,11 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 Imported by both the Worker and the client; no imports from `src/` or `worker/`.
 
-- `assistant-contracts.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`), `Turn` (`user | assistant` text), `SessionContext`, `Ref`, `Handle`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
-- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`, `sessionSummarySchema`, `handleSchema`), the `ToolDefinition` type, `ErrorCode`, and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
+- `assistant-contracts.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations and the sessions in view), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`), the `ToolDefinition` type, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
 - `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
 
-**Handles.** Vehicles, locations and the edited session are referenced by short per-conversation handles (`v1`, `l2`, `s1`) instead of ids. The client keeps the handle map and rejects any handle it did not issue.
+**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client looks records up by prefix; an id it cannot find becomes a question. Collisions are accepted for now: the first match wins.
 
 **Where validation happens.** The Worker drops invalid optional tool arguments (`validateToolArgs`); the client checks the response shape, validates again while resolving, and on Save with the session schema.
 
@@ -388,7 +368,7 @@ React Router v7 with this route tree:
 
 **Pattern:** Detail pages handle both create and edit. Presence of `:id` param determines the mode.
 
-**Assistant:** the floating assistant is offered on the session pages only (`/sessions`, `/sessions/add`, `/sessions/:id/edit`), because only those call `useSessionAssistant`. Adding an area means its tools in `toolRegistry`, a context builder, an area hook, and one call on each page that opts in.
+**Assistant:** the floating assistant is offered on the Sessions list only (`/sessions`), which renders `<Assistant sessionsInView={...} />`. It can add a session, or change one the list is showing.
 
 **Bottom tabs:** Dashboard (`/`), Sessions (`/sessions`), Service (`/maintenance`), Settings (`/settings`). Vehicles are managed in the Settings Vehicles section. The maintenance list filter is remembered in `maintenanceFilterVehicleId`; a `?vehicleId=` query param takes precedence (used by the wrench link on each vehicle).
 
@@ -424,21 +404,20 @@ Reusable UI building blocks. Key contracts:
 
 ### Assistant components (`src/components/assistant/`)
 
-All read from `AssistantContext` via `useAssistantContext`; none hold business logic.
+None hold business logic. `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
 
-| Component             | Role                                                                                   |
-|-----------------------|----------------------------------------------------------------------------------------|
-| `Assistant`           | Nothing unless a scope is registered and not disabled; the panel when open, else the button |
-| `AssistantButton`     | Fixed button above the tab bar, or above `FormFooter` when `hideTabBar` is true        |
-| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`), with expand or shrink and close buttons    |
-| `AssistantTranscript` | Messages, a "Thinking..." line while sending, scrolls to the newest                   |
-| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                            |
-| `AssistantInput`      | Textarea, Enter sends and Shift+Enter adds a line, disabled while sending or offline    |
-| `ApprovalCard`        | Title, `ApprovalCardRow` per field, then `ApprovalCardActions` or `ApprovalCardStatus`   |
+| Component             | Role                                                                                    |
+|-----------------------|-----------------------------------------------------------------------------------------|
+| `Assistant`           | `sessionsInView` prop; nothing when disabled, the panel when open, else the button      |
+| `AssistantButton`     | Fixed button above the tab bar                                                          |
+| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`), with New conversation, expand or shrink and close |
+| `AssistantTranscript` | Empty-state guidance, messages, `AssistantThinking` while sending, scrolls to the newest |
+| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
+| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
+| `AssistantInput`      | Textarea, Enter sends and Shift+Enter adds a line, disabled while sending or offline     |
+| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Save, Discard) or `ApprovalCardStatus` |
 
-The panel opens at half height and drops back to half after a form patch so the form stays visible. `index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
-
-`FormInput`, `FormSelect` and `FormTextarea` take an optional `isHighlighted` prop. `SessionForm` uses it for the fields the assistant patched, until the user edits them.
+`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
 
 ---
 
@@ -473,32 +452,24 @@ clearPreferences(storage?): void
 
 // assistantHelpers.ts
 createMessage(role, text, extras?): AssistantMessage
-buildAssistantRequest(scope, message, history): AssistantRequest
-toAssistantReply(result, scope): AssistantReply      // what a round trip shows and remembers
+buildAssistantRequest(message, history, context): AssistantRequest
+toAssistantReply(result, resolve): AssistantReply    // what a round trip shows and remembers
 appendExchange(history, userText, assistantText): Turn[]
 getApprovalRows(card): ApprovalRow[]
 ```
 
-### Session assistant helpers (`src/pages/sessions/`)
+### Session assistant helpers (`src/helpers/sessionAssistantHelpers.ts`)
 
-Pure, named function declarations; the clock and time zone are always parameters. Their types live in `session-types.ts`.
+Pure, named function declarations; the clock and time zone are parameters.
 
 ```ts
-// sessionAssistantContext.ts
-issueHandle(handles, kind, id): { handle, handles }        // reuses an existing handle, never mutates
-buildSessionContext(input, now, timeZone): { context, handles }
-
-// resolveSessionProposal.ts
-resolveSessionProposal(args, ctx): Resolution             // resolved | needs_clarification | rejected
-toProposalOutcome(resolution, ctx): ProposalOutcome       // list: approval card, form pages: applied
-
-// sessionAssistantForm.ts
-toSessionFormPatch(session, fields?): Partial<SessionFormData>
-toCreateSessionInput(session)
-parseAssistantDraft(navigationState): ResolvedSession | undefined
+toShortId(id): ShortId
+buildSessionContext(data: AssistantData, now, timeZone): SessionContext
+resolveProposal(args, data: AssistantData, now): ProposalOutcome   // { kind: 'card', card } | { kind: 'message', text }
+toSessionInput(session: ResolvedSession)
 ```
 
-Resolving: handles must exist and be the right kind; free text matches a name case-insensitively, exact before partial, and zero or several matches ask which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and lists them in `defaulted`; a missing energy asks "How many kWh did you add?". An update only applies on the edit page, to the open session, and only changes the given fields.
+Resolving: ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and lists them in `defaulted`; a missing energy asks "How many kWh did you add?". An update must name a session in view and changes only the given fields.
 
 ### Utilities (pure functions, `src/utilities/`)
 

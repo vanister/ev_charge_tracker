@@ -224,5 +224,6 @@ Noted during PR review, not done in v1.
 - [ ] Clean up `SessionDetails` (its load and defaulting effects).
 - [ ] Reduce the number of effects in `SessionsList`.
 - [ ] Add streaming back to the assistant once single-turn replies work well.
-- [ ] Consider a session lookup tool (`findSessions`) so sessions can be edited from the list.
+- [ ] Consider a session lookup tool (`findSessions`) so sessions outside the visible list can be changed.
+- [ ] Consider bringing the assistant to the add and edit forms (form patching was removed from v1).
 - [ ] The backup reminder toast can cover the assistant panel's buttons at full height.

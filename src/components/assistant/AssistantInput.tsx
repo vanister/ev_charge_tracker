@@ -1,29 +1,30 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { MAX_MESSAGE_CHARS } from '../../../shared/assistant-tools';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
-import { useImmerState } from '../../hooks/useImmerState';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { Icon } from '../Icon';
 
-export function AssistantInput() {
-  const { send, isSending } = useAssistantContext();
+type AssistantInputProps = {
+  onSend: (text: string) => void;
+};
+
+export function AssistantInput(props: AssistantInputProps) {
+  const { isSending } = useAssistantContext();
   const { isOnline } = useOnlineStatus();
-  const [form, setForm] = useImmerState({ text: '' });
+  const [text, setText] = useState('');
   const isDisabled = isSending || !isOnline;
 
   const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (isDisabled || !form.text.trim()) {
+    if (isDisabled || !text.trim()) {
       return;
     }
 
-    send(form.text);
-    setForm((draft) => {
-      draft.text = '';
-    });
+    props.onSend(text);
+    setText('');
 
-    // Drops the software keyboard while the reply loads, so a card or patched form is visible when it lands
+    // Drops the software keyboard while the reply loads, so a card is visible when it lands
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -51,24 +52,20 @@ export function AssistantInput() {
       <div className="flex items-end gap-2">
         <textarea
           rows={1}
-          value={form.text}
+          value={text}
           maxLength={MAX_MESSAGE_CHARS}
           disabled={isDisabled}
           placeholder="Message the assistant"
           aria-label="Message the assistant"
           onKeyDown={handleKeyDown}
-          onChange={(e) =>
-            setForm((draft) => {
-              draft.text = e.target.value;
-            })
-          }
+          onChange={(e) => setText(e.target.value)}
           className="bg-background border-default text-body placeholder-body-tertiary focus:ring-primary field-sizing-content max-h-32 min-w-0 flex-1 resize-none rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none disabled:opacity-50"
         />
 
         <button
           type="submit"
           aria-label="Send message"
-          disabled={isDisabled || !form.text.trim()}
+          disabled={isDisabled || !text.trim()}
           className="bg-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Icon name="send" size="md" />

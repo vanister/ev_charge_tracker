@@ -1,15 +1,22 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { Turn } from '../../shared/assistant-contracts';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
-import { AssistantContext, type AssistantScope } from '../contexts/AssistantContext';
+import { AssistantContext } from '../contexts/AssistantContext';
+import type { ChargingSessionRecord } from '../data/data-types';
 import {
   appendExchange,
   buildAssistantRequest,
   createMessage,
   toAssistantReply
 } from '../helpers/assistantHelpers';
+import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
+import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
 import { useImmerState } from '../hooks/useImmerState';
-import type { AssistantMessage, AssistantPanelSize } from '../types/assistant-types';
+import { useLocations } from '../hooks/useLocations';
+import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
+import { useUserPreferences } from '../hooks/useUserPreferences';
+import { useVehicles } from '../hooks/useVehicles';
+import type { AssistantData, AssistantMessage, AssistantPanelSize } from '../types/assistant-types';
 import { postAssistantMessage } from '../utilities/assistantClient';
 
 type AssistantProviderProps = {
@@ -17,7 +24,6 @@ type AssistantProviderProps = {
 };
 
 type AssistantState = {
-  scope: AssistantScope | undefined;
   messages: AssistantMessage[];
   history: Turn[];
   isOpen: boolean;
@@ -25,54 +31,147 @@ type AssistantState = {
   isSending: boolean;
   // A disabled assistant stays hidden until the page reloads, so this is never stored
   isDisabled: boolean;
+  savedCount: number;
 };
 
 const INITIAL_STATE: AssistantState = {
-  scope: undefined,
   messages: [],
   history: [],
   isOpen: false,
   panelSize: 'half',
   isSending: false,
-  isDisabled: false
+  isDisabled: false,
+  savedCount: 0
 };
 
+// Owns the one conversation, which lasts across pages until the user starts a new one
 export function AssistantProvider(props: AssistantProviderProps) {
   const [state, setState] = useImmerState<AssistantState>(INITIAL_STATE);
-  // Bumped whenever the conversation starts over, so a reply to an old conversation is dropped
+  // Bumped on a new conversation, so a reply to the old one is dropped
   const conversationRef = useRef(0);
   // Guards a double send in the same render, before isSending reaches the closure
   const isSendingRef = useRef(false);
+  const { getVehicleList } = useVehicles();
+  const { getLocationList } = useLocations();
+  const { preferences } = useUserPreferences();
+  const { prefs: dateTimePrefs } = useDateTimeFormat();
+  const saveSession = useSaveAssistantSession();
 
-  const startConversation = useCallback((draft: AssistantState) => {
-    conversationRef.current += 1;
-    isSendingRef.current = false;
-    draft.messages = [];
-    draft.history = [];
-    draft.isSending = false;
-  }, []);
+  const loadData = useCallback(
+    async (sessions: ChargingSessionRecord[]): Promise<AssistantData> => {
+      const [vehicles, locations] = await Promise.all([getVehicleList(), getLocationList()]);
 
-  const registerScope = useCallback(
-    (scope: AssistantScope) => {
-      setState((draft) => {
-        // A conversation belongs to one area and mode, so a different page starts it over
-        if (draft.scope?.area !== scope.area || draft.scope?.mode !== scope.mode) {
-          startConversation(draft);
-        }
-
-        draft.scope = scope;
-      });
+      return {
+        vehicles: vehicles.success ? vehicles.data : [],
+        locations: locations.success ? locations.data : [],
+        sessions,
+        preferences,
+        dateTimePrefs
+      };
     },
-    [setState, startConversation]
+    [getVehicleList, getLocationList, preferences, dateTimePrefs]
   );
 
-  const clearScope = useCallback(() => {
+  const send = useCallback(
+    async (text: string, sessionsInView: ChargingSessionRecord[]) => {
+      const message = text.trim();
+
+      if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
+        return;
+      }
+
+      const conversation = conversationRef.current;
+      isSendingRef.current = true;
+
+      setState((draft) => {
+        draft.isSending = true;
+        draft.messages.push(createMessage('user', message));
+      });
+
+      const data = await loadData(sessionsInView);
+      const context = buildSessionContext(
+        data,
+        Date.now(),
+        Intl.DateTimeFormat().resolvedOptions().timeZone
+      );
+      const result = await postAssistantMessage(
+        buildAssistantRequest(message, state.history, context)
+      );
+
+      if (conversation !== conversationRef.current) {
+        return;
+      }
+
+      const reply = toAssistantReply(result, (args) => resolveProposal(args, data, Date.now()));
+      isSendingRef.current = false;
+
+      setState((draft) => {
+        draft.isSending = false;
+        draft.isDisabled = draft.isDisabled || reply.isDisabled;
+
+        if (reply.message) {
+          draft.messages.push(reply.message);
+        }
+
+        if (reply.assistantTurn) {
+          draft.history = appendExchange(draft.history, message, reply.assistantTurn);
+        }
+      });
+    },
+    [state.history, setState, loadData]
+  );
+
+  const approve = useCallback(
+    async (messageId: string) => {
+      const card = state.messages.find((candidate) => candidate.id === messageId)?.card;
+
+      if (!card) {
+        return;
+      }
+
+      const result = await saveSession(card);
+
+      // On failure the error toast is already showing, so the card stays open to retry
+      if (!result.success) {
+        return;
+      }
+
+      setState((draft) => {
+        const saved = draft.messages.find((candidate) => candidate.id === messageId);
+
+        if (saved) {
+          saved.cardState = 'saved';
+        }
+
+        draft.savedCount += 1;
+      });
+    },
+    [state.messages, setState, saveSession]
+  );
+
+  const discard = useCallback(
+    (messageId: string) => {
+      setState((draft) => {
+        const discarded = draft.messages.find((candidate) => candidate.id === messageId);
+
+        if (discarded) {
+          discarded.cardState = 'discarded';
+        }
+      });
+    },
+    [setState]
+  );
+
+  const newConversation = useCallback(() => {
+    conversationRef.current += 1;
+    isSendingRef.current = false;
+
     setState((draft) => {
-      startConversation(draft);
-      draft.scope = undefined;
-      draft.isOpen = false;
+      draft.messages = [];
+      draft.history = [];
+      draft.isSending = false;
     });
-  }, [setState, startConversation]);
+  }, [setState]);
 
   const open = useCallback(() => {
     setState((draft) => {
@@ -93,129 +192,23 @@ export function AssistantProvider(props: AssistantProviderProps) {
     });
   }, [setState]);
 
-  const send = useCallback(
-    async (text: string) => {
-      const message = text.trim();
-      const { scope, history } = state;
-
-      if (!scope || isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
-        return;
-      }
-
-      const conversation = conversationRef.current;
-      isSendingRef.current = true;
-
-      setState((draft) => {
-        draft.isSending = true;
-        draft.messages.push(createMessage('user', message));
-      });
-
-      const result = await postAssistantMessage(buildAssistantRequest(scope, message, history));
-
-      if (conversation !== conversationRef.current) {
-        return;
-      }
-
-      const reply = toAssistantReply(result, scope);
-      isSendingRef.current = false;
-
-      setState((draft) => {
-        draft.isSending = false;
-        draft.isDisabled = draft.isDisabled || reply.isDisabled;
-        draft.panelSize = reply.shouldShrinkPanel ? 'half' : draft.panelSize;
-
-        if (reply.message) {
-          draft.messages.push(reply.message);
-        }
-
-        if (reply.assistantTurn) {
-          draft.history = appendExchange(draft.history, message, reply.assistantTurn);
-        }
-      });
-    },
-    [state, setState]
-  );
-
-  const approve = useCallback(
-    async (messageId: string) => {
-      const card = state.messages.find((candidate) => candidate.id === messageId)?.card;
-
-      if (!state.scope || !card) {
-        return;
-      }
-
-      const result = await state.scope.approve(card);
-
-      // On failure the scope has already shown the error, so the card stays open to retry
-      if (!result.success) {
-        return;
-      }
-
-      setState((draft) => {
-        const saved = draft.messages.find((candidate) => candidate.id === messageId);
-
-        if (saved) {
-          saved.cardState = 'saved';
-        }
-      });
-    },
-    [state, setState]
-  );
-
-  const discard = useCallback(
-    (messageId: string) => {
-      setState((draft) => {
-        const discarded = draft.messages.find((candidate) => candidate.id === messageId);
-
-        if (discarded) {
-          discarded.cardState = 'discarded';
-        }
-      });
-    },
-    [setState]
-  );
-
-  const openInForm = useCallback(
-    (messageId: string) => {
-      const card = state.messages.find((candidate) => candidate.id === messageId)?.card;
-
-      if (card) {
-        state.scope?.openInForm(card);
-      }
-    },
-    [state]
-  );
-
   const value = useMemo(
     () => ({
-      scope: state.scope,
       messages: state.messages,
       isOpen: state.isOpen,
       panelSize: state.panelSize,
       isSending: state.isSending,
       isDisabled: state.isDisabled,
+      savedCount: state.savedCount,
       open,
       close,
       togglePanelSize,
+      newConversation,
       send,
       approve,
-      discard,
-      openInForm,
-      registerScope,
-      clearScope
+      discard
     }),
-    [
-      state,
-      open,
-      close,
-      togglePanelSize,
-      send,
-      approve,
-      discard,
-      openInForm,
-      registerScope,
-      clearScope
-    ]
+    [state, open, close, togglePanelSize, newConversation, send, approve, discard]
   );
 
   return <AssistantContext.Provider value={value}>{props.children}</AssistantContext.Provider>;

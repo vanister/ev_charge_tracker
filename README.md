@@ -14,7 +14,7 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 - Maintenance record tracking per vehicle
 - Dashboard with stats, charts, and gas cost comparison
 - Filterable session list with persistent filter state
-- Optional assistant on the session pages: add or edit a session by typing a sentence (online only, uses Cloudflare Workers AI)
+- Optional assistant on the Sessions list: add a session, or change one in the list, by typing a sentence (online only, uses Cloudflare Workers AI)
 - Backup and restore data to JSON with configurable reminders
 - Dark/light/system theme support
 - Installable as a standalone app from the browser

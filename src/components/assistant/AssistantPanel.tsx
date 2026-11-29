@@ -6,8 +6,12 @@ import { Icon } from '../Icon';
 import { AssistantInput } from './AssistantInput';
 import { AssistantTranscript } from './AssistantTranscript';
 
-export function AssistantPanel() {
-  const { panelSize, close, togglePanelSize } = useAssistantContext();
+type AssistantPanelProps = {
+  onSend: (text: string) => void;
+};
+
+export function AssistantPanel(props: AssistantPanelProps) {
+  const { panelSize, close, togglePanelSize, newConversation } = useAssistantContext();
   const isFull = panelSize === 'full';
 
   return (
@@ -22,6 +26,9 @@ export function AssistantPanel() {
       <div className="flex items-center justify-between px-4 pt-3 pb-1">
         <h2 className="text-body text-sm font-semibold">Assistant</h2>
         <div className="flex items-center gap-1">
+          <Button variant="ghost" aria-label="New conversation" onClick={newConversation}>
+            <Icon name="plus" size="md" />
+          </Button>
           <Button
             variant="ghost"
             aria-label={isFull ? 'Shrink assistant' : 'Expand assistant'}
@@ -36,7 +43,7 @@ export function AssistantPanel() {
       </div>
 
       <AssistantTranscript />
-      <AssistantInput />
+      <AssistantInput onSend={props.onSend} />
     </div>
   );
 }

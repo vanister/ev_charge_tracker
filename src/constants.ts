@@ -129,11 +129,35 @@ export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
   invalid_request: ASSISTANT_DEFAULT_ERROR_NOTICE
 };
 
-// First pass placement: clear of the floating tab bar, or of the fixed form footer when the tab bar is hidden
-export const ASSISTANT_BUTTON_BOTTOM_CLASS = {
-  tabs: 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]',
-  form: 'bottom-[calc(env(safe-area-inset-bottom)+7.5rem)]'
-} as const;
+export const ASSISTANT_THINKING_INTERVAL_MS = 2500;
+
+export const ASSISTANT_THINKING_WORDS = [
+  'Thinking',
+  'Pondering',
+  'Mulling it over',
+  'Crunching numbers',
+  'Charging up',
+  'Considering',
+  'Working on it',
+  'Figuring it out',
+  'Reckoning',
+  'Calculating',
+  'Deliberating',
+  'Sorting it out',
+  'Connecting the dots',
+  'Checking the meter',
+  'Topping up',
+  'Plugging in',
+  'Weighing it up',
+  'Processing',
+  'Musing',
+  'Tallying',
+  'Looking into it',
+  'Putting it together',
+  'Brewing',
+  'Contemplating',
+  'Doing the math'
+] as const;
 
 // dvh follows the software keyboard when the viewport is set to resize with it; full height stops under the app header
 export const ASSISTANT_PANEL_HEIGHT_CLASS = {

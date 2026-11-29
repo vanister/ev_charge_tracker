@@ -1,6 +1,6 @@
-import type { ChargingSessionRecord } from '../data/data-types';
-
-export type AssistantMode = 'list' | 'add' | 'edit';
+import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type { UserPreferences } from './preference-types';
+import type { DateTimeFormatPrefs } from './shared-types';
 
 export type AssistantPanelSize = 'half' | 'full';
 
@@ -29,11 +29,10 @@ export type ApprovalRow = {
   isDefaulted: boolean;
 };
 
+// A proposal either becomes a card to approve, or a short message asking for what is missing
 export type ProposalOutcome =
-  | { kind: 'applied'; summary: string }
-  | { kind: 'awaiting_approval'; card: ApprovalCard }
-  | { kind: 'needs_clarification'; question: string }
-  | { kind: 'rejected'; reason: string };
+  | { kind: 'card'; card: ApprovalCard }
+  | { kind: 'message'; text: string };
 
 export type AssistantMessage = {
   id: string;
@@ -48,5 +47,13 @@ export type AssistantReply = {
   message?: AssistantMessage;
   assistantTurn?: string;
   isDisabled: boolean;
-  shouldShrinkPanel: boolean;
+};
+
+// Local data a request is built from and a proposal is checked against
+export type AssistantData = {
+  vehicles: VehicleRecord[];
+  locations: LocationRecord[];
+  sessions: ChargingSessionRecord[];
+  preferences: UserPreferences;
+  dateTimePrefs?: DateTimeFormatPrefs;
 };

@@ -1,4 +1,5 @@
 import { getApprovalRows } from '../../helpers/assistantHelpers';
+import { useAssistantContext } from '../../hooks/useAssistantContext';
 import type { AssistantMessage } from '../../types/assistant-types';
 import { ApprovalCardActions } from './ApprovalCardActions';
 import { ApprovalCardRow } from './ApprovalCardRow';
@@ -9,6 +10,7 @@ type ApprovalCardProps = {
 };
 
 export function ApprovalCard(props: ApprovalCardProps) {
+  const { approve, discard } = useAssistantContext();
   const { card, cardState, id } = props.message;
 
   if (!card) {
@@ -28,7 +30,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
       </dl>
 
       {cardState === 'pending' ? (
-        <ApprovalCardActions messageId={id} />
+        <ApprovalCardActions onSave={() => approve(id)} onDiscard={() => discard(id)} />
       ) : (
         <ApprovalCardStatus cardState={cardState} />
       )}

@@ -8,7 +8,7 @@ const REQUEST: AssistantRequest = {
   area: 'sessions',
   message: 'secret message text',
   history: [],
-  context: { now: '2026-11-28T09:30', timeZone: 'UTC', mode: 'add', vehicles: [], locations: [] }
+  context: { now: '2026-11-28T09:30', timeZone: 'UTC', vehicles: [], locations: [], sessions: [] }
 };
 
 function fakeEnv(vars: Partial<Env> = {}): Env {

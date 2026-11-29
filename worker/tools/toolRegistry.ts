@@ -11,7 +11,7 @@ const TOOLS_BY_AREA: Record<AssistantArea, ToolDefinition[]> = {
       kind: 'propose',
       runsOn: 'client',
       description:
-        'Propose creating a charging session, or updating the one being edited. Use handles from the context when a name matches, otherwise the words the user used.',
+        'Propose adding a charging session, or changing one listed in the context. Refer to vehicles, locations and sessions by their id from the context.',
       argsSchema: proposeSessionArgsSchema
     }
   ]

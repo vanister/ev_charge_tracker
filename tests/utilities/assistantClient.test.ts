@@ -6,7 +6,7 @@ const REQUEST: AssistantRequest = {
   area: 'sessions',
   message: 'hi',
   history: [],
-  context: { now: '2026-11-28T09:30', timeZone: 'UTC', mode: 'add', vehicles: [], locations: [] }
+  context: { now: '2026-11-28T09:30', timeZone: 'UTC', vehicles: [], locations: [], sessions: [] }
 };
 
 function fetchReturning(body: unknown, status = 200): typeof fetch {

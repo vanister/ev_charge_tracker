@@ -4,11 +4,12 @@
 
 Nov 27, 2026
 
-> **v1 revision (Nov 28, 2026).** After review, v1 was simplified. Where this doc disagrees, the revision wins and [ARCHITECTURE.md](../ARCHITECTURE.md) describes the current code.
+> **v1 revision (Nov 29, 2026).** After review, v1 was simplified. Where this doc disagrees, the revision wins and [ARCHITECTURE.md](../ARCHITECTURE.md) describes the current code.
 > - No streaming: one request, one JSON response (`reply`, `proposal` or `error`). Streaming may come back later.
-> - No read tools: `findSessions` is dropped, so the list only adds and edits happen on the edit page. History holds user and assistant text only.
-> - `AssistantProvider` is the single owner of assistant state and sits above every route; pages pass in data they already loaded.
-> - The panel opens at half height with expand, shrink and close buttons; no swipe, collapse-to-handle or back gesture.
+> - The assistant lives on the Sessions list only. It adds sessions, or changes sessions the list is showing, through an approval card (Save, Discard). No read tools and no form patching.
+> - One conversation in `AssistantProvider`, above every route, kept until the user starts a new one. No page scopes.
+> - Records are referenced by the first 5 characters of their id instead of per-conversation handles; the model maps names to ids.
+> - The panel opens at half height with new conversation, expand, shrink and close buttons; no swipe, collapse-to-handle or back gesture.
 > - Model and limits are optional Worker vars; the Worker gets its types from `@cloudflare/workers-types`.
 
 ## Goal

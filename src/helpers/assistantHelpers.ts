@@ -1,8 +1,16 @@
-import type { AssistantRequest, AssistantResponse, Turn } from '../../shared/assistant-contracts';
-import { MAX_ASSISTANT_TEXT_CHARS, MAX_HISTORY_TURNS } from '../../shared/assistant-tools';
+import type {
+  AssistantRequest,
+  AssistantResponse,
+  SessionContext,
+  Turn
+} from '../../shared/assistant-contracts';
+import {
+  MAX_ASSISTANT_TEXT_CHARS,
+  MAX_HISTORY_TURNS,
+  type ProposeSessionArgs
+} from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../constants';
-import type { AssistantScope } from '../contexts/AssistantContext';
 import type {
   ApprovalCard,
   ApprovalRow,
@@ -23,7 +31,7 @@ const APPROVAL_LABELS: [SessionField, string][] = [
   ['notes', 'Notes']
 ];
 
-const NO_REPLY: AssistantReply = { isDisabled: false, shouldShrinkPanel: false };
+const NO_REPLY: AssistantReply = { isDisabled: false };
 
 export function createMessage(
   role: AssistantMessage['role'],
@@ -34,17 +42,17 @@ export function createMessage(
 }
 
 export function buildAssistantRequest(
-  scope: AssistantScope,
   message: string,
-  history: Turn[]
+  history: Turn[],
+  context: SessionContext
 ): AssistantRequest {
-  return { area: scope.area, message, history, context: scope.buildContext() };
+  return { area: 'sessions', message, history, context };
 }
 
 // Turns a round trip into what the panel shows and what the next request remembers
 export function toAssistantReply(
   result: Result<AssistantResponse>,
-  scope: AssistantScope
+  resolve: (args: ProposeSessionArgs) => ProposalOutcome
 ): AssistantReply {
   if (!result.success) {
     return { ...NO_REPLY, message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE) };
@@ -54,28 +62,16 @@ export function toAssistantReply(
 
   if (response.type === 'error') {
     return response.code === 'disabled'
-      ? { ...NO_REPLY, isDisabled: true }
-      : { ...NO_REPLY, message: toNotice(response.code) };
+      ? { isDisabled: true }
+      : { ...NO_REPLY, message: toNotice(ASSISTANT_ERROR_NOTICES[response.code]) };
   }
 
-  if (response.type === 'reply') {
-    return {
-      ...NO_REPLY,
-      message: createMessage('assistant', response.text),
-      assistantTurn: response.text
-    };
-  }
+  const message =
+    response.type === 'reply'
+      ? createMessage('assistant', response.text)
+      : outcomeToMessage(resolve(response.args));
 
-  const outcome = scope.onProposal(response.args);
-  const message = outcomeToMessage(outcome);
-
-  return {
-    ...NO_REPLY,
-    message,
-    assistantTurn: message.text,
-    // A patched form is on the page under the panel, so the panel makes room for it
-    shouldShrinkPanel: outcome.kind === 'applied'
-  };
+  return { ...NO_REPLY, message, assistantTurn: message.text };
 }
 
 // Only completed exchanges are remembered, so a failed send leaves no dangling user turn
@@ -95,26 +91,12 @@ export function getApprovalRows(card: ApprovalCard): ApprovalRow[] {
   }));
 }
 
-function toNotice(
-  code: Extract<AssistantResponse, { type: 'error' }>['code']
-): AssistantMessage | undefined {
-  const text = ASSISTANT_ERROR_NOTICES[code];
-
+function toNotice(text: string | undefined): AssistantMessage | undefined {
   return text ? createMessage('notice', text) : undefined;
 }
 
 function outcomeToMessage(outcome: ProposalOutcome): AssistantMessage {
-  switch (outcome.kind) {
-    case 'applied':
-      return createMessage('assistant', outcome.summary);
-    case 'awaiting_approval':
-      return createMessage('assistant', APPROVAL_PROMPT, {
-        card: outcome.card,
-        cardState: 'pending'
-      });
-    case 'needs_clarification':
-      return createMessage('assistant', outcome.question);
-    case 'rejected':
-      return createMessage('assistant', outcome.reason);
-  }
+  return outcome.kind === 'card'
+    ? createMessage('assistant', APPROVAL_PROMPT, { card: outcome.card, cardState: 'pending' })
+    : createMessage('assistant', outcome.text);
 }

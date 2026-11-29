@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { Turn } from '../../shared/assistant-contracts';
-import type { AssistantScope } from '../../src/contexts/AssistantContext';
 import {
   appendExchange,
   getApprovalRows,
@@ -21,23 +20,6 @@ const CARD: ApprovalCard = {
   defaulted: ['ratePerKwh']
 };
 
-function scopeReturning(outcome: ProposalOutcome): AssistantScope {
-  return {
-    area: 'sessions',
-    mode: 'list',
-    buildContext: () => ({
-      now: '2026-11-28T09:30',
-      timeZone: 'UTC',
-      mode: 'add',
-      vehicles: [],
-      locations: []
-    }),
-    onProposal: () => outcome,
-    approve: async () => ({ success: true, data: undefined }),
-    openInForm: () => undefined
-  };
-}
-
 const PROPOSAL = {
   type: 'proposal',
   area: 'sessions',
@@ -45,11 +27,15 @@ const PROPOSAL = {
   args: { action: 'create' }
 } as const;
 
+function resolvingTo(outcome: ProposalOutcome) {
+  return () => outcome;
+}
+
 describe('toAssistantReply', () => {
-  const scope = scopeReturning({ kind: 'needs_clarification', question: 'How many kWh?' });
+  const ask = resolvingTo({ kind: 'message', text: 'How many kWh?' });
 
   it('shows a reply and remembers it', () => {
-    const reply = toAssistantReply({ success: true, data: { type: 'reply', text: 'Hi' } }, scope);
+    const reply = toAssistantReply({ success: true, data: { type: 'reply', text: 'Hi' } }, ask);
 
     expect(reply).toMatchObject({
       message: { role: 'assistant', text: 'Hi' },
@@ -59,7 +45,7 @@ describe('toAssistantReply', () => {
   });
 
   it('shows a notice and remembers nothing when the request fails', () => {
-    const reply = toAssistantReply({ success: false, error: 'network' }, scope);
+    const reply = toAssistantReply({ success: false, error: 'network' }, ask);
 
     expect(reply.message).toMatchObject({
       role: 'notice',
@@ -71,34 +57,29 @@ describe('toAssistantReply', () => {
   it('maps error codes to notices and disables quietly', () => {
     const limited = toAssistantReply(
       { success: true, data: { type: 'error', code: 'rate_limited', message: '' } },
-      scope
+      ask
     );
     const disabled = toAssistantReply(
       { success: true, data: { type: 'error', code: 'disabled', message: '' } },
-      scope
+      ask
     );
 
     expect(limited.message?.text).toBe('Too many messages. Try again in a minute.');
-    expect(disabled).toEqual({ isDisabled: true, shouldShrinkPanel: false });
+    expect(disabled).toEqual({ isDisabled: true });
   });
 
-  it('hands proposals to the scope and shows the outcome', () => {
-    const clarification = toAssistantReply({ success: true, data: PROPOSAL }, scope);
+  it('resolves proposals into a question or a pending card', () => {
+    const question = toAssistantReply({ success: true, data: PROPOSAL }, ask);
     const approval = toAssistantReply(
       { success: true, data: PROPOSAL },
-      scopeReturning({ kind: 'awaiting_approval', card: CARD })
-    );
-    const applied = toAssistantReply(
-      { success: true, data: PROPOSAL },
-      scopeReturning({ kind: 'applied', summary: 'Filled in.' })
+      resolvingTo({ kind: 'card', card: CARD })
     );
 
-    expect(clarification).toMatchObject({
+    expect(question).toMatchObject({
       message: { text: 'How many kWh?' },
       assistantTurn: 'How many kWh?'
     });
     expect(approval.message).toMatchObject({ card: CARD, cardState: 'pending' });
-    expect(applied.shouldShrinkPanel).toBe(true);
   });
 });
 

@@ -3,16 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   assistantRequestSchema,
   assistantResponseSchema,
-  handleSchema,
   proposeSessionArgsSchema
 } from '../../shared/assistant-tools';
 
 const CONTEXT = {
   now: '2026-11-28T09:30',
   timeZone: 'America/Chicago',
-  mode: 'add',
   vehicles: [],
-  locations: []
+  locations: [],
+  sessions: []
 };
 const REQUEST = { area: 'sessions', message: 'hi', history: [], context: CONTEXT };
 
@@ -21,13 +20,9 @@ describe('assistant tools schemas', () => {
     const schema = z.toJSONSchema(proposeSessionArgsSchema);
 
     expect(schema.type).toBe('object');
-    expect(Object.keys(schema.properties ?? {})).toContain('energyKwh');
-  });
-
-  it('accepts only short handles', () => {
-    expect(handleSchema.safeParse('v1').success).toBe(true);
-    expect(handleSchema.safeParse('x1').success).toBe(false);
-    expect(handleSchema.safeParse('3f2a-uuid').success).toBe(false);
+    expect(Object.keys(schema.properties ?? {})).toEqual(
+      expect.arrayContaining(['sessionId', 'vehicleId', 'locationId', 'energyKwh'])
+    );
   });
 
   it('rejects unknown keys on strict objects', () => {
@@ -42,10 +37,27 @@ describe('assistant tools schemas', () => {
     );
   });
 
-  it('only allows user and assistant turns in the history', () => {
-    const history = [{ role: 'tool', text: 'x' }];
+  it('caps the sessions sent as context', () => {
+    const session = {
+      id: 'a1b2c',
+      vehicleId: 'd3e4f',
+      locationId: '01234',
+      energyKwh: 1,
+      ratePerKwh: 0.1,
+      chargedAt: '2026-11-28T09:30'
+    };
+    const sessions = Array.from({ length: 31 }, () => session);
 
-    expect(assistantRequestSchema.safeParse({ ...REQUEST, history }).success).toBe(false);
+    expect(
+      assistantRequestSchema.safeParse({ ...REQUEST, context: { ...CONTEXT, sessions } }).success
+    ).toBe(false);
+  });
+
+  it('only allows user and assistant turns in the history', () => {
+    expect(
+      assistantRequestSchema.safeParse({ ...REQUEST, history: [{ role: 'tool', text: 'x' }] })
+        .success
+    ).toBe(false);
   });
 
   it('parses each response type and rejects a malformed proposal', () => {

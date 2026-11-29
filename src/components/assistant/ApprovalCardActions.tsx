@@ -1,27 +1,26 @@
 import { useState } from 'react';
-import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { Button } from '../Button';
 
 type ApprovalCardActionsProps = {
-  messageId: string;
+  onSave: () => Promise<void>;
+  onDiscard: () => void;
 };
 
 export function ApprovalCardActions(props: ApprovalCardActionsProps) {
-  const { approve, discard, openInForm } = useAssistantContext();
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async () => {
     setIsSaving(true);
 
     try {
-      await approve(props.messageId);
+      await props.onSave();
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="approval-card-actions flex flex-wrap gap-2">
+    <div className="approval-card-actions flex gap-2">
       <Button
         variant="primary"
         className="px-4 py-2 text-sm"
@@ -31,18 +30,10 @@ export function ApprovalCardActions(props: ApprovalCardActionsProps) {
         {isSaving ? 'Saving...' : 'Save'}
       </Button>
       <Button
-        variant="secondary"
-        className="px-4 py-2 text-sm"
-        disabled={isSaving}
-        onClick={() => openInForm(props.messageId)}
-      >
-        Open in form
-      </Button>
-      <Button
         variant="ghost"
         className="px-3 text-sm"
         disabled={isSaving}
-        onClick={() => discard(props.messageId)}
+        onClick={props.onDiscard}
       >
         Discard
       </Button>

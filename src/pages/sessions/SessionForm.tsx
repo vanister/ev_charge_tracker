@@ -16,8 +16,6 @@ type SessionFormProps = {
   vehicles: VehicleRecord[];
   locations: LocationRecord[];
   calculatedCost: number;
-  // Fields the assistant filled in, ringed until the user edits them
-  highlightedFields?: ReadonlySet<keyof SessionFormData>;
 };
 
 export function SessionForm(props: SessionFormProps) {
@@ -25,7 +23,6 @@ export function SessionForm(props: SessionFormProps) {
     <form id={props.id} onSubmit={props.onSubmit} className="space-y-4">
       <FormSelect
         id="vehicle"
-        isHighlighted={props.highlightedFields?.has('vehicleId')}
         label="Vehicle"
         required
         value={props.formData.vehicleId}
@@ -39,7 +36,6 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormSelect
         id="location"
-        isHighlighted={props.highlightedFields?.has('locationId')}
         label="Location"
         required
         value={props.formData.locationId}
@@ -53,7 +49,6 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="energy"
-        isHighlighted={props.highlightedFields?.has('energyKwh')}
         label="Energy (kWh)"
         type="number"
         required
@@ -67,7 +62,6 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="rate"
-        isHighlighted={props.highlightedFields?.has('ratePerKwh')}
         label="Rate ($/kWh)"
         type="number"
         required
@@ -81,7 +75,6 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormInput
         id="charged-at"
-        isHighlighted={props.highlightedFields?.has('chargedAt')}
         label="Charged At"
         type="datetime-local"
         required
@@ -116,7 +109,6 @@ export function SessionForm(props: SessionFormProps) {
 
       <FormTextarea
         id="notes"
-        isHighlighted={props.highlightedFields?.has('notes')}
         label="Notes (optional)"
         rows={3}
         value={props.formData.notes}

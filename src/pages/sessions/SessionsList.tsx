@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
@@ -9,11 +9,12 @@ import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useToast } from '../../hooks/useToast';
+import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { Assistant } from '../../components/assistant/Assistant';
 import { ItemListButton } from '../../components/ItemListButton';
 import { FilterPanel } from '../../components/FilterPanel';
 import { SessionDateGroup } from './SessionDateGroup';
 import { SessionsEmptyState } from './SessionsEmptyState';
-import { useSessionAssistant } from './useSessionAssistant';
 import { formatDateGroupHeader, getDateRangeForTimeFilter } from '../../utilities/dateUtils';
 import { createVehicleMap, createLocationMap, groupSessionsByDate } from '../../helpers/sessionHelpers';
 import type { TimeFilterValue } from '../../types/shared-types';
@@ -27,8 +28,6 @@ type SessionsListState = {
   sessions: ChargingSessionRecord[];
   locations: AppLocation[];
   hasAnySessions: boolean;
-  // Bumped when the assistant saves a session, so the list reloads
-  refreshKey: number;
 };
 
 const DEFAULT_STATE: SessionsListState = {
@@ -39,8 +38,7 @@ const DEFAULT_STATE: SessionsListState = {
   isLoading: true,
   sessions: [],
   locations: [],
-  hasAnySessions: false,
-  refreshKey: 0
+  hasAnySessions: false
 };
 
 export function SessionsList() {
@@ -58,25 +56,10 @@ export function SessionsList() {
   const { getVehicleList } = useVehicles();
   const { showToast } = useToast();
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
+  // Changes after the assistant saves a session, so the list below reloads
+  const { savedCount } = useAssistantContext();
   const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
   const locationMap = useMemo(() => createLocationMap(state.locations), [state.locations]);
-  const handleAssistantSaved = useCallback(() => {
-    setState((draft) => {
-      draft.refreshKey += 1;
-      draft.hasAnySessions = true;
-    });
-  }, [setState]);
-
-  useSessionAssistant({
-    mode: 'list',
-    vehicles: state.vehicles,
-    locations: state.locations,
-    preferences,
-    updatePreferences,
-    dateTimePrefs,
-    onSaved: handleAssistantSaved
-  });
-
   const sessionsByDate = useMemo(
     () => groupSessionsByDate(state.sessions, vehicleMap, locationMap),
     [state.sessions, vehicleMap, locationMap]
@@ -167,7 +150,7 @@ export function SessionsList() {
     state.selectedVehicleId,
     state.selectedLocationId,
     state.selectedTimeRange,
-    state.refreshKey,
+    savedCount,
     setState
   ]);
 
@@ -184,7 +167,7 @@ export function SessionsList() {
     };
 
     checkForSessions();
-  }, [hasAnySessions, setState]);
+  }, [hasAnySessions, savedCount, setState]);
 
   const handleEdit = (id: string) => {
     navigate(`/sessions/${id}/edit`);
@@ -256,6 +239,7 @@ export function SessionsList() {
           onAddSession={handleAddSession}
           onClearFilters={handleClearFilters}
         />
+        <Assistant sessionsInView={state.sessions} />
       </div>
     );
   }
@@ -301,6 +285,7 @@ export function SessionsList() {
           </div>
         )}
       </div>
+      <Assistant sessionsInView={state.sessions} />
     </div>
   );
 }

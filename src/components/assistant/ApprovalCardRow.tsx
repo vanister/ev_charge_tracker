@@ -11,12 +11,12 @@ export function ApprovalCardRow(props: ApprovalCardRowProps) {
     <div className="approval-card-row flex justify-between gap-3">
       <dt className="text-body-secondary">{row.label}</dt>
       <dd className="text-body text-right">
-        {row.value}
         {row.isDefaulted && (
-          <span className="bg-surface border-default text-body-tertiary ml-2 rounded border px-1.5 py-0.5 text-xs">
+          <span className="bg-surface border-default text-body-tertiary mr-2 rounded border px-1.5 py-0.5 text-xs">
             default
           </span>
         )}
+        {row.value}
       </dd>
     </div>
   );
