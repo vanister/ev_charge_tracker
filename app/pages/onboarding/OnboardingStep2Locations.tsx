@@ -1,7 +1,6 @@
-import { useEffect } from 'react';
 import { useLocations } from '../../hooks/useLocations';
-import type { LocationRecord } from '../../data/data-types';
 import { useImmerState } from '../../hooks/useImmerState';
+import { useReferenceData } from '../../hooks/useReferenceData';
 import { Icon } from '../../components/Icon';
 import { FormInput } from '../../components/FormInput';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -15,17 +14,9 @@ type OnboardingLocationFormData = {
 };
 
 type Step2State = {
-  locations: LocationRecord[];
   locationForms: OnboardingLocationFormData[];
   isLoading: boolean;
   error: string;
-};
-
-const DEFAULT_STATE: Step2State = {
-  locations: [],
-  locationForms: [],
-  isLoading: false,
-  error: ''
 };
 
 type OnboardingStep2LocationsProps = {
@@ -34,36 +25,18 @@ type OnboardingStep2LocationsProps = {
 };
 
 export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
-  const { updateLocation, getLocationList } = useLocations();
-  const [state, setState] = useImmerState<Step2State>(DEFAULT_STATE);
-
-  useEffect(() => {
-    const loadLocations = async () => {
-      const result = await getLocationList();
-
-      if (result.success) {
-        setState((draft) => {
-          draft.locations = result.data;
-        });
-      }
-    };
-
-    loadLocations();
-  }, [getLocationList, setState]);
-
-  useEffect(() => {
-    if (state.locations.length === 0 || state.locationForms.length > 0) {
-      return;
-    }
-
-    setState((draft) => {
-      draft.locationForms = state.locations.map((loc) => ({
-        id: loc.id,
-        name: loc.name,
-        defaultRate: loc.defaultRate.toString()
-      }));
-    });
-  }, [state.locations, state.locationForms.length, setState]);
+  const { updateLocation } = useLocations();
+  const { activeLocations: locations } = useReferenceData();
+  // Built once, so the live list updating after a save never resets what the user typed
+  const [state, setState] = useImmerState<Step2State>(() => ({
+    locationForms: locations.map((loc) => ({
+      id: loc.id,
+      name: loc.name,
+      defaultRate: `${loc.defaultRate}`
+    })),
+    isLoading: false,
+    error: ''
+  }));
 
   const handleLocationFormChange = (id: string, field: 'name' | 'defaultRate', value: string) => {
     setState((draft) => {
@@ -85,7 +58,7 @@ export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
 
     try {
       for (const form of state.locationForms) {
-        const location = state.locations.find((loc) => loc.id === form.id);
+        const location = locations.find((loc) => loc.id === form.id);
         if (!location) continue;
 
         const result = await updateLocation(location.id, {
@@ -124,8 +97,10 @@ export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
       <form onSubmit={handleSubmit}>
         <div className="mb-6 space-y-4">
           {state.locationForms.map((form, index) => {
-            const location = state.locations.find((loc) => loc.id === form.id);
-            if (!location) { return null; }
+            const location = locations.find((loc) => loc.id === form.id);
+            if (!location) {
+              return null;
+            }
 
             return (
               <div key={form.id} className="bg-background border-default rounded-lg border p-4">
@@ -153,7 +128,9 @@ export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
                       min="0"
                       required
                       value={form.defaultRate}
-                      onChange={(e) => handleLocationFormChange(form.id, 'defaultRate', e.target.value)}
+                      onChange={(e) =>
+                        handleLocationFormChange(form.id, 'defaultRate', e.target.value)
+                      }
                       placeholder="0.00"
                     />
                   </div>
@@ -170,7 +147,11 @@ export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
         )}
 
         <FormFooter>
-          <OnboardingNavigationButtons onBack={props.onBack} continueLabel="Continue" disabled={state.isLoading} />
+          <OnboardingNavigationButtons
+            onBack={props.onBack}
+            continueLabel="Continue"
+            disabled={state.isLoading}
+          />
         </FormFooter>
       </form>
     </div>

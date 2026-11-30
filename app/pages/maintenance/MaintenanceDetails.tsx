@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
 import { useMaintenanceRecords } from '../../hooks/useMaintenanceRecords';
-import { useVehicles } from '../../hooks/useVehicles';
+import { useReferenceData } from '../../hooks/useReferenceData';
 import { Button } from '../../components/Button';
 import { FormFooter } from '../../components/FormFooter';
 import { EmptyState } from '../../components/EmptyState';
 import { getDateGroupKey } from '../../utilities/dateUtils';
 import { MaintenanceForm } from './MaintenanceForm';
-import { buildRecord, getDefaultDate, getDefaultVehicleId, getSelectableVehicles } from './maintenanceFormHelpers';
+import {
+  buildRecord,
+  getDefaultDate,
+  getDefaultVehicleId,
+  getSelectableVehicles
+} from './maintenanceFormHelpers';
 import { withVehicleQuery } from './maintenanceHelpers';
 import type { MaintenanceFormData } from './maintenance-types';
 import type { MaintenanceType } from '../../constants';
-import type { VehicleRecord } from '../../data/data-types';
 
 type MaintenanceDetailsState = MaintenanceFormData & {
   isLoading: boolean;
@@ -45,48 +49,26 @@ export function MaintenanceDetails() {
 
   usePageConfig(isEditMode ? 'Edit Service Record' : 'Add Service Record', true);
 
-  const { getMaintenanceRecord, createMaintenanceRecord, updateMaintenanceRecord } = useMaintenanceRecords();
-  const { getVehicleList } = useVehicles();
+  const { getMaintenanceRecord, createMaintenanceRecord, updateMaintenanceRecord } =
+    useMaintenanceRecords();
   const { showToast } = useToast();
-  // undefined until loaded so the no-vehicles state doesn't flash
-  const [vehicles, setVehicles] = useState<VehicleRecord[] | undefined>(undefined);
+  // Every vehicle, so an edited record's soft-deleted vehicle stays selectable
+  const { vehicles } = useReferenceData();
 
-  const [formState, setFormState] = useImmerState<MaintenanceDetailsState>({
+  const [formState, setFormState] = useImmerState<MaintenanceDetailsState>(() => ({
     ...DEFAULT_FORM_DATA,
+    vehicleId: isEditMode ? '' : getDefaultVehicleId(vehicles, requestedVehicleId),
     servicedAt: getDefaultDate(),
     isLoading: false,
     error: '',
     isInitialized: !isEditMode,
     recordNotFound: false
-  });
+  }));
 
   const selectableVehicles = useMemo(
-    () => getSelectableVehicles(vehicles ?? [], formState.vehicleId),
+    () => getSelectableVehicles(vehicles, formState.vehicleId),
     [vehicles, formState.vehicleId]
   );
-
-  useEffect(() => {
-    const loadVehicles = async () => {
-      // Include inactive vehicles so an edited record's soft-deleted vehicle stays selectable
-      const result = await getVehicleList(false);
-
-      if (!result.success) {
-        return;
-      }
-
-      setVehicles(result.data);
-
-      if (isEditMode) {
-        return;
-      }
-
-      setFormState((draft) => {
-        draft.vehicleId = draft.vehicleId || getDefaultVehicleId(result.data, requestedVehicleId);
-      });
-    };
-
-    loadVehicles();
-  }, [getVehicleList, isEditMode, requestedVehicleId, setFormState]);
 
   useEffect(() => {
     if (!isEditMode || formState.isInitialized) {
@@ -195,7 +177,7 @@ export function MaintenanceDetails() {
     );
   }
 
-  if (!isEditMode && !!vehicles && selectableVehicles.length === 0) {
+  if (!isEditMode && selectableVehicles.length === 0) {
     return (
       <EmptyState
         icon="car"
@@ -234,10 +216,22 @@ export function MaintenanceDetails() {
 
       <FormFooter>
         <div className="flex gap-3">
-          <Button type="button" variant="secondary" fullWidth onClick={handleCancel} disabled={formState.isLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={handleCancel}
+            disabled={formState.isLoading}
+          >
             Cancel
           </Button>
-          <Button form="maintenance-form" type="submit" variant="primary" fullWidth disabled={formState.isLoading}>
+          <Button
+            form="maintenance-form"
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={formState.isLoading}
+          >
             {formState.isLoading ? 'Saving...' : isEditMode ? 'Save Changes' : 'Add Record'}
           </Button>
         </div>

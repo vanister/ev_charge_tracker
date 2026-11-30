@@ -1,27 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useReferenceData } from '../../../hooks/useReferenceData';
 import { useVehicles } from '../../../hooks/useVehicles';
 import { ItemListButton } from '../../../components/ItemListButton';
 import { VehicleItem } from './VehicleItem';
-import type { VehicleRecord } from '../../../data/data-types';
 
 export function VehiclesSectionBody() {
   const navigate = useNavigate();
-  const { getVehicleList, deleteVehicle } = useVehicles();
-  const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
-  const sortedVehicles = useMemo(() => [...vehicles].sort((a, b) => b.createdAt - a.createdAt), [vehicles]);
-
-  useEffect(() => {
-    const loadVehicles = async () => {
-      const result = await getVehicleList();
-
-      if (result.success) {
-        setVehicles(result.data);
-      }
-    };
-
-    loadVehicles();
-  }, [getVehicleList]);
+  const { deleteVehicle } = useVehicles();
+  const { activeVehicles } = useReferenceData();
+  const sortedVehicles = useMemo(
+    () => [...activeVehicles].sort((a, b) => b.createdAt - a.createdAt),
+    [activeVehicles]
+  );
 
   const handleAdd = () => {
     navigate('/settings/vehicles/add');
@@ -38,10 +29,7 @@ export function VehiclesSectionBody() {
 
     if (!result.success) {
       alert(`Failed to delete vehicle: ${result.error}`);
-      return;
     }
-
-    setVehicles((prev) => prev.filter((v) => v.id !== id));
   };
 
   return (
