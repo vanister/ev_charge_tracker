@@ -17,6 +17,7 @@ export function Assistant(props: AssistantProps) {
     return null;
   }
 
+  // todo - follow up if needed: slide the panel down on close, which means keeping it mounted until the animation ends
   // Portaled out of the page, whose enter animation creates a stacking context that would put the tab bar on top
   if (isOpen) {
     return createPortal(

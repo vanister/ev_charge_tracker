@@ -416,7 +416,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 |-----------------------|-----------------------------------------------------------------------------------------|
 | `Assistant`           | `sessionsInView` prop; nothing when disabled, the panel when open, else the button      |
 | `AssistantButton`     | Fixed button above the tab bar                                                          |
-| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`); New conversation on the left, expand or shrink and close on the right |
+| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open (skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
 | `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
 | `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                     |
 | `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |

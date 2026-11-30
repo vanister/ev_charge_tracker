@@ -22,6 +22,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         'assistant-panel',
         'fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl flex-col',
         'bg-surface border-default rounded-t-2xl border shadow-2xl',
+        'motion-safe:animate-panel-up',
         ASSISTANT_PANEL_HEIGHT_CLASS[panelSize]
       )}
     >
