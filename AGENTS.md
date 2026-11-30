@@ -85,6 +85,16 @@
 - Run `npm run build` after major changes to verify no build errors
 - After implementation of a feature or major refactor, update the `ARCHITECTURE.md` file to reflect the current state of the app
 
+### Versioning
+
+- Every PR bumps the semver in `package.json` exactly once, shown to users in Settings → About
+- Bump with `npm version <major|minor|patch> --no-git-tag-version` so `package-lock.json` stays in sync, in its own commit: `Bump version to X.Y.Z`
+- Pick the level from the largest change in the PR:
+  - **major**: breaks existing installs or data, such as an incompatible backup format or a data migration users can't undo
+  - **minor**: new features or user-visible behavior changes
+  - **patch**: bug fixes, refactors, styling tweaks, docs, tests and tooling
+- Bump relative to the version on `main`; if the PR grows into a bigger level, re-bump from `main`'s version instead of stacking bumps
+
 ## Key Conventions
 
 - **ALWAYS run `evs-review` after every code change before considering it complete — no exceptions**

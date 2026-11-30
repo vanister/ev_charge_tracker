@@ -68,6 +68,7 @@ Review the changes before signing off. [AGENTS.md](../../AGENTS.md) and [ARCHITE
 - No unused variables, imports or dead code
 - Changed behavior has tests in `tests/`, mirroring the source path
 - `ARCHITECTURE.md` updated when routes, data model, hooks, shared components or folder layout changed
+- `package.json` version bumped once for the PR, at the level the AGENTS.md versioning rules call for
 
 ### Verify
 
