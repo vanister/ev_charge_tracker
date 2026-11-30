@@ -217,7 +217,7 @@ type UserPreferences = {
   lastVehicleId?: string;
   lastLocationId?: string;
   recentSessionsLimit: number;
-  isAssistantEnabled: boolean; // Settings > Assistant opt-out, default true
+  assistantIsEnabled: boolean; // Settings > Assistant opt-out, default true
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;
@@ -257,13 +257,13 @@ function useAssistantContext(): AssistantContextValue;
 // open(), close(), togglePanelSize(), newConversation(),
 // send(msg, sessionsInView), approve(messageId), discard(messageId)
 
-// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location, toast
+// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location (merged into a fresh read of preferences), toast
 function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
 
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles and locations, takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
+**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
 
 ---
 

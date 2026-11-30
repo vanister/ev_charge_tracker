@@ -63,7 +63,7 @@ function data(overrides: Partial<AssistantData> = {}): AssistantData {
     sessions: [SESSION],
     preferences: {
       recentSessionsLimit: 10,
-      isAssistantEnabled: true,
+      assistantIsEnabled: true,
       lastVehicleId: MACH_E.id,
       lastLocationId: HOME.id
     },
@@ -194,7 +194,7 @@ describe('resolveProposal create', () => {
     const which = { text: 'Which vehicle: Mach-E, Model 3?' };
     const twoVehicles = {
       vehicles: [MACH_E, MODEL_3],
-      preferences: { recentSessionsLimit: 10, isAssistantEnabled: true }
+      preferences: { recentSessionsLimit: 10, assistantIsEnabled: true }
     };
 
     expect(

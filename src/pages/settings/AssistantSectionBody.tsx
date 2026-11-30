@@ -7,7 +7,7 @@ export function AssistantSectionBody() {
   const { preferences, updatePreferences } = useUserPreferences();
 
   const handleChange = (value: string) => {
-    updatePreferences({ isAssistantEnabled: value === 'On' });
+    updatePreferences({ assistantIsEnabled: value === 'On' });
   };
 
   return (
@@ -20,7 +20,7 @@ export function AssistantSectionBody() {
       </p>
       <ButtonRow
         options={ASSISTANT_OPTIONS}
-        value={preferences.isAssistantEnabled ? 'On' : 'Off'}
+        value={preferences.assistantIsEnabled ? 'On' : 'Off'}
         onChange={handleChange}
       />
     </div>

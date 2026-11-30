@@ -8,12 +8,12 @@ import {
   toAssistantReply,
   toHistory
 } from '../helpers/assistantHelpers';
+import { readPreferences } from '../helpers/preferenceHelpers';
 import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
-import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
 import { useImmerState } from '../hooks/useImmerState';
 import { useLocations } from '../hooks/useLocations';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
-import { useUserPreferences } from '../hooks/useUserPreferences';
+import { useSettings } from '../hooks/useSettings';
 import { useVehicles } from '../hooks/useVehicles';
 import type { AssistantData, AssistantMessage, AssistantPanelSize } from '../types/assistant-types';
 import { postAssistantMessage } from '../utilities/assistantClient';
@@ -50,25 +50,31 @@ export function AssistantProvider(props: AssistantProviderProps) {
   const isSendingRef = useRef(false);
   const { getVehicleList } = useVehicles();
   const { getLocationList } = useLocations();
-  const { preferences } = useUserPreferences();
-  const { prefs: dateTimePrefs } = useDateTimeFormat();
+  const { getSettings } = useSettings();
   const saveSession = useSaveAssistantSession();
 
   // todo - vehicles and locations are loaded on many screens. Follow up with a provider that loads them
   //        once with Dexie's liveQuery, then drop this loader
+  // Everything is read on each send, since this provider outlives the pages that change preferences and settings
   const loadData = useCallback(
     async (sessions: ChargingSessionRecord[]): Promise<AssistantData> => {
-      const [vehicles, locations] = await Promise.all([getVehicleList(), getLocationList()]);
+      const [vehicles, locations, settings] = await Promise.all([
+        getVehicleList(),
+        getLocationList(),
+        getSettings()
+      ]);
 
       return {
         vehicles: vehicles.success ? vehicles.data : [],
         locations: locations.success ? locations.data : [],
         sessions,
-        preferences,
-        dateTimePrefs
+        preferences: readPreferences(),
+        dateTimePrefs: settings.success
+          ? { dateFormat: settings.data?.dateFormat, timeFormat: settings.data?.timeFormat }
+          : undefined
       };
     },
-    [getVehicleList, getLocationList, preferences, dateTimePrefs]
+    [getVehicleList, getLocationList, getSettings]
   );
 
   const send = useCallback(

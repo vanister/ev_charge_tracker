@@ -15,7 +15,7 @@ export function Assistant(props: AssistantProps) {
   const { preferences } = useUserPreferences();
 
   // Turned off by the user in Settings, or by the server's kill switch until reload
-  if (!preferences.isAssistantEnabled || isDisabled) {
+  if (!preferences.assistantIsEnabled || isDisabled) {
     return null;
   }
 

@@ -3,7 +3,7 @@ export type UserPreferences = {
   lastLocationId?: string;
   recentSessionsLimit: number;
   // Opt-out for the chat assistant; off means it never renders, so nothing is sent
-  isAssistantEnabled: boolean;
+  assistantIsEnabled: boolean;
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;

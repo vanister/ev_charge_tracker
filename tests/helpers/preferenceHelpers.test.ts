@@ -12,11 +12,11 @@ function storageWith(value: unknown): Storage {
 
 describe('readPreferences', () => {
   it('turns the assistant on for preferences saved before the setting existed', () => {
-    expect(readPreferences(storageWith({ recentSessionsLimit: 25 })).isAssistantEnabled).toBe(true);
+    expect(readPreferences(storageWith({ recentSessionsLimit: 25 })).assistantIsEnabled).toBe(true);
   });
 
   it('keeps the assistant off once the user turns it off', () => {
-    expect(readPreferences(storageWith({ isAssistantEnabled: false })).isAssistantEnabled).toBe(
+    expect(readPreferences(storageWith({ assistantIsEnabled: false })).assistantIsEnabled).toBe(
       false
     );
   });
