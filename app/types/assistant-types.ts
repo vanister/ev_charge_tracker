@@ -1,3 +1,4 @@
+import type { ProposeSessionArgs } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type { UserPreferences } from './preference-types';
 import type { DateTimeFormatPrefs } from './shared-types';
@@ -21,6 +22,8 @@ export type ApprovalCard = {
   sessionId?: string;
   session: ResolvedSession;
   rows: ApprovalRow[];
+  // What the model sent, replayed in the history so it can revise the proposal without decoding display text
+  args: ProposeSessionArgs;
 };
 
 // replaced means a newer proposal in the same conversation took its place

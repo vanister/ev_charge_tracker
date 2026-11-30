@@ -23,8 +23,7 @@ describe('toAssistantResponse', () => {
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
       type: 'proposal',
-      tool: 'proposeSession',
-      args: { action: 'create', energyKwh: 30 }
+      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
   });
 
@@ -34,7 +33,10 @@ describe('toAssistantResponse', () => {
       toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","cost":12}' }]
     };
 
-    expect(toAssistantResponse(output, TOOLS)).toMatchObject({ args: { action: 'create' } });
+    expect(toAssistantResponse(output, TOOLS)).toEqual({
+      type: 'proposal',
+      call: { tool: 'proposeSession', args: { action: 'create' } }
+    });
   });
 
   it('treats a null field as left out', () => {
@@ -45,10 +47,19 @@ describe('toAssistantResponse', () => {
       ]
     };
 
-    expect(toAssistantResponse(output, TOOLS)).toMatchObject({
+    expect(toAssistantResponse(output, TOOLS)).toEqual({
       type: 'proposal',
-      args: { action: 'create', energyKwh: 30 }
+      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
+  });
+
+  it('rejects a known tool that the area does not offer', () => {
+    const output = {
+      text: '',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create"}' }]
+    };
+
+    expect(toAssistantResponse(output, [])).toEqual({ type: 'error', code: 'model_error' });
   });
 
   it('returns a model error for empty output, an unknown tool or unusable arguments', () => {

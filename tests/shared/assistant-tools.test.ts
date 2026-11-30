@@ -11,7 +11,8 @@ const CONTEXT = {
   timeZone: 'America/Chicago',
   vehicles: [],
   locations: [],
-  sessions: []
+  sessions: [],
+  hasMoreSessions: false
 };
 const REQUEST = { area: 'sessions', message: 'hi', history: [], context: CONTEXT };
 
@@ -66,8 +67,7 @@ describe('assistant tools schemas', () => {
   it('parses each response type and rejects a malformed proposal', () => {
     const proposal = {
       type: 'proposal',
-      tool: 'proposeSession',
-      args: { action: 'create' }
+      call: { tool: 'proposeSession', args: { action: 'create' } }
     };
 
     expect(assistantResponseSchema.safeParse({ type: 'reply', text: 'ok' }).success).toBe(true);
@@ -76,7 +76,16 @@ describe('assistant tools schemas', () => {
       assistantResponseSchema.safeParse({ type: 'error', code: 'disabled', message: 'off' }).success
     ).toBe(true);
     expect(
-      assistantResponseSchema.safeParse({ ...proposal, args: { action: 'delete' } }).success
+      assistantResponseSchema.safeParse({
+        ...proposal,
+        call: { tool: 'proposeSession', args: { action: 'delete' } }
+      }).success
+    ).toBe(false);
+    expect(
+      assistantResponseSchema.safeParse({
+        ...proposal,
+        call: { tool: 'deleteEverything', args: {} }
+      }).success
     ).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AssistantRequest, AssistantResponse } from './assistant-types';
 
 export type ToolDefinition = {
-  name: string;
+  name: ToolName;
   description: string;
   argsSchema: z.ZodType;
 };
@@ -44,6 +44,11 @@ export const proposeSessionArgsSchema = z.object({
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
+// Every tool any area offers, so a proposal's arguments are typed by the tool that made it
+export const toolCallSchema = z.discriminatedUnion('tool', [
+  z.object({ tool: z.literal('proposeSession'), args: proposeSessionArgsSchema })
+]);
+
 const refSchema = z.strictObject({
   id: shortIdSchema,
   name: z.string().max(MAX_NAME_CHARS)
@@ -73,20 +78,19 @@ export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObjec
     timeZone: z.string().max(64),
     vehicles: z.array(refSchema).max(MAX_REFS),
     locations: z.array(refSchema).max(MAX_REFS),
-    sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS)
+    sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS),
+    hasMoreSessions: z.boolean()
   })
 });
 
 // The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
 export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reply'), text: z.string() }),
-  z.object({
-    type: z.literal('proposal'),
-    tool: z.literal('proposeSession'),
-    args: proposeSessionArgsSchema
-  }),
+  z.object({ type: z.literal('proposal'), call: toolCallSchema }),
   z.object({ type: z.literal('error'), code: errorCodeSchema })
 ]);
 
 export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;
+export type ToolCall = z.infer<typeof toolCallSchema>;
+export type ToolName = ToolCall['tool'];
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

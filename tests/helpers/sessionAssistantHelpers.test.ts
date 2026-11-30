@@ -102,7 +102,8 @@ describe('buildSessionContext', () => {
           chargedAt: '2026-11-27T20:00',
           notes: 'overnight'
         }
-      ]
+      ],
+      hasMoreSessions: false
     });
   });
 
@@ -121,6 +122,7 @@ describe('buildSessionContext', () => {
     );
 
     expect(context.sessions).toHaveLength(30);
+    expect(context.hasMoreSessions).toBe(true);
     expect(context.sessions[0].notes).toHaveLength(200);
     expect(context.vehicles[0].name).toHaveLength(100);
   });
@@ -154,6 +156,7 @@ describe('resolveProposal create', () => {
       ['Notes', 'Milano']
     ]);
     expect(message.card?.sessionId).toBeUndefined();
+    expect(message.card?.args).toEqual({ action: 'create', energyKwh: 30, notes: 'Milano' });
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When', 'Gas price']);
   });
 
@@ -225,6 +228,23 @@ describe('resolveProposal create', () => {
     expect(resolve({ action: 'create', energyKwh: 5 }, { vehicles: [] })).toMatchObject({
       text: 'Add a vehicle in Settings first.'
     });
+  });
+
+  it('asks instead of guessing when the model sends a truncated id', () => {
+    const twoVehicles = {
+      vehicles: [MACH_E, MODEL_3],
+      preferences: { recentSessionsLimit: 10, assistantIsEnabled: true }
+    };
+
+    expect(resolve({ action: 'create', energyKwh: 5, vehicleId: 'a' }, twoVehicles)).toMatchObject({
+      text: 'Which vehicle: Mach-E, Model 3?'
+    });
+    expect(
+      resolve(
+        { action: 'create', energyKwh: 5, vehicleId: 'A1B2C' },
+        { vehicles: [MACH_E, MODEL_3] }
+      ).card?.session.vehicleId
+    ).toBe(MACH_E.id);
   });
 
   it('asks again when the date does not exist', () => {
@@ -299,5 +319,22 @@ describe('resolveProposal update', () => {
     expect(
       resolve({ action: 'update', sessionId: 'abcde', energyKwh: 40 }, { sessions: [] })
     ).toMatchObject(question);
+    expect(resolve({ action: 'update', sessionId: 'abc', energyKwh: 40 })).toMatchObject(question);
+  });
+
+  it('asks the user to narrow the filters when the session may be past the context cap', () => {
+    const filler = Array.from({ length: 30 }, (_, i) => ({
+      ...SESSION,
+      id: `${`${i}`.padStart(5, '0')}000-0000-4000-8000-000000000000`
+    }));
+    // The target sits past the cap, so the model never saw it and it cannot be changed
+    const message = resolve(
+      { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
+      { sessions: [...filler, SESSION] }
+    );
+
+    expect(message).toMatchObject({
+      text: 'Which session? I can only change the newest 30 sessions in your list, so narrow the filters to find an older one.'
+    });
   });
 });
