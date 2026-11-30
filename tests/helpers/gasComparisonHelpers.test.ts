@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_MI_PER_KWH, KWH_PER_GALLON } from '../../src/constants';
-import type { ChargingSessionRecord, VehicleRecord, SettingsRecord } from '../../src/data/data-types';
+import { DEFAULT_MI_PER_KWH, KWH_PER_GALLON } from '../../app/constants';
+import type { ChargingSessionRecord, VehicleRecord, SettingsRecord } from '../../app/data/data-types';
 import {
   getMiPerKwh,
   calcMpge,
   calcGasCostCents,
   computeGasComparison
-} from '../../src/helpers/gasComparisonHelpers';
+} from '../../app/helpers/gasComparisonHelpers';
 
 const makeVehicle = (overrides: Partial<VehicleRecord> = {}): VehicleRecord => ({
   id: 'v1',

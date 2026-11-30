@@ -50,9 +50,9 @@ All data is local. The only server code is the stateless assistant Worker (see [
 | `systemConfig`       | `key`       | —                                      |
 | `maintenanceRecords` | `id`        | `vehicleId`, `servicedAt`, `[vehicleId+servicedAt]` |
 
-### Entity Schemas (Zod, defined in `src/data/schemas.ts`)
+### Entity Schemas (Zod, defined in `app/data/schemas.ts`)
 
-Types are inferred from Zod schemas in `src/data/data-types.ts`:
+Types are inferred from Zod schemas in `app/data/data-types.ts`:
 
 ```ts
 type Vehicle = {
@@ -120,7 +120,7 @@ type ActiveState = 0 | 1;  // soft delete pattern
 
 ### ID Generation
 
-All entity IDs use `crypto.randomUUID()` via the `generateId()` utility in `src/utilities/dataUtils.ts`.
+All entity IDs use `crypto.randomUUID()` via the `generateId()` utility in `app/utilities/dataUtils.ts`.
 
 ---
 
@@ -140,7 +140,7 @@ function useVehicles(): {
 }
 // CreateVehicleInput = Omit<Vehicle, 'id' | 'createdAt' | 'isActive'>
 // UpdateVehicleInput = Partial<Omit<Vehicle, 'id' | 'createdAt'>>
-// Input types defined in src/pages/settings/vehicles/vehicle-types.ts
+// Input types defined in app/pages/settings/vehicles/vehicle-types.ts
 ```
 
 ### useSessions
@@ -157,7 +157,7 @@ function useSessions(): {
 // SessionFilters = { vehicleId?: string; locationId?: string; dateRange?: { start: number; end: number } }
 // CreateSessionInput = Omit<ChargingSession, 'id' | 'costCents'>  (cost auto-calculated)
 // UpdateSessionInput = Partial<Omit<ChargingSession, 'id'>>
-// CreateSessionInput is defined in src/pages/sessions/session-types.ts, UpdateSessionInput locally in the hook file
+// CreateSessionInput is defined in app/pages/sessions/session-types.ts, UpdateSessionInput locally in the hook file
 ```
 
 ### useLocations
@@ -172,7 +172,7 @@ function useLocations(): {
 }
 // NewLocation = Omit<Location, 'id' | 'createdAt' | 'isActive'>
 // UpdateLocation = Partial<Omit<Location, 'id' | 'createdAt'>>
-// Input types defined in src/pages/settings/locationHelpers.ts
+// Input types defined in app/pages/settings/locationHelpers.ts
 ```
 
 ### useMaintenanceRecords
@@ -318,7 +318,7 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 ### Shared types and schemas (`shared/`)
 
-Imported by both the Worker and the client; no imports from `src/` or `worker/`.
+Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 
 - `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations and the sessions in view), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
 - `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`), the `ToolDefinition` type (`name`, `description`, `argsSchema`), `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
@@ -381,7 +381,7 @@ React Router v7 with this route tree:
 
 ---
 
-## Shared Components (`src/components/`)
+## Shared Components (`app/components/`)
 
 Reusable UI building blocks. Key contracts:
 
@@ -409,7 +409,7 @@ Reusable UI building blocks. Key contracts:
 | `GenericError`       | (none — ErrorBoundary fallback)                               |
 | `RequireOnboarding`  | (none — route guard, renders Outlet)                          |
 
-### Assistant components (`src/components/assistant/`)
+### Assistant components (`app/components/assistant/`)
 
 None hold business logic. Long class lists are split into `clsx` arguments by concern (position, layout, color, states). `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
 
@@ -431,7 +431,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 
 ## Helpers & Utilities
 
-### Helpers (domain logic, `src/helpers/`)
+### Helpers (domain logic, `app/helpers/`)
 
 ```ts
 // sessionHelpers.ts
@@ -465,7 +465,7 @@ toHistory(messages): Turn[]                            // answered user messages
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
 
-### Session assistant helpers (`src/helpers/sessionAssistantHelpers.ts`)
+### Session assistant helpers (`app/helpers/sessionAssistantHelpers.ts`)
 
 Named function declarations; the clock and time zone are parameters. `resolveProposal` returns a ready-to-show message, so its id is random.
 
@@ -477,7 +477,7 @@ resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending
 
 Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model are looked up by prefix, and a miss asks which one. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
 
-### Utilities (pure functions, `src/utilities/`)
+### Utilities (pure functions, `app/utilities/`)
 
 ```ts
 // dataUtils.ts — generateId(generator?: Crypto): string
@@ -496,8 +496,8 @@ Resolving: one resolver handles both actions and every session form field (vehic
 ```
 shared/               ← assistant types, tool schemas and Result, imported by both the Worker and the client
 worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts (Env only), assistant/ (endpoint, config, area registry and types, prompts, model client), gate/, tools/ (one file per area)
-tests/                ← Vitest tests, mirroring src/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
-src/
+tests/                ← Vitest tests, mirroring app/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
+app/
 ├── components/       ← shared, reusable UI components
 │   └── assistant/    ← floating assistant button, panel, transcript, messages, input, approval card
 ├── contexts/         ← React.createContext definitions only
@@ -523,7 +523,7 @@ src/
 ```
 
 **Rules:**
-- Types stay close to their feature; move to `src/types/` only when shared across features
+- Types stay close to their feature; move to `app/types/` only when shared across features
 - No barrel/index files
 - One component per file
 - Feature-specific types live in `<feature>-types.ts` files alongside the feature
@@ -532,7 +532,7 @@ src/
 
 ## Key Patterns for New Features
 
-1. **Data hook:** Create in `src/hooks/use<Entity>.ts`, follow the CRUD pattern from existing hooks. Define input types locally unless shared.
+1. **Data hook:** Create in `app/hooks/use<Entity>.ts`, follow the CRUD pattern from existing hooks. Define input types locally unless shared.
 2. **Page pair:** List page + Details page (handles create/edit via route param presence).
 3. **Route:** Add to `router.tsx` inside the Layout children array.
 4. **Types:** Feature-specific types in a `<feature>-types.ts` file next to the feature components.

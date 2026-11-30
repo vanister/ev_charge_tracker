@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import type { ChargingSessionRecord, EvChargTrackerDb } from '../../src/data/data-types';
-import type { BackupFile } from '../../src/pages/settings/settings-types';
-import { exportBackup, isBackupOverdue, readBackupFile, restoreBackup } from '../../src/utilities/backupUtils';
-import { DEFAULT_GAS_PRICE_CENTS } from '../../src/constants';
+import type { ChargingSessionRecord, EvChargTrackerDb } from '../../app/data/data-types';
+import type { BackupFile } from '../../app/pages/settings/settings-types';
+import { exportBackup, isBackupOverdue, readBackupFile, restoreBackup } from '../../app/utilities/backupUtils';
+import { DEFAULT_GAS_PRICE_CENTS } from '../../app/constants';
 
 const BACKUP_FIXTURE = JSON.parse(
   readFileSync(new URL('../__test_data__/backup-v2.json', import.meta.url), 'utf-8')

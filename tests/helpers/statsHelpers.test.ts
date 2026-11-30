@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { LOCATION_COLOR_HEX } from '../../src/constants';
+import { LOCATION_COLOR_HEX } from '../../app/constants';
 import type {
   ChargingSessionRecord,
   VehicleRecord,
   LocationRecord,
   SettingsRecord
-} from '../../src/data/data-types';
-import { computeStats } from '../../src/helpers/statsHelpers';
+} from '../../app/data/data-types';
+import { computeStats } from '../../app/helpers/statsHelpers';
 
 const makeVehicle = (overrides: Partial<VehicleRecord> = {}): VehicleRecord => ({
   id: 'v1',

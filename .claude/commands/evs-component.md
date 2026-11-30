@@ -9,7 +9,7 @@ Create a new React component based on my description.
 - One component per file, named export only, no default export
 - Props type defined in the same file as `type ComponentNameProps = {...}`
 - File named exactly as the component: `ComponentName.tsx`
-- Place in the appropriate feature folder under `src/`
+- Place in the appropriate feature folder under `app/`
 
 ## Patterns
 - `export function ComponentName({ prop1, prop2 }: ComponentNameProps) {...}`

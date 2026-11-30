@@ -23,7 +23,7 @@ While implementing:
 - Follow all rules in CLAUDE.md
 - Single-responsibility components, logic in helpers/hooks not components
 - Return `Result<T>` instead of throwing
-- `Result<T>` is defined in `src/types/shared-types.ts` — use that, don't redefine it
+- `Result<T>` is defined in `shared/result-types.ts` — use that, don't redefine it
 - No default exports, no barrel files
 - Use `/evs-component` to scaffold any new React components
 - Run `npm run build` to verify no build errors after major changes

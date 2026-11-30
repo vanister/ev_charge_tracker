@@ -4,13 +4,13 @@ import type {
   ChargingSessionRecord,
   LocationRecord,
   VehicleRecord
-} from '../../src/data/data-types';
+} from '../../app/data/data-types';
 import {
   buildSessionContext,
   resolveProposal,
   toShortId
-} from '../../src/helpers/sessionAssistantHelpers';
-import type { AssistantData, AssistantMessage } from '../../src/types/assistant-types';
+} from '../../app/helpers/sessionAssistantHelpers';
+import type { AssistantData, AssistantMessage } from '../../app/types/assistant-types';
 
 const TZ = 'America/Chicago';
 const NOW = new Date(2026, 10, 28, 9, 30).getTime();

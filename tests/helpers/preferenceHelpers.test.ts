@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { USER_PREFERENCES_STORAGE_KEY } from '../../src/constants';
-import { readPreferences } from '../../src/helpers/preferenceHelpers';
+import { USER_PREFERENCES_STORAGE_KEY } from '../../app/constants';
+import { readPreferences } from '../../app/helpers/preferenceHelpers';
 
 function storageWith(value: unknown): Storage {
   const items = new Map([[USER_PREFERENCES_STORAGE_KEY, JSON.stringify(value)]]);

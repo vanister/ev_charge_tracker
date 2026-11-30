@@ -28,6 +28,6 @@ Required conventions:
 - Do not add comments unless they explain why.
 
 Expected output:
-- Implement the component in the appropriate `src/` feature folder.
+- Implement the component in the appropriate `app/` feature folder.
 - Keep the file name aligned to the component name.
 - Match the repository's import order and formatting.

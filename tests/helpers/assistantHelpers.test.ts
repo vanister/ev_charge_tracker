@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createMessage, toAssistantReply, toHistory } from '../../src/helpers/assistantHelpers';
-import type { ApprovalCard, AssistantMessage } from '../../src/types/assistant-types';
+import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
+import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
 
 const CARD: ApprovalCard = {
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
