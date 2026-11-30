@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { AssistantRequest, AssistantResponse } from './assistant-types';
 
+// argsSchema only shapes what the model is told; calls are validated by toolCallSchema below.
+// Point both at the same args schema when adding a tool, or the model and the validator will disagree
 export type ToolDefinition = {
   name: ToolName;
   description: string;
