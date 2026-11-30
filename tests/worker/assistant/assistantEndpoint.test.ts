@@ -9,7 +9,14 @@ const REQUEST: AssistantRequest = {
   area: 'sessions',
   message: 'secret message text',
   history: [],
-  context: { now: '2026-11-28T09:30', timeZone: 'UTC', vehicles: [], locations: [], sessions: [] }
+  context: {
+    now: '2026-11-28T09:30',
+    timeZone: 'UTC',
+    vehicles: [],
+    locations: [],
+    sessions: [],
+    hasMoreSessions: false
+  }
 };
 
 function fakeEnv(vars: Partial<Env> = {}): Env {
@@ -70,8 +77,7 @@ describe('handleAssistantRequest', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
       type: 'proposal',
-      tool: 'proposeSession',
-      args: { action: 'create', energyKwh: 30 }
+      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
     expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
     expect(modelInput?.maxTokens).toBe(512);
@@ -124,7 +130,8 @@ describe('handleAssistantRequest', () => {
       '{not json',
       { ...REQUEST, area: 'vehicles' },
       { ...REQUEST, message: 'x'.repeat(501) },
-      { ...REQUEST, message: undefined }
+      { ...REQUEST, message: undefined },
+      { ...REQUEST, context: { ...REQUEST.context, hasMoreSessions: undefined } }
     ];
 
     for (const body of bodies) {

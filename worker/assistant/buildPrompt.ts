@@ -22,9 +22,7 @@ export function escapeForPrompt(text: string): string {
   return text.replace(/[<>]/g, (char) => ENTITIES[char]);
 }
 
+// Assistant turns are escaped too, since a card's text carries names and notes from the user's data
 function toModelMessage(turn: Turn): ModelMessage {
-  return {
-    role: turn.role,
-    content: turn.role === 'user' ? escapeForPrompt(turn.text) : turn.text
-  };
+  return { role: turn.role, content: escapeForPrompt(turn.text) };
 }

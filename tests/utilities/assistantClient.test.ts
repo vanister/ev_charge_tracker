@@ -6,7 +6,14 @@ const REQUEST: AssistantRequest = {
   area: 'sessions',
   message: 'hi',
   history: [],
-  context: { now: '2026-11-28T09:30', timeZone: 'UTC', vehicles: [], locations: [], sessions: [] }
+  context: {
+    now: '2026-11-28T09:30',
+    timeZone: 'UTC',
+    vehicles: [],
+    locations: [],
+    sessions: [],
+    hasMoreSessions: false
+  }
 };
 
 function fetchReturning(body: unknown, status = 200): typeof fetch {
@@ -45,7 +52,12 @@ describe('postAssistantMessage', () => {
     expect((await postAssistantMessage(REQUEST, failing)).success).toBe(false);
     expect((await postAssistantMessage(REQUEST, fetchReturning('{oops'))).success).toBe(false);
     expect(
-      (await postAssistantMessage(REQUEST, fetchReturning({ type: 'proposal', args: {} }))).success
+      (
+        await postAssistantMessage(
+          REQUEST,
+          fetchReturning({ type: 'proposal', call: { tool: 'proposeSession', args: {} } })
+        )
+      ).success
     ).toBe(false);
   });
 });

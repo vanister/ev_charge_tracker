@@ -1,4 +1,4 @@
-import type { ErrorCode, ProposeSessionArgs } from './assistant-tools';
+import type { ErrorCode, ToolCall } from './assistant-tools';
 
 export type AssistantArea = 'sessions';
 
@@ -33,6 +33,8 @@ export type SessionContext = {
   locations: ContextRef[];
   // Only the sessions on screen in the list, which are the only ones the assistant may change
   sessions: ContextSession[];
+  // The list shows more sessions than fit, so the model can tell a missing session from a hidden one
+  hasMoreSessions: boolean;
 };
 
 export type AssistantRequest = {
@@ -44,5 +46,5 @@ export type AssistantRequest = {
 
 export type AssistantResponse =
   | { type: 'reply'; text: string }
-  | { type: 'proposal'; tool: 'proposeSession'; args: ProposeSessionArgs }
+  | { type: 'proposal'; call: ToolCall }
   | { type: 'error'; code: ErrorCode };

@@ -28,6 +28,7 @@ const APPROVAL_PROMPT = 'Here is what I have. Review it, then approve.';
 const ENERGY_QUESTION = 'How many kWh did you add?';
 const DATE_QUESTION = 'I could not read that date. When was it?';
 const SESSION_QUESTION = 'Which session? I can only change sessions shown in your list.';
+const HIDDEN_SESSION_QUESTION = `Which session? I can only change the newest ${MAX_CONTEXT_SESSIONS} sessions in your list, so narrow the filters to find an older one.`;
 
 export function toShortId(id: string): ShortId {
   return id.slice(0, SHORT_ID_LENGTH);
@@ -49,7 +50,8 @@ export function buildSessionContext(
       id: toShortId(location.id),
       name: clampText(location.name, MAX_NAME_CHARS)
     })),
-    sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession)
+    sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession),
+    hasMoreSessions: hasMoreSessions(data)
   };
 }
 
@@ -60,11 +62,14 @@ export function resolveProposal(
   now: number
 ): AssistantMessage {
   const isUpdate = args.action === 'update';
+  // Only the sessions the model was shown can be changed
   const existing =
-    isUpdate && args.sessionId ? findByShortId(data.sessions, args.sessionId) : undefined;
+    isUpdate && args.sessionId
+      ? findByShortId(data.sessions.slice(0, MAX_CONTEXT_SESSIONS), args.sessionId)
+      : undefined;
 
   if (isUpdate && !existing) {
-    return ask(SESSION_QUESTION);
+    return ask(hasMoreSessions(data) ? HIDDEN_SESSION_QUESTION : SESSION_QUESTION);
   }
 
   const energyKwh = args.energyKwh ?? existing?.energyKwh;
@@ -127,10 +132,11 @@ export function resolveProposal(
         gasPriceCents: args.gasPricePerGallon == null
       };
 
-  return toCardMessage(existing?.id, session, defaulted, data);
+  return toCardMessage(args, existing?.id, session, defaulted, data);
 }
 
 function toCardMessage(
+  args: ProposeSessionArgs,
   sessionId: string | undefined,
   session: ResolvedSession,
   defaulted: Defaulted,
@@ -176,7 +182,7 @@ function toCardMessage(
   ];
 
   return createMessage('assistant', APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value) },
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value), args },
     cardState: 'pending'
   });
 }
@@ -207,11 +213,20 @@ function toContextSession(session: ChargingSessionRecord): ContextSession {
   };
 }
 
-// Short ids can collide in theory; the first match wins until that is a real problem
-function findByShortId<T extends { id: string }>(records: T[], shortId: string): T | undefined {
-  const prefix = shortId.trim().toLowerCase();
+function hasMoreSessions(data: AssistantData): boolean {
+  return data.sessions.length > MAX_CONTEXT_SESSIONS;
+}
 
-  return records.find((record) => record.id.toLowerCase().startsWith(prefix));
+// A truncated id becomes a question instead of picking whichever record starts with it, while a full id the
+// model echoes still matches. Short ids can collide in theory; the first match wins until that is a real problem
+function findByShortId<T extends { id: string }>(records: T[], shortId: string): T | undefined {
+  const wanted = shortId.trim().toLowerCase();
+
+  if (wanted.length < SHORT_ID_LENGTH) {
+    return undefined;
+  }
+
+  return records.find((record) => record.id.toLowerCase().startsWith(wanted));
 }
 
 function preferOrOnly<T extends VehicleRecord | LocationRecord>(

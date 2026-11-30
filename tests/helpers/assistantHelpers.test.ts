@@ -4,13 +4,13 @@ import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-t
 
 const CARD: ApprovalCard = {
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
-  rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }]
+  rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }],
+  args: { action: 'create', energyKwh: 30 }
 };
 
 const PROPOSAL = {
   type: 'proposal',
-  tool: 'proposeSession',
-  args: { action: 'create' }
+  call: { tool: 'proposeSession', args: { action: 'create' } }
 } as const;
 
 function resolvingTo(message: AssistantMessage) {
@@ -90,13 +90,14 @@ describe('toHistory', () => {
     expect(history).toHaveLength(8);
     expect(history[0].text).toBe('q2');
   });
-  it('sends a card as its fields, defaults and outcome so the model can revise it', () => {
+  it('sends a card as its arguments, defaults and outcome so the model can revise it', () => {
     const card: ApprovalCard = {
       ...CARD,
       rows: [
         { label: 'Energy', value: '38.0 kWh', isDefaulted: false },
         { label: 'Gas price', value: '$3.50/gal', isDefaulted: true }
-      ]
+      ],
+      args: { action: 'create', energyKwh: 38 }
     };
     const messages = [
       createMessage('user', 'add 38'),
@@ -104,19 +105,36 @@ describe('toHistory', () => {
     ];
 
     expect(toHistory(messages)[1].text).toBe(
-      'I proposed a new session. Energy: 38.0 kWh, Gas price: $3.50/gal (default). The user has not approved it yet.'
+      'I called proposeSession with {"action":"create","energyKwh":38}. The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
     );
   });
 
-  it('names the session for an update card and reports what the user did', () => {
-    const card: ApprovalCard = { ...CARD, sessionId: 'abcde123-0000' };
+  it('keeps angle brackets in replayed arguments as JSON escapes that parse back to the same text', () => {
+    const card: ApprovalCard = { ...CARD, args: { action: 'create', notes: 'a < b > c' } };
+    const messages = [
+      createMessage('user', 'add it'),
+      createMessage('assistant', 'Here is what I have.', { card, cardState: 'pending' })
+    ];
+    const text = toHistory(messages)[1].text;
+    const json = text.slice(text.indexOf('{'), text.indexOf('}') + 1);
+
+    expect(text).not.toMatch(/[<>]/);
+    expect(JSON.parse(json)).toEqual(card.args);
+  });
+
+  it('sends an update card with its session id and reports what the user did', () => {
+    const card: ApprovalCard = {
+      ...CARD,
+      sessionId: 'abcde123-0000',
+      args: { action: 'update', sessionId: 'abcde', energyKwh: 30 }
+    };
     const messages = [
       createMessage('user', 'make it 30'),
       createMessage('assistant', 'Here is what I have.', { card, cardState: 'approved' })
     ];
 
     expect(toHistory(messages)[1].text).toBe(
-      'I proposed an update to session abcde. Energy: 30.0 kWh. The user approved it and it is saved.'
+      'I called proposeSession with {"action":"update","sessionId":"abcde","energyKwh":30}. The user approved it and it is saved.'
     );
   });
 });

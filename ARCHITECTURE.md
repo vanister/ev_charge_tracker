@@ -263,7 +263,7 @@ function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A card turn is sent as its fields (defaults marked) and its outcome, since the model only sees text and needs them to revise or refer to a proposal. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A card turn is sent as the arguments the model called `proposeSession` with, its outcome, and the fields the app filled in (last, so a length clamp only trims those), since the model only sees text and needs them to revise or refer to a proposal. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
 
 ---
 
@@ -287,6 +287,8 @@ function useOnlineStatus(): { isOnline: boolean };
 
 The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
 
+**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
+
 **Request path** (`handleAssistantRequest(request, env, { model })`):
 
 ```
@@ -294,9 +296,9 @@ method check (405)
   → assistantGate          kill switch, then per-IP limit, before the body is read
   → size cap               Content-Length and the bytes actually read
   → assistantRequestSchema (zod, strict)
-  → buildPrompt            system prompt + capped history + newest user turn with escaped <context>
+  → buildPrompt            system prompt + capped history (every turn escaped) + newest user turn with escaped <context>
   → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
-  → toAssistantResponse    reply | proposal | error (an error carries only its code; the client has its own text)
+  → toAssistantResponse    reply | proposal ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
   → JSON response
 ```
 
@@ -304,8 +306,8 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 **Seams.**
 - `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
-- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format.
-- Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
+- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format. A tool call is accepted only when its name is one of the area's tools, then its arguments are parsed with the shared `toolCallSchema`, a union keyed by `tool`, so a proposal's arguments are typed by the tool that made it.
+- Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, each new tool in `toolCallSchema`, and a client resolver for its proposals.
 - Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
 
 **Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `proposal` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
@@ -320,13 +322,13 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 
-- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations and the sessions in view), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
-- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`), the `ToolDefinition` type (`name`, `description`, `argsSchema`), `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
+- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`, a proposal carrying a `ToolCall`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`, `toolCallSchema`), the `ToolDefinition` type (`name: ToolName`, `description`, `argsSchema`), `ToolCall`, `ToolName`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
 - `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
 
-**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client looks records up by prefix; an id it cannot find becomes a question. Collisions are accepted for now: the first match wins.
+**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client accepts an id only when it has at least that many characters and starts a record's id, so a truncated id becomes a question instead of a guess, and an id it cannot find becomes a question too. Collisions are accepted for now: the first match wins.
 
-**Where validation happens.** The Worker parses tool arguments once with the tool's schema: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
+**Where validation happens.** The Worker accepts a tool call only when the tool is one of the area's tools, then parses it once with the shared `toolCallSchema`: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
 
 ---
 
@@ -461,7 +463,7 @@ clearPreferences(storage?): void
 // assistantHelpers.ts
 createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
 buildAssistantRequest(message, history, context): AssistantRequest
-toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as fields and outcome
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as arguments, defaults and outcome
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
 
@@ -475,7 +477,7 @@ buildSessionContext(data: AssistantData, now, timeZone): SessionContext
 resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
 ```
 
-Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model are looked up by prefix, and a miss asks which one. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
+Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model need at least `SHORT_ID_LENGTH` characters and must start a record's id (case-insensitive), so a truncated id asks which one instead of picking whichever record starts with it, while a full id the model echoes still matches. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name one of the newest `MAX_CONTEXT_SESSIONS` sessions in view, the only ones the model was shown; when the list holds more, a miss asks the user to narrow the filters. It keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card also keeps the model's `args` for the history. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
 
 ### Utilities (pure functions, `app/utilities/`)
 

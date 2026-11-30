@@ -104,7 +104,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       );
       const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
-      return toAssistantReply(result, (args) => resolveProposal(args, data, Date.now()));
+      return toAssistantReply(result, (call) => resolveProposal(call.args, data, Date.now()));
     },
     [loadData]
   );

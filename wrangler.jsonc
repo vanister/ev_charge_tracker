@@ -34,5 +34,33 @@
   },
   // keeps a dashboard flip of the kill switch from being overwritten on deploy
   "keep_vars": true,
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  // Branch Previews do not inherit the settings above, so the assistant's bindings are repeated here. Assets stay
+  // top level because Previews use them as is
+  "previews": {
+    "observability": {
+      "enabled": true,
+      "logs": {
+        // privacy: same reason as production
+        "invocation_logs": false
+      }
+    },
+    "ai": {
+      "binding": "AI"
+    },
+    "ratelimits": [
+      {
+        "name": "ASSISTANT_RATE_LIMIT",
+        // A separate namespace, so testing a Preview does not use up a production visitor's limit
+        "namespace_id": "1002",
+        "simple": {
+          "limit": 10,
+          "period": 60
+        }
+      }
+    ],
+    "vars": {
+      "ASSISTANT_ENABLED": "true"
+    }
+  }
 }
