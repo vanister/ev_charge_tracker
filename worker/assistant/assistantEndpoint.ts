@@ -5,7 +5,7 @@ import { failure, success } from '../../shared/resultUtils';
 import { assistantGate } from '../gate/assistantGate';
 import type { Env } from '../worker-types';
 import { AREAS } from './areaRegistry';
-import { readAssistantConfig } from './assistantConfig';
+import { readAssistantConfig, type AssistantConfig } from './assistantConfig';
 import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
 import { parseJson } from './jsonUtils';
@@ -14,10 +14,10 @@ import { toModelTools, type ModelClient, type ModelErrorKind } from './modelClie
 type AssistantDeps = { model: ModelClient };
 
 type Handled = {
-  area: AssistantArea | 'unknown';
-  promptVersion?: number;
-  model: string;
   response: AssistantResponse;
+  // Missing when the request was refused before its area was known
+  area?: AssistantArea;
+  promptVersion?: number;
 };
 
 const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
@@ -41,19 +41,24 @@ export async function handleAssistantRequest(
     );
   }
 
-  const handled = await handleRequest(request, env, deps);
+  const config = readAssistantConfig(env);
+  const handled = await handleRequest(request, env, config, deps);
 
-  logRequest(handled);
+  logRequest(handled, config.model);
 
   return Response.json(handled.response, { headers: RESPONSE_HEADERS });
 }
 
-async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
-  const config = readAssistantConfig(env);
+async function handleRequest(
+  request: Request,
+  env: Env,
+  config: AssistantConfig,
+  deps: AssistantDeps
+): Promise<Handled> {
   const gate = await assistantGate(request, env);
 
   if (!gate.pass) {
-    return { area: 'unknown', model: config.model, response: createErrorResponse(gate.code) };
+    return { response: createErrorResponse(gate.code) };
   }
 
   const body = await readBodyWithLimit(request, config.maxRequestBytes);
@@ -61,11 +66,7 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
   const parsed = json.success ? assistantRequestSchema.safeParse(json.data) : undefined;
 
   if (!parsed?.success) {
-    return {
-      area: 'unknown',
-      model: config.model,
-      response: createErrorResponse('invalid_request')
-    };
+    return { response: createErrorResponse('invalid_request') };
   }
 
   const area = AREAS[parsed.data.area];
@@ -78,7 +79,6 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
   return {
     area: parsed.data.area,
     promptVersion: area.prompt.version,
-    model: config.model,
     response: result.success
       ? toAssistantResponse(result.data, area.tools)
       : createErrorResponse(MODEL_ERROR_CODES[result.error])
@@ -86,15 +86,15 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
 }
 
 // Only the outcome and versions are logged, never message text, history, context or tool arguments
-function logRequest(handled: Handled): void {
+function logRequest(handled: Handled, model: string): void {
   const { response } = handled;
 
   console.log(
     JSON.stringify({
-      area: handled.area,
+      area: handled.area ?? 'unknown',
       outcome: response.type === 'error' ? response.code : response.type,
       promptVersion: handled.promptVersion,
-      model: handled.model
+      model
     })
   );
 }

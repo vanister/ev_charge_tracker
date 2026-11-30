@@ -8,9 +8,7 @@ export type AssistantPanelSize = 'half' | 'full';
 export type ResolvedSession = Omit<
   ChargingSessionRecord,
   'id' | 'costCents' | 'gasPriceCents' | 'odometer'
-> & {
-  sessionId?: string;
-};
+>;
 
 export type SessionField = keyof ResolvedSession;
 
@@ -22,7 +20,8 @@ export type ApprovalRow = {
 };
 
 export type ApprovalCard = {
-  action: 'create' | 'update';
+  // Set for an update, missing for a new session
+  sessionId?: string;
   session: ResolvedSession;
   rows: ApprovalRow[];
 };

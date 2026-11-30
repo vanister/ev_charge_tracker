@@ -9,7 +9,6 @@ import {
   type ProposeSessionArgs
 } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
-import type { CreateSessionInput } from '../pages/sessions/session-types';
 import type {
   ApprovalRow,
   AssistantData,
@@ -54,91 +53,29 @@ export function buildSessionContext(
   };
 }
 
+// A create fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
 export function resolveProposal(
   args: ProposeSessionArgs,
   data: AssistantData,
   now: number
 ): AssistantMessage {
-  return args.action === 'update' ? resolveUpdate(args, data) : resolveCreate(args, data, now);
-}
+  const isUpdate = args.action === 'update';
+  const existing =
+    isUpdate && args.sessionId ? findByShortId(data.sessions, args.sessionId) : undefined;
 
-export function toSessionInput(session: ResolvedSession): CreateSessionInput {
-  return {
-    vehicleId: session.vehicleId,
-    locationId: session.locationId,
-    energyKwh: session.energyKwh,
-    ratePerKwh: session.ratePerKwh,
-    chargedAt: session.chargedAt,
-    notes: session.notes
-  };
-}
-
-function resolveCreate(
-  args: ProposeSessionArgs,
-  data: AssistantData,
-  now: number
-): AssistantMessage {
-  if (!args.energyKwh) {
-    return ask(ENERGY_QUESTION);
-  }
-
-  const vehicle = args.vehicleId
-    ? findByShortId(data.vehicles, args.vehicleId)
-    : preferOrOnly(data.vehicles, data.preferences.lastVehicleId);
-
-  if (!vehicle) {
-    return askWhich('vehicle', data.vehicles.map(getVehicleDisplayName));
-  }
-
-  const location = args.locationId
-    ? findByShortId(data.locations, args.locationId)
-    : preferOrOnly(data.locations, data.preferences.lastLocationId);
-
-  if (!location) {
-    return askWhich(
-      'location',
-      data.locations.map((candidate) => candidate.name)
-    );
-  }
-
-  const chargedAt = args.chargedAt ? parseLocalDateTime(args.chargedAt) : now;
-
-  // == null because a timestamp of 0 is a valid date
-  if (chargedAt == null) {
-    return ask(DATE_QUESTION);
-  }
-
-  const session: ResolvedSession = {
-    vehicleId: vehicle.id,
-    locationId: location.id,
-    energyKwh: args.energyKwh,
-    ratePerKwh: args.ratePerKwh ?? location.defaultRate,
-    chargedAt,
-    notes: args.notes
-  };
-
-  const defaulted: Defaulted = {
-    vehicleId: !args.vehicleId,
-    locationId: !args.locationId,
-    // == null because a rate of 0 (free charging) is a real value
-    ratePerKwh: args.ratePerKwh == null,
-    chargedAt: !args.chargedAt
-  };
-
-  return toCardMessage('create', session, defaulted, data);
-}
-
-// Only the fields the model gave change; everything else keeps the stored value
-function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): AssistantMessage {
-  const existing = args.sessionId ? findByShortId(data.sessions, args.sessionId) : undefined;
-
-  if (!existing) {
+  if (isUpdate && !existing) {
     return ask(SESSION_QUESTION);
+  }
+
+  const energyKwh = args.energyKwh ?? existing?.energyKwh;
+
+  if (!energyKwh) {
+    return ask(ENERGY_QUESTION);
   }
 
   const vehicleId = args.vehicleId
     ? findByShortId(data.vehicles, args.vehicleId)?.id
-    : existing.vehicleId;
+    : (existing?.vehicleId ?? preferOrOnly(data.vehicles, data.preferences.lastVehicleId)?.id);
 
   if (!vehicleId) {
     return askWhich('vehicle', data.vehicles.map(getVehicleDisplayName));
@@ -146,7 +83,7 @@ function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): Assistant
 
   const locationId = args.locationId
     ? findByShortId(data.locations, args.locationId)?.id
-    : existing.locationId;
+    : (existing?.locationId ?? preferOrOnly(data.locations, data.preferences.lastLocationId)?.id);
 
   if (!locationId) {
     return askWhich(
@@ -155,28 +92,42 @@ function resolveUpdate(args: ProposeSessionArgs, data: AssistantData): Assistant
     );
   }
 
-  const chargedAt = args.chargedAt ? parseLocalDateTime(args.chargedAt) : existing.chargedAt;
+  const chargedAt = args.chargedAt
+    ? parseLocalDateTime(args.chargedAt)
+    : (existing?.chargedAt ?? now);
 
   // == null because a timestamp of 0 is a valid date
   if (chargedAt == null) {
     return ask(DATE_QUESTION);
   }
 
+  const location = data.locations.find((candidate) => candidate.id === locationId);
   const session: ResolvedSession = {
-    sessionId: existing.id,
     vehicleId,
     locationId,
-    energyKwh: args.energyKwh ?? existing.energyKwh,
-    ratePerKwh: args.ratePerKwh ?? existing.ratePerKwh,
+    energyKwh,
+    // A create always has a listed location, so the 0 only satisfies the type
+    ratePerKwh: args.ratePerKwh ?? existing?.ratePerKwh ?? location?.defaultRate ?? 0,
     chargedAt,
-    notes: args.notes ?? existing.notes
+    notes: args.notes ?? existing?.notes
   };
 
-  return toCardMessage('update', session, {}, data);
+  // Only a create fills fields on its own; an update keeps what is stored
+  const defaulted: Defaulted = existing
+    ? {}
+    : {
+        vehicleId: !args.vehicleId,
+        locationId: !args.locationId,
+        // == null because a rate of 0 (free charging) is a real value
+        ratePerKwh: args.ratePerKwh == null,
+        chargedAt: !args.chargedAt
+      };
+
+  return toCardMessage(existing?.id, session, defaulted, data);
 }
 
 function toCardMessage(
-  action: 'create' | 'update',
+  sessionId: string | undefined,
   session: ResolvedSession,
   defaulted: Defaulted,
   data: AssistantData
@@ -194,10 +145,10 @@ function toCardMessage(
       value: location?.name ?? 'Unknown location',
       isDefaulted: !!defaulted.locationId
     },
-    { label: 'Energy', value: formatEnergy(session.energyKwh, 2), isDefaulted: false },
+    { label: 'Energy', value: formatEnergy(session.energyKwh), isDefaulted: false },
     {
       label: 'Rate',
-      value: formatRate(session.ratePerKwh, 3),
+      value: formatRate(session.ratePerKwh),
       isDefaulted: !!defaulted.ratePerKwh
     },
     {
@@ -209,7 +160,7 @@ function toCardMessage(
   ];
 
   return createMessage('assistant', APPROVAL_PROMPT, {
-    card: { action, session, rows: rows.filter((row) => !!row.value) },
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value) },
     cardState: 'pending'
   });
 }

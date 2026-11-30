@@ -120,13 +120,10 @@ export const OAUTH_PROVIDERS = {
 // Assistant
 export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
 
-// A missing entry means the assistant stays quiet, the disabled state just hides it
+// Any other error shows the default notice, and a disabled assistant just hides
 export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
   rate_limited: 'Too many messages. Try again in a minute.',
-  quota_exhausted: 'The assistant is resting until the daily reset.',
-  model_error: ASSISTANT_DEFAULT_ERROR_NOTICE,
-  unavailable: ASSISTANT_DEFAULT_ERROR_NOTICE,
-  invalid_request: ASSISTANT_DEFAULT_ERROR_NOTICE
+  quota_exhausted: 'The assistant is resting until the daily reset.'
 };
 
 export const ASSISTANT_THINKING_INTERVAL_MS = 2500;

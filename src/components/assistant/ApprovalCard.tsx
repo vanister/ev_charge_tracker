@@ -26,7 +26,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
       )}
     >
       <p className="text-body text-sm font-semibold">
-        {card.action === 'update' ? 'Update session' : 'New session'}
+        {card.sessionId ? 'Update session' : 'New session'}
       </p>
 
       <dl className="space-y-1 text-sm">

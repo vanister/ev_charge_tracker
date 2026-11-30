@@ -1,19 +1,11 @@
 import type { AssistantResponse } from '../../shared/assistant-types';
 import type { ErrorCode, ProposeSessionArgs, ToolDefinition } from '../../shared/assistant-tools';
+import { parseJson } from './jsonUtils';
 import type { ModelOutput } from './modelClient';
-import { validateToolArgs } from './validateToolArgs';
 
-const ERROR_MESSAGES: Record<ErrorCode, string> = {
-  invalid_request: 'The request was not valid.',
-  disabled: 'The assistant is turned off.',
-  rate_limited: 'Too many requests.',
-  quota_exhausted: 'The daily model allowance is used up.',
-  model_error: 'The model returned an unusable response.',
-  unavailable: 'The model is temporarily out of capacity.'
-};
-
+// The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
-  return { type: 'error', code, message: ERROR_MESSAGES[code] };
+  return { type: 'error', code };
 }
 
 // One proposal per reply keeps v1 single turn, so any extra tool calls are ignored. The panel shows its own
@@ -30,9 +22,11 @@ export function toAssistantResponse(
   }
 
   const tool = tools.find((candidate) => candidate.name === call.name);
-  const args = tool ? validateToolArgs(tool, call.rawArgs) : undefined;
+  // A tool with no arguments can arrive as an empty string
+  const json = parseJson(call.rawArgs.trim() || '{}');
+  const args = tool && json.success ? tool.argsSchema.safeParse(json.data) : undefined;
 
-  if (!tool || !args?.success) {
+  if (!args?.success) {
     return createErrorResponse('model_error');
   }
 

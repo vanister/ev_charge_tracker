@@ -45,4 +45,4 @@ export type AssistantRequest = {
 export type AssistantResponse =
   | { type: 'reply'; text: string }
   | { type: 'proposal'; tool: 'proposeSession'; args: ProposeSessionArgs }
-  | { type: 'error'; code: ErrorCode; message: string };
+  | { type: 'error'; code: ErrorCode };

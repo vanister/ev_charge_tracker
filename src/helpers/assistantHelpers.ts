@@ -59,17 +59,15 @@ export function toAssistantReply(
   const response = result.data;
 
   if (response.type === 'error') {
+    const notice = ASSISTANT_ERROR_NOTICES[response.code] ?? ASSISTANT_DEFAULT_ERROR_NOTICE;
+
     return response.code === 'disabled'
       ? { isDisabled: true }
-      : { ...NO_REPLY, message: toNotice(ASSISTANT_ERROR_NOTICES[response.code]) };
+      : { ...NO_REPLY, message: createMessage('notice', notice) };
   }
 
   const message =
     response.type === 'reply' ? createMessage('assistant', response.text) : resolve(response.args);
 
   return { ...NO_REPLY, message };
-}
-
-function toNotice(text: string | undefined): AssistantMessage | undefined {
-  return text ? createMessage('notice', text) : undefined;
 }

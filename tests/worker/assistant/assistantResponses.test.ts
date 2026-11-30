@@ -28,11 +28,27 @@ describe('toAssistantResponse', () => {
     });
   });
 
+  it('drops fields the model invents', () => {
+    const output = {
+      text: '',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","cost":12}' }]
+    };
+
+    expect(toAssistantResponse(output, TOOLS)).toMatchObject({ args: { action: 'create' } });
+  });
+
   it('returns a model error for empty output, an unknown tool or unusable arguments', () => {
     const outputs = [
       { text: '  ', toolCalls: [] },
       { text: '', toolCalls: [{ name: 'deleteEverything', rawArgs: '{}' }] },
-      { text: '', toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"nope"}' }] }
+      { text: '', toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"nope"}' }] },
+      {
+        text: '',
+        toolCalls: [
+          { name: 'proposeSession', rawArgs: '{"action":"create","chargedAt":"yesterday"}' }
+        ]
+      },
+      { text: '', toolCalls: [{ name: 'proposeSession', rawArgs: '{not json' }] }
     ];
 
     outputs.forEach((output) => {

@@ -3,9 +3,8 @@ import { createMessage, toAssistantReply, toHistory } from '../../src/helpers/as
 import type { ApprovalCard, AssistantMessage } from '../../src/types/assistant-types';
 
 const CARD: ApprovalCard = {
-  action: 'create',
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
-  rows: [{ label: 'Energy', value: '30.00 kWh', isDefaulted: false }]
+  rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }]
 };
 
 const PROPOSAL = {
@@ -41,11 +40,11 @@ describe('toAssistantReply', () => {
 
   it('maps error codes to notices and disables quietly', () => {
     const limited = toAssistantReply(
-      { success: true, data: { type: 'error', code: 'rate_limited', message: '' } },
+      { success: true, data: { type: 'error', code: 'rate_limited' } },
       ask
     );
     const disabled = toAssistantReply(
-      { success: true, data: { type: 'error', code: 'disabled', message: '' } },
+      { success: true, data: { type: 'error', code: 'disabled' } },
       ask
     );
 

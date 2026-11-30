@@ -127,7 +127,6 @@ describe('resolveProposal create', () => {
       text: 'Here is what I have. Review it, then approve.',
       cardState: 'pending',
       card: {
-        action: 'create',
         session: {
           vehicleId: MACH_E.id,
           locationId: HOME.id,
@@ -140,11 +139,12 @@ describe('resolveProposal create', () => {
     expect(message.card?.rows.map((row) => [row.label, row.value])).toEqual([
       ['Vehicle', 'Mach-E'],
       ['Location', 'Home'],
-      ['Energy', '30.00 kWh'],
-      ['Rate', expect.any(String)],
+      ['Energy', '30.0 kWh'],
+      ['Rate', '$0.13/kWh'],
       ['When', expect.any(String)],
       ['Notes', 'Milano']
     ]);
+    expect(message.card?.sessionId).toBeUndefined();
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When']);
   });
 
@@ -198,9 +198,8 @@ describe('resolveProposal update', () => {
 
     expect(message).toMatchObject({
       card: {
-        action: 'update',
+        sessionId: SESSION.id,
         session: {
-          sessionId: SESSION.id,
           vehicleId: MACH_E.id,
           locationId: HOME.id,
           energyKwh: 40,
@@ -211,6 +210,12 @@ describe('resolveProposal update', () => {
       }
     });
     expect(defaultedLabels(message)).toEqual([]);
+  });
+
+  it('keeps the stored energy when the model only changes notes', () => {
+    const message = resolve({ action: 'update', sessionId: toShortId(SESSION.id), notes: 'work' });
+
+    expect(message.card?.session).toMatchObject({ energyKwh: SESSION.energyKwh, notes: 'work' });
   });
 
   it('asks which session when it is not in view', () => {

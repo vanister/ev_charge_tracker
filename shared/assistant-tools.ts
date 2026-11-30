@@ -29,8 +29,9 @@ export const errorCodeSchema = z.enum([
 const localDateTimeSchema = z.string().regex(LOCAL_DATE_TIME_PATTERN);
 const shortIdSchema = z.string().min(1).max(40);
 
-// Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here
-export const proposeSessionArgsSchema = z.strictObject({
+// Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here.
+// Not strict, so a field the model invents is dropped instead of failing the whole call
+export const proposeSessionArgsSchema = z.object({
   action: z.enum(['create', 'update']),
   sessionId: shortIdSchema.optional(),
   vehicleId: shortIdSchema.optional(),
@@ -82,7 +83,7 @@ export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discrimin
     tool: z.literal('proposeSession'),
     args: proposeSessionArgsSchema
   }),
-  z.object({ type: z.literal('error'), code: errorCodeSchema, message: z.string() })
+  z.object({ type: z.literal('error'), code: errorCodeSchema })
 ]);
 
 export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;

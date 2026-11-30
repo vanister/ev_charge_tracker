@@ -256,7 +256,7 @@ function useAssistantContext(): AssistantContextValue;
 // open(), close(), togglePanelSize(), newConversation(),
 // send(msg, sessionsInView), approve(messageId), discard(messageId)
 
-// Saves an approved card like the session form does: schema check, create or update, last used vehicle and location, toast
+// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location, toast
 function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
 
 function useOnlineStatus(): { isOnline: boolean };
@@ -295,7 +295,7 @@ method check (405)
   → assistantRequestSchema (zod, strict)
   → buildPrompt            system prompt + capped history + newest user turn with escaped <context>
   → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
-  → toAssistantResponse    reply | proposal | error
+  → toAssistantResponse    reply | proposal | error (an error carries only its code; the client has its own text)
   → JSON response
 ```
 
@@ -325,7 +325,7 @@ Imported by both the Worker and the client; no imports from `src/` or `worker/`.
 
 **Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client looks records up by prefix; an id it cannot find becomes a question. Collisions are accepted for now: the first match wins.
 
-**Where validation happens.** The Worker drops invalid optional tool arguments (`validateToolArgs`); the client checks the response shape, validates again while resolving, and on Save with the session schema.
+**Where validation happens.** The Worker parses tool arguments once with the tool's schema: fields the model invents are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
 
 ---
 
@@ -472,10 +472,9 @@ Named function declarations; the clock and time zone are parameters. `resolvePro
 toShortId(id): ShortId
 buildSessionContext(data: AssistantData, now, timeZone): SessionContext
 resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
-toSessionInput(session: ResolvedSession): CreateSessionInput
 ```
 
-Resolving: ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view and changes only the given fields.
+Resolving: one resolver handles both actions. Ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency; the saved values are not rounded.
 
 ### Utilities (pure functions, `src/utilities/`)
 

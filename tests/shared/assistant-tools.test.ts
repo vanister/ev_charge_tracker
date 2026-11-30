@@ -25,8 +25,11 @@ describe('assistant tools schemas', () => {
     );
   });
 
-  it('rejects unknown keys on strict objects', () => {
-    expect(proposeSessionArgsSchema.safeParse({ action: 'create', extra: 1 }).success).toBe(false);
+  it('drops fields the model invents from tool arguments', () => {
+    expect(proposeSessionArgsSchema.safeParse({ action: 'create', extra: 1 })).toEqual({
+      success: true,
+      data: { action: 'create' }
+    });
   });
 
   it('requires a message and caps its length', () => {
