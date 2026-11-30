@@ -37,6 +37,20 @@ describe('toAssistantResponse', () => {
     expect(toAssistantResponse(output, TOOLS)).toMatchObject({ args: { action: 'create' } });
   });
 
+  it('treats a null field as left out', () => {
+    const output = {
+      text: '',
+      toolCalls: [
+        { name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30,"notes":null}' }
+      ]
+    };
+
+    expect(toAssistantResponse(output, TOOLS)).toMatchObject({
+      type: 'proposal',
+      args: { action: 'create', energyKwh: 30 }
+    });
+  });
+
   it('returns a model error for empty output, an unknown tool or unusable arguments', () => {
     const outputs = [
       { text: '  ', toolCalls: [] },

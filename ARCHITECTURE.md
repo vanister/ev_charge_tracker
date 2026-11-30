@@ -325,7 +325,7 @@ Imported by both the Worker and the client; no imports from `src/` or `worker/`.
 
 **Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client looks records up by prefix; an id it cannot find becomes a question. Collisions are accepted for now: the first match wins.
 
-**Where validation happens.** The Worker parses tool arguments once with the tool's schema: fields the model invents are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
+**Where validation happens.** The Worker parses tool arguments once with the tool's schema: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
 
 ---
 

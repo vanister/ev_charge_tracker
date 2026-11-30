@@ -69,7 +69,8 @@ export function resolveProposal(
 
   const energyKwh = args.energyKwh ?? existing?.energyKwh;
 
-  if (!energyKwh) {
+  // == null because a stored session can hold 0 kWh
+  if (energyKwh == null) {
     return ask(ENERGY_QUESTION);
   }
 
@@ -112,7 +113,6 @@ export function resolveProposal(
     notes: args.notes ?? existing?.notes
   };
 
-  // Only a create fills fields on its own; an update keeps what is stored
   const defaulted: Defaulted = existing
     ? {}
     : {

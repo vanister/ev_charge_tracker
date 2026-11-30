@@ -24,7 +24,7 @@ export function toAssistantResponse(
   const tool = tools.find((candidate) => candidate.name === call.name);
   // A tool with no arguments can arrive as an empty string
   const json = parseJson(call.rawArgs.trim() || '{}');
-  const args = tool && json.success ? tool.argsSchema.safeParse(json.data) : undefined;
+  const args = tool && json.success ? tool.argsSchema.safeParse(dropNulls(json.data)) : undefined;
 
   if (!args?.success) {
     return createErrorResponse('model_error');
@@ -35,4 +35,14 @@ export function toAssistantResponse(
     tool: 'proposeSession',
     args: args.data as ProposeSessionArgs
   };
+}
+
+// Models often send null for a field they mean to leave out, which an optional schema field would reject
+function dropNulls(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+
+  // != null keeps 0, false and empty strings, which are real values
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field != null));
 }

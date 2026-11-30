@@ -163,6 +163,20 @@ describe('resolveProposal create', () => {
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate']);
   });
 
+  it('stays a create when the model also sends a session id', () => {
+    const message = resolve({ action: 'create', energyKwh: 5, sessionId: toShortId(SESSION.id) });
+
+    expect(message.card).toBeDefined();
+    expect(message.card?.sessionId).toBeUndefined();
+  });
+
+  it('does not mark a free rate the model gave as defaulted', () => {
+    const message = resolve({ action: 'create', energyKwh: 5, ratePerKwh: 0 });
+
+    expect(message.card?.session.ratePerKwh).toBe(0);
+    expect(defaultedLabels(message)).not.toContain('Rate');
+  });
+
   it('asks for energy when it is missing', () => {
     expect(resolve({ action: 'create', locationId: '11112' })).toMatchObject({
       role: 'assistant',
@@ -210,6 +224,19 @@ describe('resolveProposal update', () => {
       }
     });
     expect(defaultedLabels(message)).toEqual([]);
+  });
+
+  it('keeps stored ids and rate when the vehicle and location are no longer listed', () => {
+    const message = resolve(
+      { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
+      { vehicles: [], locations: [] }
+    );
+
+    expect(message.card?.session).toMatchObject({
+      vehicleId: SESSION.vehicleId,
+      locationId: SESSION.locationId,
+      ratePerKwh: SESSION.ratePerKwh
+    });
   });
 
   it('keeps the stored energy when the model only changes notes', () => {

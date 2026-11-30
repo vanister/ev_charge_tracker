@@ -58,12 +58,14 @@ export function toAssistantReply(
 
   const response = result.data;
 
+  if (response.type === 'error' && response.code === 'disabled') {
+    return { isDisabled: true };
+  }
+
   if (response.type === 'error') {
     const notice = ASSISTANT_ERROR_NOTICES[response.code] ?? ASSISTANT_DEFAULT_ERROR_NOTICE;
 
-    return response.code === 'disabled'
-      ? { isDisabled: true }
-      : { ...NO_REPLY, message: createMessage('notice', notice) };
+    return { ...NO_REPLY, message: createMessage('notice', notice) };
   }
 
   const message =
