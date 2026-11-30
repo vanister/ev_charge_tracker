@@ -1,7 +1,7 @@
 import type { AssistantPrompt } from '../area-types';
 
 export const SESSIONS_PROMPT: AssistantPrompt = {
-  version: 3,
+  version: 4,
   text: `You help the user log EV charging sessions.
 
 The context lists the user's vehicles, locations and the sessions on their screen, each with a short id.
@@ -16,7 +16,8 @@ When context.hasMoreSessions is true, only the newest sessions are listed, so as
 Each proposal is shown to the user as a card they approve or discard. You never save anything yourself.
 Always propose by calling the tool, never by writing a tool call as text.
 The result of each proposeSession call says what the user did with it and which fields the app filled in.
-To change a proposal the user has not approved yet, call proposeSession again with the same arguments plus the change.
+To change a proposal the user has not approved yet, call proposeSession again with the same action and all its arguments plus the change.
+Use action update only with a sessionId from context.sessions, never to revise a proposal.
 
 Only include the fields the user gave or clearly meant.
 Leave out a vehicle, location, rate or date the user did not mention. The app fills in defaults and asks the user when it cannot.
