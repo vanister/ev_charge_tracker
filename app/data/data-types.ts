@@ -23,7 +23,7 @@ export type OAuthTokensRecord = z.infer<typeof OAuthTokensRecordSchema>;
 export type MaintenanceRecord = z.infer<typeof MaintenanceRecordSchema>;
 
 // Every vehicle and location, including soft-deleted ones, so old sessions and records keep their names
-export type ReferenceData = {
+export type VehiclesAndLocations = {
   vehicles: VehicleRecord[];
   locations: LocationRecord[];
 };

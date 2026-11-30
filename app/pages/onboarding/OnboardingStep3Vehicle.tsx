@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useVehicles } from '../../hooks/useVehicles';
 import { useImmerState } from '../../hooks/useImmerState';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { OnboardingHeader } from './OnboardingHeader';
 import { FormFooter } from '../../components/FormFooter';
 import { OnboardingNavigationButtons } from './OnboardingNavigationButtons';
@@ -29,7 +29,7 @@ const DEFAULT_STATE: Step3State = {
 
 export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
   const { createVehicle } = useVehicles();
-  const { activeVehicles } = useReferenceData();
+  const { activeVehicles } = useVehiclesAndLocations();
   // Taken once, so saving a vehicle here doesn't swap the form for the "ready" view before moving on
   const [vehicles] = useState(activeVehicles);
   const [formState, setFormState] = useImmerState<Step3State>(DEFAULT_STATE);

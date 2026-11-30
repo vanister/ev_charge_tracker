@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSessions } from '../../hooks/useSessions';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useSettings } from '../../hooks/useSettings';
 import { createVehicleMap, createLocationMap } from '../../helpers/sessionHelpers';
@@ -42,7 +42,7 @@ export function useDashboardData(filter: DashboardFilter): UseDashboardDataResul
   const [error, setError] = useState<string | null>(null);
 
   const { getSessionList } = useSessions();
-  const { activeVehicles: vehicles, locations } = useReferenceData();
+  const { activeVehicles: vehicles, locations } = useVehiclesAndLocations();
   const { preferences } = useUserPreferences();
   const { getSettings } = useSettings();
 

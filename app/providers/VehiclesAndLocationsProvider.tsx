@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FullscreenLoader } from '../components/FullscreenLoader';
-import { ReferenceDataContext } from '../contexts/ReferenceDataContext';
-import type { ActiveState, ReferenceData } from '../data/data-types';
-import { observeReferenceData } from '../data/repositories';
+import { VehiclesAndLocationsContext } from '../contexts/VehiclesAndLocationsContext';
+import type { ActiveState, VehiclesAndLocations } from '../data/data-types';
+import { observeVehiclesAndLocations } from '../data/repositories';
 import { useDatabase } from '../hooks/useDatabase';
 import { useToast } from '../hooks/useToast';
 
-type ReferenceDataProviderProps = {
+type VehiclesAndLocationsProviderProps = {
   children: ReactNode;
 };
 
 // Loads vehicles and locations once and keeps them live, so a save on any page shows up everywhere
-export function ReferenceDataProvider(props: ReferenceDataProviderProps) {
+export function VehiclesAndLocationsProvider(props: VehiclesAndLocationsProviderProps) {
   const { db } = useDatabase();
   const { showToast } = useToast();
   // Undefined until the first read, so no page mistakes "still loading" for "none yet"
-  const [data, setData] = useState<ReferenceData>();
+  const [data, setData] = useState<VehiclesAndLocations>();
 
   useEffect(() => {
-    const subscription = observeReferenceData(db).subscribe({
+    const subscription = observeVehiclesAndLocations(db).subscribe({
       next: setData,
       error: (err) => {
         console.error('Failed to load vehicles and locations:', err);
@@ -51,7 +51,9 @@ export function ReferenceDataProvider(props: ReferenceDataProviderProps) {
   }
 
   return (
-    <ReferenceDataContext.Provider value={value}>{props.children}</ReferenceDataContext.Provider>
+    <VehiclesAndLocationsContext.Provider value={value}>
+      {props.children}
+    </VehiclesAndLocationsContext.Provider>
   );
 }
 
