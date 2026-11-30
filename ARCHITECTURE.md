@@ -263,7 +263,7 @@ function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A card turn is sent as the arguments the model called `proposeSession` with, its outcome, and the fields the app filled in (last, so a length clamp only trims those), since the model only sees text and needs them to revise or refer to a proposal. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so each user turn is followed by the assistant's turns and a failed send leaves nothing behind. A card is sent as three turns: an assistant tool call holding the arguments the model called `proposeSession` with (its id is the card message's id), a `tool` result with the card's outcome and the fields the app filled in (last, so the `MAX_TOOL_RESULT_CHARS` clamp only trims those), then the card's text as an assistant turn, which keeps turns alternating for chat templates that expect a reply after a tool result. The model needs these to revise or refer to a proposal, and seeing its own calls in the standard tool shape keeps it from copying a text description instead of calling the tool. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
 
 ---
 
@@ -283,7 +283,7 @@ function useOnlineStatus(): { isOnline: boolean };
 | `ASSISTANT_ENABLED`           | var        | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
 | `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)         |
 | `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                             |
-| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 65536                                                           |
+| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 98304                                                           |
 
 The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
 
@@ -296,7 +296,7 @@ method check (405)
   → assistantGate          kill switch, then per-IP limit, before the body is read
   → size cap               Content-Length and the bytes actually read
   → assistantRequestSchema (zod, strict)
-  → buildPrompt            system prompt + capped history (every turn escaped) + newest user turn with escaped <context>
+  → buildPrompt            system prompt + history as sent (text escaped, tool call turns as assistant tool_calls with JSON-string arguments, tool turns as role tool) + newest user turn with escaped <context>
   → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
   → toAssistantResponse    reply | proposal ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
   → JSON response
@@ -322,8 +322,8 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 
-- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`, a proposal carrying a `ToolCall`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
-- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`, `toolCallSchema`), the `ToolDefinition` type (`name: ToolName`, `description`, `argsSchema`), `ToolCall`, `ToolName`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
+- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`, a proposal carrying a `ToolCall`), `Turn` (user text, assistant text, assistant tool call with `toolCallId` and `call`, or tool result with `toolCallId` and `text`), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`, `toolCallSchema`), the `ToolDefinition` type (`name: ToolName`, `description`, `argsSchema`), `ToolCall`, `ToolName`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_EXCHANGES`, `MAX_HISTORY_TURNS` at 4 turns per exchange, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_TOOL_RESULT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
 - `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
 
 **Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client accepts an id only when it has at least that many characters and starts a record's id, so a truncated id becomes a question instead of a guess, and an id it cannot find becomes a question too. Collisions are accepted for now: the first match wins.
@@ -463,7 +463,7 @@ clearPreferences(storage?): void
 // assistantHelpers.ts
 createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
 buildAssistantRequest(message, history, context): AssistantRequest
-toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as arguments, defaults and outcome
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as tool call, tool result and card text
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
 

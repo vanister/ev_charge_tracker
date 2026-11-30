@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
 import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
+import { assistantRequestSchema } from '../../shared/assistant-tools';
 
 const CARD: ApprovalCard = {
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
   rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }],
   args: { action: 'create', energyKwh: 30 }
+};
+
+const CONTEXT = {
+  now: '2026-11-28T09:30',
+  timeZone: 'UTC',
+  vehicles: [],
+  locations: [],
+  sessions: [],
+  hasMoreSessions: false
 };
 
 const PROPOSAL = {
@@ -75,12 +85,13 @@ describe('toHistory', () => {
     ];
     const history = toHistory(messages);
 
-    expect(history.map((turn) => turn.role)).toEqual(['user', 'assistant']);
-    expect(history[0].text).toBe('second');
-    expect(history[1].text).toHaveLength(2000);
+    expect(history).toEqual([
+      { role: 'user', text: 'second' },
+      { role: 'assistant', text: 'x'.repeat(2000) }
+    ]);
   });
 
-  it('keeps the last turns', () => {
+  it('keeps the last exchanges', () => {
     const messages = Array.from({ length: 6 }, (_, i) => [
       createMessage('user', `q${i}`),
       createMessage('assistant', `a${i}`)
@@ -88,9 +99,10 @@ describe('toHistory', () => {
     const history = toHistory(messages);
 
     expect(history).toHaveLength(8);
-    expect(history[0].text).toBe('q2');
+    expect(history[0]).toEqual({ role: 'user', text: 'q2' });
   });
-  it('sends a card as its arguments, defaults and outcome so the model can revise it', () => {
+
+  it('sends a card as its tool call, a tool result with its outcome and defaults, then its text', () => {
     const card: ApprovalCard = {
       ...CARD,
       rows: [
@@ -99,30 +111,28 @@ describe('toHistory', () => {
       ],
       args: { action: 'create', energyKwh: 38 }
     };
-    const messages = [
-      createMessage('user', 'add 38'),
-      createMessage('assistant', 'Here is what I have.', { card, cardState: 'pending' })
-    ];
+    const reply = createMessage('assistant', 'Here is what I have.', {
+      card,
+      cardState: 'pending'
+    });
 
-    expect(toHistory(messages)[1].text).toBe(
-      'I called proposeSession with {"action":"create","energyKwh":38}. The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
-    );
+    expect(toHistory([createMessage('user', 'add 38'), reply])).toEqual([
+      { role: 'user', text: 'add 38' },
+      {
+        role: 'assistant',
+        toolCallId: reply.id,
+        call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 38 } }
+      },
+      {
+        role: 'tool',
+        toolCallId: reply.id,
+        text: 'The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
+      },
+      { role: 'assistant', text: 'Here is what I have.' }
+    ]);
   });
 
-  it('keeps angle brackets in replayed arguments as JSON escapes that parse back to the same text', () => {
-    const card: ApprovalCard = { ...CARD, args: { action: 'create', notes: 'a < b > c' } };
-    const messages = [
-      createMessage('user', 'add it'),
-      createMessage('assistant', 'Here is what I have.', { card, cardState: 'pending' })
-    ];
-    const text = toHistory(messages)[1].text;
-    const json = text.slice(text.indexOf('{'), text.indexOf('}') + 1);
-
-    expect(text).not.toMatch(/[<>]/);
-    expect(JSON.parse(json)).toEqual(card.args);
-  });
-
-  it('sends an update card with its session id and reports what the user did', () => {
+  it('reports what the user did with a card and leaves out defaults when there are none', () => {
     const card: ApprovalCard = {
       ...CARD,
       sessionId: 'abcde123-0000',
@@ -133,8 +143,38 @@ describe('toHistory', () => {
       createMessage('assistant', 'Here is what I have.', { card, cardState: 'approved' })
     ];
 
-    expect(toHistory(messages)[1].text).toBe(
-      'I called proposeSession with {"action":"update","sessionId":"abcde","energyKwh":30}. The user approved it and it is saved.'
+    expect(toHistory(messages)[2]).toMatchObject({
+      role: 'tool',
+      text: 'The user approved it and it is saved.'
+    });
+  });
+
+  it('clamps a tool result with long defaults to the schema limit', () => {
+    const card: ApprovalCard = {
+      ...CARD,
+      rows: [{ label: 'Vehicle', value: 'x'.repeat(1500), isDefaulted: true }]
+    };
+    const messages = [
+      createMessage('user', 'add 30'),
+      createMessage('assistant', 'Here is what I have.', { card, cardState: 'discarded' })
+    ];
+    const result = toHistory(messages)[2];
+
+    expect(result.role === 'tool' && result.text).toMatch(
+      /^The user discarded it\. The app filled in/
     );
+    expect(result.role === 'tool' && result.text.length).toBe(1000);
+  });
+
+  it('builds a history the request schema accepts', () => {
+    const messages = Array.from({ length: 5 }, (_, i) => [
+      createMessage('user', `add ${i}`),
+      createMessage('assistant', 'Here is what I have.', { card: CARD, cardState: 'replaced' })
+    ]).flat();
+    const history = toHistory(messages);
+    const request = { area: 'sessions', message: 'hi', history, context: CONTEXT };
+
+    expect(history).toHaveLength(16);
+    expect(assistantRequestSchema.safeParse(request).success).toBe(true);
   });
 });

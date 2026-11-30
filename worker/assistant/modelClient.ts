@@ -3,10 +3,17 @@ import type { ToolDefinition } from '../../shared/assistant-tools';
 import type { Failure, Success } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
 
-export type ModelMessage = {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+// Arguments are a JSON string, as the model's input schema requires
+export type ModelMessageToolCall = {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
 };
+
+export type ModelMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; tool_calls?: ModelMessageToolCall[] }
+  | { role: 'tool'; content: string; tool_call_id: string };
 
 export type ModelTool = {
   name: string;

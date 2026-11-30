@@ -57,11 +57,29 @@ describe('assistant tools schemas', () => {
     ).toBe(false);
   });
 
-  it('only allows user and assistant turns in the history', () => {
+  it('accepts text, tool call and tool result turns and rejects malformed ones', () => {
+    const call = { tool: 'proposeSession', args: { action: 'create' } };
+    const accepts = (history: unknown[]) =>
+      assistantRequestSchema.safeParse({ ...REQUEST, history }).success;
+
     expect(
-      assistantRequestSchema.safeParse({ ...REQUEST, history: [{ role: 'tool', text: 'x' }] })
-        .success
+      accepts([
+        { role: 'user', text: 'add 30' },
+        { role: 'assistant', toolCallId: 'a1-b2', call },
+        { role: 'tool', toolCallId: 'a1-b2', text: 'The user approved it and it is saved.' },
+        { role: 'assistant', text: 'Here is what I have.' }
+      ])
+    ).toBe(true);
+    expect(accepts([{ role: 'tool', text: 'x' }])).toBe(false);
+    expect(accepts([{ role: 'tool', toolCallId: 'a1', text: 'x'.repeat(1001) }])).toBe(false);
+    expect(accepts([{ role: 'assistant', toolCallId: '</context>', call }])).toBe(false);
+    expect(
+      accepts([
+        { role: 'assistant', toolCallId: 'a1', call: { tool: 'deleteEverything', args: {} } }
+      ])
     ).toBe(false);
+    expect(accepts([{ role: 'assistant', toolCallId: 'a1', call, text: 'both' }])).toBe(false);
+    expect(accepts(Array.from({ length: 17 }, () => ({ role: 'user', text: 'x' })))).toBe(false);
   });
 
   it('parses each response type and rejects a malformed proposal', () => {
