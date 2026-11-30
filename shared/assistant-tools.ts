@@ -10,9 +10,12 @@ export type ToolDefinition = {
 };
 
 export const SHORT_ID_LENGTH = 5;
-export const MAX_HISTORY_TURNS = 8;
+export const MAX_HISTORY_EXCHANGES = 4;
+// The longest exchange is a card: the user turn, the tool call, its result and the card's text
+export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 4;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
+export const MAX_TOOL_RESULT_CHARS = 1000;
 export const MAX_REFS = 50;
 export const MAX_CONTEXT_SESSIONS = 30;
 export const MAX_NAME_CHARS = 100;
@@ -30,6 +33,8 @@ export const errorCodeSchema = z.enum([
 
 const localDateTimeSchema = z.string().regex(LOCAL_DATE_TIME_PATTERN);
 const shortIdSchema = z.string().min(1).max(40);
+// Letters, digits, underscores and hyphens only, since the id goes into the prompt unescaped
+const toolCallIdSchema = z.string().regex(/^[\w-]{1,64}$/);
 
 // Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here.
 // Not strict, so a field the model invents is dropped instead of failing the whole call
@@ -66,9 +71,20 @@ const contextSessionSchema = z.strictObject({
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
-const turnSchema = z.discriminatedUnion('role', [
+// A plain union, since text and tool call turns share the assistant role; strict objects keep them apart
+const turnSchema = z.union([
   z.strictObject({ role: z.literal('user'), text: z.string().max(MAX_MESSAGE_CHARS) }),
-  z.strictObject({ role: z.literal('assistant'), text: z.string().max(MAX_ASSISTANT_TEXT_CHARS) })
+  z.strictObject({ role: z.literal('assistant'), text: z.string().max(MAX_ASSISTANT_TEXT_CHARS) }),
+  z.strictObject({
+    role: z.literal('assistant'),
+    toolCallId: toolCallIdSchema,
+    call: toolCallSchema
+  }),
+  z.strictObject({
+    role: z.literal('tool'),
+    toolCallId: toolCallIdSchema,
+    text: z.string().max(MAX_TOOL_RESULT_CHARS)
+  })
 ]);
 
 export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObject({

@@ -125,6 +125,34 @@ describe('handleAssistantRequest', () => {
     }
   });
 
+  it('accepts a request at the schema limits under the default size cap', async () => {
+    const id = 'x'.repeat(40);
+    const ref = { id, name: 'n'.repeat(100) };
+    const session = {
+      id,
+      vehicleId: id,
+      locationId: id,
+      energyKwh: 123.456,
+      ratePerKwh: 0.123,
+      chargedAt: '2026-11-28T09:30',
+      notes: 'z'.repeat(200)
+    };
+    const body = {
+      ...REQUEST,
+      message: 'm'.repeat(500),
+      history: Array.from({ length: 16 }, () => ({ role: 'assistant', text: 'a'.repeat(2000) })),
+      context: {
+        ...REQUEST.context,
+        vehicles: Array(50).fill(ref),
+        locations: Array(50).fill(ref),
+        sessions: Array(30).fill(session)
+      }
+    };
+    const response = await handleAssistantRequest(post(body), fakeEnv(), { model: OK_MODEL });
+
+    expect(await response.json()).toEqual({ type: 'reply', text: 'Hello' });
+  });
+
   it('rejects bad json, bad shapes, long messages and a missing message', async () => {
     const bodies = [
       '{not json',
