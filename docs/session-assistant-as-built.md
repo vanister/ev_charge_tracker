@@ -130,10 +130,10 @@ ErrorCode = invalid_request | disabled | rate_limited | quota_exhausted | model_
 
 ## Follow-ups
 
-- One provider for vehicles and locations, loaded once with Dexie's `liveQuery`.
-- Group long Tailwind class strings with `clsx` across the rest of the app.
-- Split ARCHITECTURE.md into smaller docs.
-- Give `SessionsList.tsx` some TLC.
+- One provider for vehicles and locations, loaded once with Dexie's `liveQuery`. Done in #131.
+- Group long Tailwind class strings with `clsx` across the rest of the app. Done in #133.
+- Split ARCHITECTURE.md into smaller docs. Done in the PR after #133.
+- Give `SessionsList.tsx` some TLC. Done in #132.
 - Slide the panel down on close, only if wanted.
 - Spike Workers AI structured output (JSON mode) to replace tool-call parsing.
 - Add a CI workflow (build, tests, Worker type check) so PRs show checks.

@@ -1,0 +1,64 @@
+# Worker (assistant API)
+
+[← Architecture index](../../ARCHITECTURE.md)
+
+`worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`. Under `worker/assistant/`, `assistantEndpoint.ts` runs the request path below, `buildPrompt.ts` builds the model messages, `assistantResponses.ts` turns model output into an `AssistantResponse`, and `jsonUtils.ts` parses JSON into a `Result`. `worker/gate/assistantGate.ts` holds the kill switch and rate limit.
+
+**Entry (`worker/index.ts`).** `POST /api/assistant` goes to the endpoint, any other `/api/*` returns a JSON 404, everything else falls through to `env.ASSETS.fetch`. `assets.run_worker_first` is `["/api/*"]` so static requests never wake the Worker.
+
+**Bindings and vars** (no account id or secret is in the repo):
+
+| Name                          | Kind       | Purpose                                                                    |
+|-------------------------------|------------|----------------------------------------------------------------------------|
+| `ASSETS`                      | assets     | Static app, SPA fallback                                                   |
+| `AI`                          | Workers AI | The model call, only inside `createWorkersAiClient`                        |
+| `ASSISTANT_RATE_LIMIT`        | rate limit | Per-IP limit (10 per 60s, counted per Cloudflare location, so approximate) |
+| `ASSISTANT_ENABLED`           | var        | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
+| `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)         |
+| `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                             |
+| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 98304                                                           |
+
+The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
+
+**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
+
+**Request path** (`handleAssistantRequest(request, env, { model })`):
+
+```
+method check (405)
+  → assistantGate          kill switch, then per-IP limit, before the body is read
+  → size cap               Content-Length and the bytes actually read
+  → assistantRequestSchema (zod, strict)
+  → buildPrompt            system prompt + history as sent (text escaped, tool call turns as assistant tool_calls with JSON-string arguments, tool turns as role tool) + newest user turn with escaped <context>
+  → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
+  → toAssistantResponse    reply | proposal ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
+  → JSON response
+```
+
+Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` and `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
+
+**Seams.**
+- `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
+- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format. A tool call is accepted only when its name is one of the area's tools, then its arguments are parsed with the shared `toolCallSchema`, a union keyed by `tool`, so a proposal's arguments are typed by the tool that made it.
+- Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, each new tool in `toolCallSchema`, and a client resolver for its proposals.
+- Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
+
+**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `proposal` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
+
+**Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
+
+**Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
+
+**Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `npm run dev:remote` (it sets `REMOTE_BINDINGS=true`) after `wrangler login` to use the real model.
+
+## Shared types and schemas (`shared/`)
+
+Imported by both the Worker and the client; no imports from `app/` or `worker/`.
+
+- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`, a proposal carrying a `ToolCall`), `Turn` (user text, assistant text, assistant tool call with `toolCallId` and `call`, or tool result with `toolCallId` and `text`), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`, `toolCallSchema`), the `ToolDefinition` type (`name: ToolName`, `description`, `argsSchema`), `ToolCall`, `ToolName`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_EXCHANGES`, `MAX_HISTORY_TURNS` at 4 turns per exchange, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_TOOL_RESULT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
+- `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
+
+**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client accepts an id only when it has at least that many characters and starts a record's id, so a truncated id becomes a question instead of a guess, and an id it cannot find becomes a question too. Collisions are accepted for now: the first match wins.
+
+**Where validation happens.** The Worker accepts a tool call only when the tool is one of the area's tools, then parses it once with the shared `toolCallSchema`: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.

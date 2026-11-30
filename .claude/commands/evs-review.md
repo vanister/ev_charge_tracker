@@ -3,7 +3,7 @@ name: evs-review
 description: Review code for correctness, style, and project conventions before considering it done. Use after implementing any feature or fix.
 ---
 
-Review the changes before signing off. [AGENTS.md](../../AGENTS.md) and [ARCHITECTURE.md](../../ARCHITECTURE.md) are the source of truth; this checklist highlights what to check, and the docs win if they disagree.
+Review the changes before signing off. [AGENTS.md](../../AGENTS.md) and [ARCHITECTURE.md](../../ARCHITECTURE.md) (with the docs it links in `docs/architecture/`) are the source of truth; this checklist highlights what to check, and the docs win if they disagree.
 
 ## Scope
 
@@ -67,7 +67,7 @@ Review the changes before signing off. [AGENTS.md](../../AGENTS.md) and [ARCHITE
 - Comments explain why, not what; no JSDocs or XML comments
 - No unused variables, imports or dead code
 - Changed behavior has tests in `tests/`, mirroring the source path
-- `ARCHITECTURE.md` updated when routes, data model, hooks, shared components or folder layout changed
+- The matching doc in `docs/architecture/` updated, along with the date in `ARCHITECTURE.md`, when routes, data model, hooks, shared components or folder layout changed
 - `package.json` version bumped once for the PR, at the level the AGENTS.md versioning rules call for
 
 ### Verify
