@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  classifyAiError,
+  createWorkersAiClient,
+  parseWorkersAiResponse,
+  type ModelInput
+} from '../../../worker/assistant/modelClient';
+
+const INPUT: ModelInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
+
+describe('parseWorkersAiResponse', () => {
+  it('reads the documented response and tool_calls shape', () => {
+    const raw = {
+      response: 'Logging it.',
+      tool_calls: [{ name: 'proposeSession', arguments: { action: 'create' } }]
+    };
+
+    expect(parseWorkersAiResponse(raw)).toEqual({
+      text: 'Logging it.',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create"}' }]
+    });
+  });
+
+  it('reads the OpenAI style choices shape with string arguments', () => {
+    const raw = {
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: 'c1',
+                type: 'function',
+                function: { name: 'proposeSession', arguments: '{"a":1}' }
+              }
+            ]
+          }
+        }
+      ]
+    };
+
+    expect(parseWorkersAiResponse(raw)).toEqual({
+      text: '',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"a":1}' }]
+    });
+  });
+
+  it('drops tool calls without a name and returns undefined for unknown shapes', () => {
+    expect(parseWorkersAiResponse({ response: 'hi', tool_calls: [{ arguments: '{}' }] })).toEqual({
+      text: 'hi',
+      toolCalls: []
+    });
+    expect(parseWorkersAiResponse({ response: 42 })).toBeUndefined();
+  });
+});
+
+describe('classifyAiError', () => {
+  it('maps the documented codes', () => {
+    expect(classifyAiError(new Error('3036: You have used up your daily free allocation'))).toBe(
+      'quota'
+    );
+    expect(classifyAiError(new Error('3040: Capacity temporarily exceeded'))).toBe('capacity');
+    expect(classifyAiError(new Error('boom'))).toBe('model');
+  });
+});
+
+describe('createWorkersAiClient', () => {
+  it('sends the input without streaming and with thinking off', async () => {
+    let sent: { model?: string; inputs?: Record<string, unknown> } = {};
+    const ai = {
+      run: async (model: string, inputs: Record<string, unknown>) => {
+        sent = { model, inputs };
+        return { response: 'ok' };
+      }
+    } as unknown as Ai;
+
+    const result = await createWorkersAiClient(ai, 'model-x').complete(INPUT);
+
+    expect(result).toEqual({ success: true, data: { text: 'ok', toolCalls: [] } });
+    expect(sent.model).toBe('model-x');
+    expect(sent.inputs).toMatchObject({
+      max_tokens: 10,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    expect(sent.inputs).not.toHaveProperty('stream');
+  });
+
+  it('maps a thrown quota error and an unreadable response', async () => {
+    const throwing = {
+      run: async () => {
+        throw new Error('3036: daily free allocation used up');
+      }
+    } as unknown as Ai;
+    const unreadable = { run: async () => 'not an object' } as unknown as Ai;
+
+    expect(await createWorkersAiClient(throwing, 'm').complete(INPUT)).toMatchObject({
+      success: false,
+      error: 'quota'
+    });
+    expect(await createWorkersAiClient(unreadable, 'm').complete(INPUT)).toMatchObject({
+      success: false,
+      error: 'model'
+    });
+  });
+});

@@ -1,0 +1,52 @@
+import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type { UserPreferences } from './preference-types';
+import type { DateTimeFormatPrefs } from './shared-types';
+
+export type AssistantPanelSize = 'half' | 'full';
+
+// Every field the session form has; cost is derived on save
+export type ResolvedSession = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
+
+export type SessionField = keyof ResolvedSession;
+
+export type ApprovalRow = {
+  label: string;
+  value: string;
+  // Filled in by the assistant on its own, so the user can spot it before approving
+  isDefaulted: boolean;
+};
+
+export type ApprovalCard = {
+  // Set for an update, missing for a new session
+  sessionId?: string;
+  session: ResolvedSession;
+  rows: ApprovalRow[];
+};
+
+// replaced means a newer proposal in the same conversation took its place
+export type CardState = 'pending' | 'approved' | 'discarded' | 'replaced';
+
+export type AssistantMessage = {
+  id: string;
+  role: 'user' | 'assistant' | 'notice';
+  text: string;
+  card?: ApprovalCard;
+  cardState?: CardState;
+};
+
+// What one round trip adds to the conversation
+export type AssistantReply = {
+  message?: AssistantMessage;
+  isDisabled: boolean;
+};
+
+// Local data a request is built from and a proposal is checked against
+export type AssistantData = {
+  vehicles: VehicleRecord[];
+  locations: LocationRecord[];
+  sessions: ChargingSessionRecord[];
+  preferences: UserPreferences;
+  // The gas price a new session starts with, as on the session form
+  defaultGasPriceCents: number;
+  dateTimePrefs?: DateTimeFormatPrefs;
+};

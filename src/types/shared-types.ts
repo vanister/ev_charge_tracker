@@ -1,15 +1,3 @@
-export type Success<T> = {
-  readonly success: true;
-  readonly data: T;
-};
-
-export type Failure = {
-  readonly success: false;
-  readonly error: string;
-};
-
-export type Result<T> = Success<T> | Failure;
-
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type DateRange = {
@@ -44,7 +32,11 @@ export const ALL_ICONS = [
   'alert-triangle',
   'info',
   'bell',
-  'wrench'
+  'wrench',
+  'message-circle',
+  'send',
+  'maximize-2',
+  'minimize-2'
 ] as const;
 
 export type IconName = (typeof ALL_ICONS)[number];
@@ -53,8 +45,6 @@ export type LocationColorOption = { value: string; label: string; bgClass: strin
 
 export type TimeFilterValue = '7d' | '14d' | '31d' | '3m' | '6m' | '12m' | 'all';
 export type TimeFilterOption = { label: string; value: TimeFilterValue };
-
-export type OAuthProvider = 'google';
 
 export type DateFormatValue = 'medium' | 'us-short' | 'eu-short' | 'iso';
 export type TimeFormatValue = 'auto' | '12h' | '24h' | '24h-seconds';

@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssistantRequest } from '../../../shared/assistant-types';
+import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
+import type { ModelClient, ModelInput, ModelResult } from '../../../worker/assistant/modelClient';
+import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
+import type { Env } from '../../../worker/worker-types';
+
+const REQUEST: AssistantRequest = {
+  area: 'sessions',
+  message: 'secret message text',
+  history: [],
+  context: { now: '2026-11-28T09:30', timeZone: 'UTC', vehicles: [], locations: [], sessions: [] }
+};
+
+function fakeEnv(vars: Partial<Env> = {}): Env {
+  return {
+    ASSISTANT_ENABLED: 'true',
+    ASSISTANT_RATE_LIMIT: { limit: async () => ({ success: true }) },
+    ...vars
+  } as unknown as Env;
+}
+
+function fakeModel(result: ModelResult, onInput?: (input: ModelInput) => void): ModelClient {
+  return {
+    complete: async (input) => {
+      onInput?.(input);
+      return result;
+    }
+  };
+}
+
+const OK_MODEL = fakeModel({ success: true, data: { text: 'Hello', toolCalls: [] } });
+
+function post(body: unknown, init: RequestInit = {}): Request {
+  return new Request('https://example.test/api/assistant', {
+    method: 'POST',
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+    ...init
+  });
+}
+
+describe('handleAssistantRequest', () => {
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    logSpy.mockRestore();
+  });
+
+  it('returns one JSON response with no caching for a proposal', async () => {
+    let modelInput: ModelInput | undefined;
+    const model = fakeModel(
+      {
+        success: true,
+        data: {
+          text: '',
+          toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
+        }
+      },
+      (input) => (modelInput = input)
+    );
+
+    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toContain('application/json');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      type: 'proposal',
+      tool: 'proposeSession',
+      args: { action: 'create', energyKwh: 30 }
+    });
+    expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
+    expect(modelInput?.maxTokens).toBe(512);
+  });
+
+  it('uses the optional env values when set', async () => {
+    let modelInput: ModelInput | undefined;
+    const model = fakeModel(
+      { success: true, data: { text: 'ok', toolCalls: [] } },
+      (input) => (modelInput = input)
+    );
+
+    await handleAssistantRequest(post(REQUEST), fakeEnv({ ASSISTANT_MAX_OUTPUT_TOKENS: '128' }), {
+      model
+    });
+
+    expect(modelInput?.maxTokens).toBe(128);
+  });
+
+  it('returns disabled without calling the model', async () => {
+    let called = false;
+    const model = fakeModel(
+      { success: true, data: { text: 'x', toolCalls: [] } },
+      () => (called = true)
+    );
+    const response = await handleAssistantRequest(
+      post(REQUEST),
+      fakeEnv({ ASSISTANT_ENABLED: 'false' }),
+      { model }
+    );
+
+    expect(await response.json()).toMatchObject({ type: 'error', code: 'disabled' });
+    expect(called).toBe(false);
+  });
+
+  it('rejects an oversize body by declared length and by actual size', async () => {
+    const env = fakeEnv({ ASSISTANT_MAX_REQUEST_BYTES: '1000' });
+    const declared = post(REQUEST, { headers: { 'Content-Length': '1001' } });
+    const actual = post(`${' '.repeat(1001)}{}`);
+
+    for (const request of [declared, actual]) {
+      const response = await handleAssistantRequest(request, env, { model: OK_MODEL });
+
+      expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
+    }
+  });
+
+  it('rejects bad json, bad shapes, long messages and a missing message', async () => {
+    const bodies = [
+      '{not json',
+      { ...REQUEST, area: 'vehicles' },
+      { ...REQUEST, message: 'x'.repeat(501) },
+      { ...REQUEST, message: undefined }
+    ];
+
+    for (const body of bodies) {
+      const response = await handleAssistantRequest(post(body), fakeEnv(), { model: OK_MODEL });
+
+      expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
+    }
+  });
+
+  it('maps a model failure to its error code', async () => {
+    const model = fakeModel({ success: false, error: 'quota' });
+    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+
+    expect(await response.json()).toMatchObject({ type: 'error', code: 'quota_exhausted' });
+  });
+
+  it('answers a wrong method with 405', async () => {
+    const response = await handleAssistantRequest(
+      new Request('https://example.test/api/assistant'),
+      fakeEnv(),
+      {
+        model: OK_MODEL
+      }
+    );
+
+    expect(response.status).toBe(405);
+  });
+
+  it('logs the outcome and versions once and never the message content', async () => {
+    const model = fakeModel({
+      success: true,
+      data: {
+        text: '',
+        toolCalls: [
+          { name: 'proposeSession', rawArgs: '{"action":"create","notes":"private note"}' }
+        ]
+      }
+    });
+
+    await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+
+    expect(logSpy).toHaveBeenCalledTimes(1);
+
+    const line = `${logSpy.mock.calls[0][0]}`;
+
+    expect(JSON.parse(line)).toMatchObject({
+      area: 'sessions',
+      outcome: 'proposal',
+      model: '@cf/google/gemma-4-26b-a4b-it'
+    });
+    expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);
+    expect(line).not.toContain('secret message text');
+    expect(line).not.toContain('private note');
+  });
+});

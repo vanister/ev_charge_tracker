@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useDatabase } from './useDatabase';
 import type { MaintenanceRecord } from '../data/data-types';
-import { success, failure } from '../utilities/resultUtils';
-import type { Result } from '../types/shared-types';
+import { success, failure } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 import { generateId } from '../utilities/dataUtils';
 
 type CreateMaintenanceRecordInput = Omit<MaintenanceRecord, 'id' | 'createdAt'>;

@@ -2,7 +2,12 @@
 
 Living document of shared contracts, patterns, and structure for the EV Charge Tracker codebase. Agents and contributors use this to understand what exists and how to integrate with it.
 
-Last updated: 2026-11-08
+Last updated: 2026-11-29
+
+<!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
+<!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
+<!-- todo - follow up PR: one provider for vehicles and locations, loaded once with Dexie's liveQuery -->
+<!-- todo - follow up PR: give SessionsList.tsx some TLC, it has grown too large -->
 
 ---
 
@@ -12,16 +17,19 @@ Providers wrap the app in a specific order. New providers must slot into this hi
 
 ```
 ErrorBoundary
-  └─ DatabaseProvider          ← Dexie db instance
-       └─ ThemeProvider        ← light/dark/system theme
-            └─ AppInitializationProvider  ← seeds defaults, loads config
-                 └─ RouterProvider
-                      └─ App
-                           └─ ToastProvider  ← toast notifications
-                                └─ Outlet (routes)
+└── DatabaseProvider                           Dexie db instance
+    └── ThemeProvider                          light, dark or system theme
+        └── AppInitializationProvider          seeds defaults, loads config
+            └── RouterProvider
+                └── App
+                    └── ToastProvider          toast notifications
+                        └── AssistantProvider  assistant state for every route, above Layout
+                            └── Outlet
 ```
 
-`LayoutConfigProvider` is rendered inside `Layout.tsx` (wraps the main content area with tab bar/header state).
+`AssistantProvider` sits above every route so the conversation is not tied to one page; it lasts until the user starts a new one. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
+
+`LayoutConfigProvider` is rendered inside `Layout.tsx` (wraps the main content area with tab bar/header state). `Layout` wraps `<Outlet />` in `PageTransition` for the enter animation.
 
 ---
 
@@ -29,7 +37,7 @@ ErrorBoundary
 
 ### Database (Dexie v4, IndexedDB)
 
-All data is local. No backend API. The single database instance is provided via `DatabaseProvider` and consumed exclusively through hooks (never import `db` directly in components).
+All data is local. The only server code is the stateless assistant Worker (see [Worker](#worker-assistant-api)), which never sees the database. The single database instance is provided via `DatabaseProvider` and consumed exclusively through hooks (never import `db` directly in components).
 
 **Tables and indexes:**
 
@@ -149,7 +157,7 @@ function useSessions(): {
 // SessionFilters = { vehicleId?: string; locationId?: string; dateRange?: { start: number; end: number } }
 // CreateSessionInput = Omit<ChargingSession, 'id' | 'costCents'>  (cost auto-calculated)
 // UpdateSessionInput = Partial<Omit<ChargingSession, 'id'>>
-// Input types defined locally in the hook file
+// CreateSessionInput is defined in src/pages/sessions/session-types.ts, UpdateSessionInput locally in the hook file
 ```
 
 ### useLocations
@@ -209,6 +217,7 @@ type UserPreferences = {
   lastVehicleId?: string;
   lastLocationId?: string;
   recentSessionsLimit: number;
+  assistantIsEnabled: boolean; // Settings > AI Assistant opt-out, default true
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;
@@ -236,14 +245,94 @@ function useBackupReminder(dontShow?: boolean): { needsReminder: boolean; dismis
 function useAppUpdateAvailable(dontToast?: boolean): { needsUpdate: boolean; applyUpdate(): void };
 function useScrollToHash(): void;
 function useNotificationPermission(): { permission: NotificationPermission; requestPermission(): Promise<void> };
-function useOAuth(): { saveTokens, getTokens, getProviderConfig, exchangeAndSave };
 ```
+
+### Assistant Hooks
+
+The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): messages, open state, panel size, sending, disabled, and an `approvedCount` the list watches to reload. The history sent to the model is derived from `messages` on each send. The thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
+
+```ts
+function useAssistantContext(): AssistantContextValue;
+// messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled, approvedCount,
+// open(), close(), togglePanelSize(), newConversation(),
+// send(msg, sessionsInView), approve(messageId), discard(messageId)
+
+// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location (merged into a fresh read of preferences), toast
+function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
+
+function useOnlineStatus(): { isOnline: boolean };
+```
+
+**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A card turn is sent as its fields (defaults marked) and its outcome, since the model only sees text and needs them to revise or refer to a proposal. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+
+---
+
+## Worker (assistant API)
+
+`worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`.
+
+**Entry (`worker/index.ts`).** `POST /api/assistant` goes to the endpoint, any other `/api/*` returns a JSON 404, everything else falls through to `env.ASSETS.fetch`. `assets.run_worker_first` is `["/api/*"]` so static requests never wake the Worker.
+
+**Bindings and vars** (no account id or secret is in the repo):
+
+| Name                          | Kind       | Purpose                                                                    |
+|-------------------------------|------------|----------------------------------------------------------------------------|
+| `ASSETS`                      | assets     | Static app, SPA fallback                                                   |
+| `AI`                          | Workers AI | The model call, only inside `createWorkersAiClient`                        |
+| `ASSISTANT_RATE_LIMIT`        | rate limit | Per-IP limit (10 per 60s, counted per Cloudflare location, so approximate) |
+| `ASSISTANT_ENABLED`           | var        | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
+| `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)         |
+| `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                             |
+| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 65536                                                           |
+
+The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
+
+**Request path** (`handleAssistantRequest(request, env, { model })`):
+
+```
+method check (405)
+  → assistantGate          kill switch, then per-IP limit, before the body is read
+  → size cap               Content-Length and the bytes actually read
+  → assistantRequestSchema (zod, strict)
+  → buildPrompt            system prompt + capped history + newest user turn with escaped <context>
+  → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
+  → toAssistantResponse    reply | proposal | error (an error carries only its code; the client has its own text)
+  → JSON response
+```
+
+Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` and `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
+
+**Seams.**
+- `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
+- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format.
+- Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
+- Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
+
+**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `proposal` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
+
+**Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
+
+**Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
+
+**Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `REMOTE_BINDINGS=true npm run dev` after `wrangler login` to use the real model.
+
+### Shared types and schemas (`shared/`)
+
+Imported by both the Worker and the client; no imports from `src/` or `worker/`.
+
+- `assistant-types.ts`: `AssistantRequest` (`area`, `message`, `history`, `context`), `AssistantResponse` (`reply | proposal | error`), `Turn` (`user | assistant` text), `SessionContext` (vehicles, locations and the sessions in view), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea`. Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, `assistantResponseSchema`, `proposeSessionArgsSchema`), the `ToolDefinition` type (`name`, `description`, `argsSchema`), `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
+- `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
+
+**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client looks records up by prefix; an id it cannot find becomes a question. Collisions are accepted for now: the first match wins.
+
+**Where validation happens.** The Worker parses tool arguments once with the tool's schema: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
 
 ---
 
 ## Result Pattern
 
-All fallible operations return `Result<T>` instead of throwing. Constructors in `src/utilities/resultUtils.ts`:
+All fallible operations return `Result<T>` instead of throwing. Types in `shared/result-types.ts`, constructors in `shared/resultUtils.ts` (shared with the Worker):
 
 ```ts
 type Success<T> = { readonly success: true; readonly data: T };
@@ -266,7 +355,6 @@ React Router v7 with this route tree:
 ```
 /error                                → ErrorPage
 /onboarding                           → Onboarding (3-step wizard)
-/auth/callback                        → OAuthCallback
 
 [RequireOnboarding guard]
   [Layout shell — header + tab bar]
@@ -286,6 +374,8 @@ React Router v7 with this route tree:
 ```
 
 **Pattern:** Detail pages handle both create and edit. Presence of `:id` param determines the mode.
+
+**Assistant:** the floating assistant is offered on the Sessions list only (`/sessions`), which renders `<Assistant sessionsInView={...} />`. It can add a session, or change one the list is showing.
 
 **Bottom tabs:** Dashboard (`/`), Sessions (`/sessions`), Service (`/maintenance`), Settings (`/settings`). Vehicles are managed in the Settings Vehicles section. The maintenance list filter is remembered in `maintenanceFilterVehicleId`; a `?vehicleId=` query param takes precedence (used by the wrench link on each vehicle).
 
@@ -319,6 +409,24 @@ Reusable UI building blocks. Key contracts:
 | `GenericError`       | (none — ErrorBoundary fallback)                               |
 | `RequireOnboarding`  | (none — route guard, renders Outlet)                          |
 
+### Assistant components (`src/components/assistant/`)
+
+None hold business logic. Long class lists are split into `clsx` arguments by concern (position, layout, color, states). `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
+
+| Component             | Role                                                                                    |
+|-----------------------|-----------------------------------------------------------------------------------------|
+| `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
+| `AssistantButton`     | Fixed button above the tab bar                                                          |
+| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open and eases between heights (both skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
+| `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
+| `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                     |
+| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
+| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
+| `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline |
+| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
+
+`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
+
 ---
 
 ## Helpers & Utilities
@@ -349,21 +457,36 @@ computeGasComparison(sessions, settings, vehicles): GasComparisonResult
 readPreferences(storage?): UserPreferences
 writePreferences(prefs, storage?): void
 clearPreferences(storage?): void
+
+// assistantHelpers.ts
+createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
+buildAssistantRequest(message, history, context): AssistantRequest
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as fields and outcome
+toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
+
+### Session assistant helpers (`src/helpers/sessionAssistantHelpers.ts`)
+
+Named function declarations; the clock and time zone are parameters. `resolveProposal` returns a ready-to-show message, so its id is random.
+
+```ts
+toShortId(id): ShortId
+buildSessionContext(data: AssistantData, now, timeZone): SessionContext
+resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
+```
+
+Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model are looked up by prefix, and a miss asks which one. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
 
 ### Utilities (pure functions, `src/utilities/`)
 
 ```ts
-// resultUtils.ts — Result<T> constructors (see Result Pattern section)
 // dataUtils.ts — generateId(generator?: Crypto): string
 // dateUtils.ts — date-fns wrappers: formatDate, formatDateTime, isSameDay, startOfDay, subDays, getDateRangeForTimeFilter, etc.
-// formatUtils.ts — formatCost, formatEnergy, formatRate, formatBytes, formatBackupReminderInterval
+// formatUtils.ts — formatCost, formatEnergy, formatRate, formatGasPrice, formatOdometer, formatBytes, formatBackupReminderInterval
 // backupUtils.ts — exportBackup, readBackupFile, restoreBackup, isBackupOverdue
 // themeUtils.ts — getSystemTheme, getStoredTheme, applyTheme
 // notificationUtils.ts — browser notification API helpers
-// authUtils.ts — OAuth helpers: buildAuthorizationUrl, parseAuthCallback, exchangeCodeForTokens, state/verifier storage
-// syncUtils.ts — buildSyncFile, parseSyncFile, exportSyncFile, importSyncFile
-// pkceUtils.ts — generatePkcePair
+// assistantClient.ts — postAssistantMessage(request, fetchFn?): Promise<Result<AssistantResponse>>
 ```
 
 ---
@@ -371,8 +494,12 @@ clearPreferences(storage?): void
 ## File Organization Conventions
 
 ```
+shared/               ← assistant types, tool schemas and Result, imported by both the Worker and the client
+worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts (Env only), assistant/ (endpoint, config, area registry and types, prompts, model client), gate/, tools/ (one file per area)
+tests/                ← Vitest tests, mirroring src/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
 src/
 ├── components/       ← shared, reusable UI components
+│   └── assistant/    ← floating assistant button, panel, transcript, messages, input, approval card
 ├── contexts/         ← React.createContext definitions only
 ├── providers/        ← context provider components
 ├── hooks/            ← custom hooks (data access + UI behavior)
@@ -381,14 +508,13 @@ src/
 ├── helpers/          ← domain logic (session grouping, stats, charts)
 ├── utilities/        ← pure utility functions (dates, formatting, results)
 ├── pages/
-│   ├── layout/       ← app shell (header, bottom tab bar)
+│   ├── layout/       ← app shell (header, bottom tab bar, page transition)
 │   ├── dashboard/    ← stats, charts, recent sessions, gas comparison, maintenance summary
 │   ├── sessions/     ← session list, details/form, date grouping
 │   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
-│   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications
+│   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications, assistant opt-out
 │   │   └── vehicles/ ← vehicles settings section, details/form
-│   ├── onboarding/   ← 3-step wizard
-│   └── auth/         ← OAuth callback (infrastructure only)
+│   └── onboarding/   ← 3-step wizard
 ├── App.tsx           ← root component (init check + ToastProvider)
 ├── main.tsx          ← entry point (provider hierarchy)
 ├── router.tsx        ← route definitions

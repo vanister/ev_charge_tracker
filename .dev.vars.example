@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local values. .dev.vars is gitignored, never commit real values.
+# Only ASSISTANT_ENABLED is required; the rest are optional and fall back to the defaults in worker/assistant/assistantConfig.ts.
+ASSISTANT_ENABLED=true
+# ASSISTANT_MODEL=@cf/google/gemma-4-26b-a4b-it
+# ASSISTANT_MAX_OUTPUT_TOKENS=512
+# ASSISTANT_MAX_REQUEST_BYTES=65536

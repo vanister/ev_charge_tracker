@@ -1,0 +1,256 @@
+import type { ContextSession, SessionContext, ShortId } from '../../shared/assistant-types';
+import {
+  LOCAL_DATE_TIME_PATTERN,
+  MAX_CONTEXT_SESSIONS,
+  MAX_NAME_CHARS,
+  MAX_NOTES_CHARS,
+  MAX_REFS,
+  SHORT_ID_LENGTH,
+  type ProposeSessionArgs
+} from '../../shared/assistant-tools';
+import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type {
+  ApprovalRow,
+  AssistantData,
+  AssistantMessage,
+  ResolvedSession,
+  SessionField
+} from '../types/assistant-types';
+import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
+import { formatEnergy, formatGasPrice, formatOdometer, formatRate } from '../utilities/formatUtils';
+import { createMessage } from './assistantHelpers';
+import { getVehicleDisplayName } from './sessionHelpers';
+
+// Fields the assistant filled in on its own rather than taking from the user
+type Defaulted = Partial<Record<SessionField, boolean>>;
+
+const APPROVAL_PROMPT = 'Here is what I have. Review it, then approve.';
+const ENERGY_QUESTION = 'How many kWh did you add?';
+const DATE_QUESTION = 'I could not read that date. When was it?';
+const SESSION_QUESTION = 'Which session? I can only change sessions shown in your list.';
+
+export function toShortId(id: string): ShortId {
+  return id.slice(0, SHORT_ID_LENGTH);
+}
+
+export function buildSessionContext(
+  data: AssistantData,
+  now: number,
+  timeZone: string
+): SessionContext {
+  return {
+    now: timestampToDatetimeLocal(now),
+    timeZone,
+    vehicles: data.vehicles.slice(0, MAX_REFS).map((vehicle) => ({
+      id: toShortId(vehicle.id),
+      name: clampText(getVehicleDisplayName(vehicle), MAX_NAME_CHARS)
+    })),
+    locations: data.locations.slice(0, MAX_REFS).map((location) => ({
+      id: toShortId(location.id),
+      name: clampText(location.name, MAX_NAME_CHARS)
+    })),
+    sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession)
+  };
+}
+
+// A create fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
+export function resolveProposal(
+  args: ProposeSessionArgs,
+  data: AssistantData,
+  now: number
+): AssistantMessage {
+  const isUpdate = args.action === 'update';
+  const existing =
+    isUpdate && args.sessionId ? findByShortId(data.sessions, args.sessionId) : undefined;
+
+  if (isUpdate && !existing) {
+    return ask(SESSION_QUESTION);
+  }
+
+  const energyKwh = args.energyKwh ?? existing?.energyKwh;
+
+  // == null because a stored session can hold 0 kWh
+  if (energyKwh == null) {
+    return ask(ENERGY_QUESTION);
+  }
+
+  const vehicleId = args.vehicleId
+    ? findByShortId(data.vehicles, args.vehicleId)?.id
+    : (existing?.vehicleId ?? preferOrOnly(data.vehicles, data.preferences.lastVehicleId)?.id);
+
+  if (!vehicleId) {
+    return askWhich('vehicle', data.vehicles.map(getVehicleDisplayName));
+  }
+
+  const locationId = args.locationId
+    ? findByShortId(data.locations, args.locationId)?.id
+    : (existing?.locationId ?? preferOrOnly(data.locations, data.preferences.lastLocationId)?.id);
+
+  if (!locationId) {
+    return askWhich(
+      'location',
+      data.locations.map((candidate) => candidate.name)
+    );
+  }
+
+  const chargedAt = args.chargedAt
+    ? parseLocalDateTime(args.chargedAt)
+    : (existing?.chargedAt ?? now);
+
+  // == null because a timestamp of 0 is a valid date
+  if (chargedAt == null) {
+    return ask(DATE_QUESTION);
+  }
+
+  const location = data.locations.find((candidate) => candidate.id === locationId);
+  const session: ResolvedSession = {
+    vehicleId,
+    locationId,
+    energyKwh,
+    // A create always has a listed location, so the 0 only satisfies the type
+    ratePerKwh: args.ratePerKwh ?? existing?.ratePerKwh ?? location?.defaultRate ?? 0,
+    chargedAt,
+    odometer: args.odometer ?? existing?.odometer,
+    gasPriceCents: toGasPriceCents(args.gasPricePerGallon, existing, data),
+    notes: args.notes ?? existing?.notes
+  };
+
+  const defaulted: Defaulted = existing
+    ? {}
+    : {
+        vehicleId: !args.vehicleId,
+        locationId: !args.locationId,
+        // == null because a rate of 0 (free charging) is a real value
+        ratePerKwh: args.ratePerKwh == null,
+        chargedAt: !args.chargedAt,
+        // == null because a gas price of 0 is a real value
+        gasPriceCents: args.gasPricePerGallon == null
+      };
+
+  return toCardMessage(existing?.id, session, defaulted, data);
+}
+
+function toCardMessage(
+  sessionId: string | undefined,
+  session: ResolvedSession,
+  defaulted: Defaulted,
+  data: AssistantData
+): AssistantMessage {
+  const vehicle = data.vehicles.find((candidate) => candidate.id === session.vehicleId);
+  const location = data.locations.find((candidate) => candidate.id === session.locationId);
+  const rows: ApprovalRow[] = [
+    {
+      label: 'Vehicle',
+      value: vehicle ? getVehicleDisplayName(vehicle) : 'Unknown vehicle',
+      isDefaulted: !!defaulted.vehicleId
+    },
+    {
+      label: 'Location',
+      value: location?.name ?? 'Unknown location',
+      isDefaulted: !!defaulted.locationId
+    },
+    { label: 'Energy', value: formatEnergy(session.energyKwh), isDefaulted: false },
+    {
+      label: 'Rate',
+      value: formatRate(session.ratePerKwh, rateDecimals(session.ratePerKwh)),
+      isDefaulted: !!defaulted.ratePerKwh
+    },
+    {
+      label: 'When',
+      value: formatDateTime(session.chargedAt, data.dateTimePrefs),
+      isDefaulted: !!defaulted.chargedAt
+    },
+    {
+      label: 'Odometer',
+      // != null because a reading of 0 is valid
+      value: session.odometer != null ? formatOdometer(session.odometer) : '',
+      isDefaulted: false
+    },
+    {
+      label: 'Gas price',
+      // != null because a gas price of 0 is a real value
+      value: session.gasPriceCents != null ? formatGasPrice(session.gasPriceCents) : '',
+      isDefaulted: !!defaulted.gasPriceCents
+    },
+    { label: 'Notes', value: session.notes ?? '', isDefaulted: false }
+  ];
+
+  return createMessage('assistant', APPROVAL_PROMPT, {
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value) },
+    cardState: 'pending'
+  });
+}
+
+// A create starts from the default gas price like the form does, while an update keeps what is stored
+function toGasPriceCents(
+  gasPricePerGallon: number | undefined,
+  existing: ChargingSessionRecord | undefined,
+  data: AssistantData
+): number | undefined {
+  // == null because a gas price of 0 is a real value
+  if (gasPricePerGallon == null) {
+    return existing ? existing.gasPriceCents : data.defaultGasPriceCents;
+  }
+
+  return Math.round(gasPricePerGallon * 100);
+}
+
+function toContextSession(session: ChargingSessionRecord): ContextSession {
+  return {
+    id: toShortId(session.id),
+    vehicleId: toShortId(session.vehicleId),
+    locationId: toShortId(session.locationId),
+    energyKwh: session.energyKwh,
+    ratePerKwh: session.ratePerKwh,
+    chargedAt: timestampToDatetimeLocal(session.chargedAt),
+    notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
+  };
+}
+
+// Short ids can collide in theory; the first match wins until that is a real problem
+function findByShortId<T extends { id: string }>(records: T[], shortId: string): T | undefined {
+  const prefix = shortId.trim().toLowerCase();
+
+  return records.find((record) => record.id.toLowerCase().startsWith(prefix));
+}
+
+function preferOrOnly<T extends VehicleRecord | LocationRecord>(
+  records: T[],
+  preferredId?: string
+): T | undefined {
+  return (
+    records.find((record) => record.id === preferredId) ??
+    (records.length === 1 ? records[0] : undefined)
+  );
+}
+
+function askWhich(label: string, names: string[]): AssistantMessage {
+  return names.length > 0
+    ? ask(`Which ${label}: ${names.join(', ')}?`)
+    : ask(`Add a ${label} in Settings first.`);
+}
+
+function ask(text: string): AssistantMessage {
+  return createMessage('assistant', text);
+}
+
+function parseLocalDateTime(text: string): number | undefined {
+  if (!LOCAL_DATE_TIME_PATTERN.test(text)) {
+    return undefined;
+  }
+
+  const timestamp = new Date(text).getTime();
+
+  // A date that does not exist, such as Feb 30, rolls over and no longer matches the input
+  return timestampToDatetimeLocal(timestamp) === text ? timestamp : undefined;
+}
+
+// The Worker rejects oversize fields, and stored names and notes have no length cap
+function clampText(text: string, max: number): string {
+  return text.slice(0, max);
+}
+
+// Rates can be entered to a tenth of a cent, so a third decimal shows only when the rate has one
+function rateDecimals(rate: number): number {
+  return Math.round(rate * 1000) % 10 ? 3 : 2;
+}

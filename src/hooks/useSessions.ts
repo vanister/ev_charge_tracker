@@ -1,11 +1,12 @@
 import { useCallback } from 'react';
 import { useDatabase } from './useDatabase';
 import type { ChargingSessionRecord } from '../data/data-types';
-import { success, failure } from '../utilities/resultUtils';
-import type { Result } from '../types/shared-types';
+import type { CreateSessionInput } from '../pages/sessions/session-types';
+import { success, failure } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 import { generateId } from '../utilities/dataUtils';
 
-type SessionFilters = {
+export type SessionFilters = {
   vehicleId?: string;
   locationId?: string;
   dateRange?: {
@@ -14,7 +15,6 @@ type SessionFilters = {
   };
 };
 
-type CreateSessionInput = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
 type UpdateSessionInput = Partial<Omit<ChargingSessionRecord, 'id'>>;
 
 export function useSessions() {
@@ -27,8 +27,15 @@ export function useSessions() {
 
         if (filters?.vehicleId && filters?.locationId) {
           const allSessions = await query.reverse().toArray();
+          const { dateRange } = filters;
+
           return success(
-            allSessions.filter((s) => s.vehicleId === filters.vehicleId && s.locationId === filters.locationId)
+            allSessions.filter(
+              (s) =>
+                s.vehicleId === filters.vehicleId &&
+                s.locationId === filters.locationId &&
+                (!dateRange || (s.chargedAt >= dateRange.start && s.chargedAt <= dateRange.end))
+            )
           );
         }
 

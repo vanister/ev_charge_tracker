@@ -1,12 +1,38 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "evchargetracker",
+  "main": "worker/index.ts",
   "compatibility_date": "2025-09-27",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      // privacy: invocation logs would store each request's headers, IP and location. Only the Worker's own
+      // one-line outcome log is kept, which holds no user data
+      "invocation_logs": false
+    }
   },
   "assets": {
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  "ai": {
+    "binding": "AI"
+  },
+  "ratelimits": [
+    {
+      "name": "ASSISTANT_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "ASSISTANT_ENABLED": "true"
+  },
+  // keeps a dashboard flip of the kill switch from being overwritten on deploy
+  "keep_vars": true,
   "compatibility_flags": ["nodejs_compat"]
 }

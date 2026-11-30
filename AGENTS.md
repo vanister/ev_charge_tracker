@@ -20,6 +20,7 @@
 - Use functional paradigms over imperative ones
 - Write loops as functional pipelines
 - Favor immutability and determinism over pure performance
+- Organize each file in this order: constants and static values, then public (exported) members, then private (non-exported) members
 
 ## Project Rules
 
@@ -101,7 +102,8 @@
 - Do not include a lengthy "Context" section or reasons why the plan was created
 - Plans and designs must be written so a Sonnet-level model can implement them cleanly
 - While planning, show only the design — do not write the task checklist yet
-- On the user's confirmation, produce two files:
+- For big features or large breaking changes, on the user's confirmation, produce two files:
   - The concise, high-level design doc
   - A phase-numbered checklist of tasks to implement the design
 - Place them in the project's `docs/` folder as `docs/<feature>-design.md` and `docs/<feature>-tasks.md`
+- PR comment fixes and small refactors need no design doc or task list: agree on the changes, then make them

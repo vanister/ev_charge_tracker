@@ -1,3 +1,5 @@
+import type { ChargingSessionRecord } from '../../data/data-types';
+
 export type SessionFormData = {
   vehicleId: string;
   locationId: string;
@@ -18,3 +20,6 @@ export type SessionInputData = {
   notes: string;
   odometer?: number;
 };
+
+// Cost is derived from energy and rate on save
+export type CreateSessionInput = Omit<ChargingSessionRecord, 'id' | 'costCents'>;

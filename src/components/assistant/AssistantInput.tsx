@@ -1,0 +1,97 @@
+import clsx from 'clsx';
+import { useState, type KeyboardEvent } from 'react';
+import { MAX_MESSAGE_CHARS } from '../../../shared/assistant-tools';
+import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { Icon } from '../Icon';
+
+const DEFAULT_MAX_ROWS = 2;
+
+type AssistantInputProps = {
+  onSend: (msg: string) => void;
+  // The most lines the textarea grows to before it scrolls
+  maxRows?: number;
+};
+
+export function AssistantInput(props: AssistantInputProps) {
+  const { maxRows = DEFAULT_MAX_ROWS } = props;
+  const { isSending } = useAssistantContext();
+  const { isOnline } = useOnlineStatus();
+  const [msg, setMsg] = useState('');
+  const isDisabled = isSending || !isOnline;
+
+  const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (isDisabled || !msg.trim()) {
+      return;
+    }
+
+    props.onSend(msg);
+    setMsg('');
+
+    // Drops the software keyboard while the reply loads, so a card is visible when it lands
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
+
+  // Enter sends and Shift+Enter starts a new line, while an IME composition keeps Enter for itself
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) {
+      return;
+    }
+
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className={clsx(
+        'assistant-input',
+        'space-y-1 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+        'border-default border-t'
+      )}
+    >
+      {!isOnline && (
+        <p className="text-body-secondary text-xs">The assistant needs an internet connection</p>
+      )}
+
+      <div className="flex items-end gap-2">
+        <textarea
+          rows={1}
+          value={msg}
+          maxLength={MAX_MESSAGE_CHARS}
+          disabled={isDisabled}
+          placeholder="Message the assistant"
+          aria-label="Message the assistant"
+          onKeyDown={handleKeyDown}
+          onChange={(e) => setMsg(e.target.value)}
+          // Grows with the text up to maxRows lines, plus the vertical padding and border
+          style={{ maxHeight: `calc(${maxRows}lh + 1rem + 2px)` }}
+          className={clsx(
+            'field-sizing-content min-w-0 flex-1 resize-none',
+            'rounded-lg border px-3 py-2',
+            'bg-background border-default text-body placeholder-body-tertiary',
+            'focus:ring-primary focus:ring-2 focus:outline-none disabled:opacity-50'
+          )}
+        />
+
+        <button
+          type="submit"
+          aria-label="Send message"
+          disabled={isDisabled || !msg.trim()}
+          className={clsx(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+            'bg-primary text-white',
+            'disabled:cursor-not-allowed disabled:opacity-50'
+          )}
+        >
+          <Icon name="send" size="md" />
+        </button>
+      </div>
+    </form>
+  );
+}

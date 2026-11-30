@@ -1,5 +1,5 @@
-import { failure, success } from './resultUtils';
-import type { Result } from '../types/shared-types';
+import { failure, success } from '../../shared/resultUtils';
+import type { Result } from '../../shared/result-types';
 import type {
   ChargingSessionRecord,
   EvChargTrackerDb,

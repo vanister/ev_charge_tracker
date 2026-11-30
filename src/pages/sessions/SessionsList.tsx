@@ -2,21 +2,32 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import { useVehicles } from '../../hooks/useVehicles';
-import type { ChargingSessionRecord, VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
+import type {
+  ChargingSessionRecord,
+  VehicleRecord,
+  LocationRecord as AppLocation
+} from '../../data/data-types';
 import { useLocations } from '../../hooks/useLocations';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useToast } from '../../hooks/useToast';
+import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { Assistant } from '../../components/assistant/Assistant';
 import { ItemListButton } from '../../components/ItemListButton';
 import { FilterPanel } from '../../components/FilterPanel';
 import { SessionDateGroup } from './SessionDateGroup';
 import { SessionsEmptyState } from './SessionsEmptyState';
 import { formatDateGroupHeader, getDateRangeForTimeFilter } from '../../utilities/dateUtils';
-import { createVehicleMap, createLocationMap, groupSessionsByDate } from '../../helpers/sessionHelpers';
+import {
+  createVehicleMap,
+  createLocationMap,
+  groupSessionsByDate
+} from '../../helpers/sessionHelpers';
 import type { TimeFilterValue } from '../../types/shared-types';
 
+// todo - needs TLC. This page has grown too large, so split its state, effects and assistant wiring into hooks
 type SessionsListState = {
   selectedVehicleId: string | undefined;
   selectedLocationId: string | undefined;
@@ -54,6 +65,8 @@ export function SessionsList() {
   const { getVehicleList } = useVehicles();
   const { showToast } = useToast();
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
+  // Changes after the assistant saves an approved session, so the list below reloads
+  const { approvedCount } = useAssistantContext();
   const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
   const locationMap = useMemo(() => createLocationMap(state.locations), [state.locations]);
   const sessionsByDate = useMemo(
@@ -63,7 +76,8 @@ export function SessionsList() {
 
   const hasActiveFilters = Boolean(state.selectedVehicleId || state.selectedLocationId);
   const hasTimeRangeFilter = state.selectedTimeRange !== 'all';
-
+  // todo - locations and vehicles rarely change but they're fetched at the list and details page.
+  //        move this into a provider at a higher level so that they only load once when the app starts
   useEffect(() => {
     const loadLocations = async () => {
       const result = await getLocationList();
@@ -99,7 +113,9 @@ export function SessionsList() {
     }
 
     setState((draft) => {
-      draft.selectedVehicleId = draft.vehicles.find((v) => v.id === preferences.sessionsFilterVehicleId)?.id;
+      draft.selectedVehicleId = draft.vehicles.find(
+        (v) => v.id === preferences.sessionsFilterVehicleId
+      )?.id;
     });
     // Only run once after the vehicle list first loads; preferences are stable across this effect
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,7 +128,9 @@ export function SessionsList() {
     }
 
     setState((draft) => {
-      draft.selectedLocationId = draft.locations.find((l) => l.id === preferences.sessionsFilterLocationId)?.id;
+      draft.selectedLocationId = draft.locations.find(
+        (l) => l.id === preferences.sessionsFilterLocationId
+      )?.id;
     });
     // Only run once after the location list first loads; preferences are stable across this effect
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,7 +159,14 @@ export function SessionsList() {
     };
 
     loadSessions();
-  }, [getSessionList, state.selectedVehicleId, state.selectedLocationId, state.selectedTimeRange, setState]);
+  }, [
+    getSessionList,
+    state.selectedVehicleId,
+    state.selectedLocationId,
+    state.selectedTimeRange,
+    approvedCount,
+    setState
+  ]);
 
   // Run once on mount to distinguish "no sessions exist" from "no sessions match filter"
   useEffect(() => {
@@ -156,7 +181,7 @@ export function SessionsList() {
     };
 
     checkForSessions();
-  }, [hasAnySessions, setState]);
+  }, [hasAnySessions, approvedCount, setState]);
 
   const handleEdit = (id: string) => {
     navigate(`/sessions/${id}/edit`);
@@ -228,6 +253,7 @@ export function SessionsList() {
           onAddSession={handleAddSession}
           onClearFilters={handleClearFilters}
         />
+        <Assistant sessionsInView={state.sessions} />
       </div>
     );
   }
@@ -273,6 +299,7 @@ export function SessionsList() {
           </div>
         )}
       </div>
+      <Assistant sessionsInView={state.sessions} />
     </div>
   );
 }

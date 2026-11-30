@@ -1,0 +1,92 @@
+import { z } from 'zod';
+import type { AssistantRequest, AssistantResponse } from './assistant-types';
+
+export type ToolDefinition = {
+  name: string;
+  description: string;
+  argsSchema: z.ZodType;
+};
+
+export const SHORT_ID_LENGTH = 5;
+export const MAX_HISTORY_TURNS = 8;
+export const MAX_MESSAGE_CHARS = 500;
+export const MAX_ASSISTANT_TEXT_CHARS = 2000;
+export const MAX_REFS = 50;
+export const MAX_CONTEXT_SESSIONS = 30;
+export const MAX_NAME_CHARS = 100;
+export const MAX_NOTES_CHARS = 200;
+export const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+export const errorCodeSchema = z.enum([
+  'invalid_request',
+  'disabled',
+  'rate_limited',
+  'quota_exhausted',
+  'model_error',
+  'unavailable'
+]);
+
+const localDateTimeSchema = z.string().regex(LOCAL_DATE_TIME_PATTERN);
+const shortIdSchema = z.string().min(1).max(40);
+
+// Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here.
+// Not strict, so a field the model invents is dropped instead of failing the whole call
+export const proposeSessionArgsSchema = z.object({
+  action: z.enum(['create', 'update']),
+  sessionId: shortIdSchema.optional(),
+  vehicleId: shortIdSchema.optional(),
+  locationId: shortIdSchema.optional(),
+  energyKwh: z.number().positive().optional(),
+  ratePerKwh: z.number().min(0).optional(),
+  chargedAt: localDateTimeSchema.optional(),
+  odometer: z.number().int().min(0).optional(),
+  gasPricePerGallon: z.number().min(0).optional(),
+  notes: z.string().max(MAX_NOTES_CHARS).optional()
+});
+
+const refSchema = z.strictObject({
+  id: shortIdSchema,
+  name: z.string().max(MAX_NAME_CHARS)
+});
+
+const contextSessionSchema = z.strictObject({
+  id: shortIdSchema,
+  vehicleId: shortIdSchema,
+  locationId: shortIdSchema,
+  energyKwh: z.number(),
+  ratePerKwh: z.number(),
+  chargedAt: localDateTimeSchema,
+  notes: z.string().max(MAX_NOTES_CHARS).optional()
+});
+
+const turnSchema = z.discriminatedUnion('role', [
+  z.strictObject({ role: z.literal('user'), text: z.string().max(MAX_MESSAGE_CHARS) }),
+  z.strictObject({ role: z.literal('assistant'), text: z.string().max(MAX_ASSISTANT_TEXT_CHARS) })
+]);
+
+export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObject({
+  area: z.literal('sessions'),
+  message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
+  history: z.array(turnSchema).max(MAX_HISTORY_TURNS),
+  context: z.strictObject({
+    now: localDateTimeSchema,
+    timeZone: z.string().max(64),
+    vehicles: z.array(refSchema).max(MAX_REFS),
+    locations: z.array(refSchema).max(MAX_REFS),
+    sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS)
+  })
+});
+
+// The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
+export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('reply'), text: z.string() }),
+  z.object({
+    type: z.literal('proposal'),
+    tool: z.literal('proposeSession'),
+    args: proposeSessionArgsSchema
+  }),
+  z.object({ type: z.literal('error'), code: errorCodeSchema })
+]);
+
+export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;
+export type ErrorCode = z.infer<typeof errorCodeSchema>;

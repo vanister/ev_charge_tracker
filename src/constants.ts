@@ -1,5 +1,6 @@
 import type { IconName, LocationColorOption } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
+import type { ErrorCode } from '../shared/assistant-tools';
 
 // Storage keys
 export const THEME_STORAGE_KEY = 'ev-charge-tracker-theme';
@@ -26,6 +27,7 @@ export const TIME_FILTER_OPTIONS = [
 // Preferences
 export const DEFAULT_PREFERENCES: UserPreferences = {
   recentSessionsLimit: RECENT_SESSIONS_LIMIT,
+  assistantIsEnabled: true,
   sessionsFilterTimeRange: '31d',
   sessionsFilterIsOpen: false,
   dashboardFilterTimeRange: '31d',
@@ -114,4 +116,49 @@ export const OAUTH_PROVIDERS = {
     tokenEndpoint: 'https://oauth2.googleapis.com/token',
     scope: 'https://www.googleapis.com/auth/drive.appdata'
   }
+} as const;
+
+// Assistant
+export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
+
+// Any other error shows the default notice, and a disabled assistant just hides
+export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
+  rate_limited: 'Too many messages. Try again in a minute.',
+  quota_exhausted: 'The assistant is resting until the daily reset.'
+};
+
+export const ASSISTANT_THINKING_INTERVAL_MS = 2500;
+
+export const ASSISTANT_THINKING_WORDS = [
+  'Thinking',
+  'Pondering',
+  'Mulling it over',
+  'Crunching numbers',
+  'Charging up',
+  'Considering',
+  'Working on it',
+  'Figuring it out',
+  'Reckoning',
+  'Calculating',
+  'Deliberating',
+  'Sorting it out',
+  'Connecting the dots',
+  'Checking the meter',
+  'Topping up',
+  'Plugging in',
+  'Weighing it up',
+  'Processing',
+  'Musing',
+  'Tallying',
+  'Looking into it',
+  'Putting it together',
+  'Brewing',
+  'Contemplating',
+  'Doing the math'
+] as const;
+
+// dvh follows the software keyboard when the viewport is set to resize with it; full height stops under the app header
+export const ASSISTANT_PANEL_HEIGHT_CLASS = {
+  half: 'h-[50dvh]',
+  full: 'h-[calc(100dvh-3.5rem)]'
 } as const;
