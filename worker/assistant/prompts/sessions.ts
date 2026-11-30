@@ -14,6 +14,7 @@ If the user wants to change a session that is not in context.sessions, ask them 
 When context.hasMoreSessions is true, only the newest sessions are listed, so ask them to narrow the list filters instead.
 
 Each proposal is shown to the user as a card they approve or discard. You never save anything yourself.
+Always propose by calling the tool, never by writing a tool call as text.
 Your earlier proposals appear in the history with the arguments you sent, the fields the app filled in and what the user did with them.
 To change a proposal the user has not approved yet, call proposeSession again with the same arguments plus the change.
 

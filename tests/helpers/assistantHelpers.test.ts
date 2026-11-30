@@ -105,8 +105,21 @@ describe('toHistory', () => {
     ];
 
     expect(toHistory(messages)[1].text).toBe(
-      'I called proposeSession with {"action":"create","energyKwh":38}. The app filled in Gas price: $3.50/gal. The user has not approved it yet.'
+      'I called proposeSession with {"action":"create","energyKwh":38}. The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
     );
+  });
+
+  it('keeps angle brackets in replayed arguments as JSON escapes that parse back to the same text', () => {
+    const card: ApprovalCard = { ...CARD, args: { action: 'create', notes: 'a < b > c' } };
+    const messages = [
+      createMessage('user', 'add it'),
+      createMessage('assistant', 'Here is what I have.', { card, cardState: 'pending' })
+    ];
+    const text = toHistory(messages)[1].text;
+    const json = text.slice(text.indexOf('{'), text.indexOf('}') + 1);
+
+    expect(text).not.toMatch(/[<>]/);
+    expect(JSON.parse(json)).toEqual(card.args);
   });
 
   it('sends an update card with its session id and reports what the user did', () => {

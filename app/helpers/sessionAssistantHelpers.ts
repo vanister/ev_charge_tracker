@@ -217,12 +217,16 @@ function hasMoreSessions(data: AssistantData): boolean {
   return data.sessions.length > MAX_CONTEXT_SESSIONS;
 }
 
-// An exact match, so a truncated id becomes a question instead of picking whichever record starts with it.
-// Short ids can still collide in theory; the first match wins until that is a real problem
+// A truncated id becomes a question instead of picking whichever record starts with it, while a full id the
+// model echoes still matches. Short ids can collide in theory; the first match wins until that is a real problem
 function findByShortId<T extends { id: string }>(records: T[], shortId: string): T | undefined {
   const wanted = shortId.trim().toLowerCase();
 
-  return records.find((record) => toShortId(record.id).toLowerCase() === wanted);
+  if (wanted.length < SHORT_ID_LENGTH) {
+    return undefined;
+  }
+
+  return records.find((record) => record.id.toLowerCase().startsWith(wanted));
 }
 
 function preferOrOnly<T extends VehicleRecord | LocationRecord>(

@@ -123,6 +123,9 @@ describe('buildSessionContext', () => {
 
     expect(context.sessions).toHaveLength(30);
     expect(context.hasMoreSessions).toBe(true);
+    expect(
+      buildSessionContext(data({ sessions: sessions.slice(0, 30) }), NOW, TZ).hasMoreSessions
+    ).toBe(false);
     expect(context.sessions[0].notes).toHaveLength(200);
     expect(context.vehicles[0].name).toHaveLength(100);
   });
@@ -245,6 +248,12 @@ describe('resolveProposal create', () => {
         { vehicles: [MACH_E, MODEL_3] }
       ).card?.session.vehicleId
     ).toBe(MACH_E.id);
+    expect(
+      resolve(
+        { action: 'create', energyKwh: 5, vehicleId: MODEL_3.id },
+        { vehicles: [MACH_E, MODEL_3] }
+      ).card?.session.vehicleId
+    ).toBe(MODEL_3.id);
   });
 
   it('asks again when the date does not exist', () => {
@@ -336,5 +345,11 @@ describe('resolveProposal update', () => {
     expect(message).toMatchObject({
       text: 'Which session? I can only change the newest 30 sessions in your list, so narrow the filters to find an older one.'
     });
+    expect(
+      resolve(
+        { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
+        { sessions: [SESSION, ...filler] }
+      ).card?.sessionId
+    ).toBe(SESSION.id);
   });
 });

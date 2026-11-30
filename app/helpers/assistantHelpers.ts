@@ -23,6 +23,8 @@ const NO_REPLY: AssistantReply = { isDisabled: false };
 // Each exchange is a user turn and an assistant turn
 const MAX_HISTORY_EXCHANGES = Math.floor(MAX_HISTORY_TURNS / 2);
 
+const JSON_ESCAPES: Record<string, string> = { '<': '\\u003c', '>': '\\u003e' };
+
 const CARD_OUTCOMES: Record<CardState, string> = {
   pending: 'The user has not approved it yet.',
   approved: 'The user approved it and it is saved.',
@@ -95,7 +97,8 @@ function toHistoryText(message: AssistantMessage): string {
   return message.card ? describeCard(message.card, message.cardState ?? 'pending') : message.text;
 }
 
-// Defaults are listed apart from the arguments, so a revision leaves them out and the app fills them in again
+// Defaults are listed apart from the arguments, so a revision leaves them out and the app fills them in again.
+// They come last because they hold stored names of any length, so the history clamp trims them before the rest
 function describeCard(card: ApprovalCard, cardState: CardState): string {
   const defaults = card.rows
     .filter((row) => row.isDefaulted)
@@ -103,10 +106,16 @@ function describeCard(card: ApprovalCard, cardState: CardState): string {
     .join(', ');
 
   return [
-    `I called proposeSession with ${JSON.stringify(card.args)}.`,
-    defaults ? `The app filled in ${defaults}.` : '',
-    CARD_OUTCOMES[cardState]
+    `I called proposeSession with ${toPromptSafeJson(card.args)}.`,
+    CARD_OUTCOMES[cardState],
+    defaults ? `The app filled in ${defaults}.` : ''
   ]
     .filter((part) => !!part)
     .join(' ');
+}
+
+// The Worker escapes angle brackets as entities, which the model would copy back into notes on a revision.
+// JSON unicode escapes keep the brackets out of the prompt and still parse back to the same text
+function toPromptSafeJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>]/g, (char) => JSON_ESCAPES[char]);
 }
