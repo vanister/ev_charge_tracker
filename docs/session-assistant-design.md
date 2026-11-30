@@ -255,7 +255,7 @@ worker/
     └── tool registry per area
 shared/
 └── assistant contracts: events, requests, tool definitions
-src/
+app/
 ├── assistant shell
 │   └── provider, hooks, client, components in the existing folders
 └── sessions area

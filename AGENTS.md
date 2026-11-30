@@ -5,8 +5,8 @@
 
 ## Project Structure
 
-- `src/` — application source code
-- `tests/` — Vitest unit tests (mirrors `src/` structure)
+- `app/` — application source code
+- `tests/` — Vitest unit tests (mirrors `app/` structure)
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — routes, data model, hook contracts, shared components, and folder layout; read it before working across features or touching shared code
 
 ## Universal Rules
@@ -31,7 +31,7 @@
 - Avoid explicit `!== null` or `!== undefined` — use `!!value` for non-falsy checks
 - Use `!= null` to check for `null` or `undefined` when `0` or empty strings are valid
   - Always comment why `!= null` was used
-- Keep types close to where they're used in the feature; move to [shared-types](./src/types/shared-types.ts) only if used across features
+- Keep types close to where they're used in the feature; move to [shared-types](./app/types/shared-types.ts) only if used across features
 - Feature-specific types go in `<feature>-types.ts` files next to the feature
 - No implicit `any`
 - Components never import `db` directly — all data access through hooks that leverage the `useDatabase` hook
@@ -60,7 +60,7 @@
 
 - Named function declarations (not arrow functions) for standalone helpers/utilities
 - Single responsibility
-- `Result<T>` returned for fallible operations from the [shared-types](./src/types/shared-types.ts)
+- `Result<T>` returned for fallible operations from the [result-types](./shared/result-types.ts)
 
 ### Formatting
 
@@ -75,7 +75,7 @@
 
 ### General
 
-- App-level constants in `src/constants.ts`
+- App-level constants in `app/constants.ts`
 - `React.FormEvent` is deprecated — use `React.SubmitEvent<T>` for form submit handlers
 - `usePageConfig(title)` at the top of every page component
 - `useImmerState` for form state management
@@ -84,6 +84,16 @@
 - Detail pages handle both create and edit — `:id` param presence determines mode
 - Run `npm run build` after major changes to verify no build errors
 - After implementation of a feature or major refactor, update the `ARCHITECTURE.md` file to reflect the current state of the app
+
+### Versioning
+
+- Every PR bumps the semver in `package.json` exactly once, shown to users in Settings → About
+- Bump with `npm version <major|minor|patch> --no-git-tag-version` so `package-lock.json` stays in sync, in its own commit: `Bump version to X.Y.Z`
+- Pick the level from the largest change in the PR:
+  - **major**: breaks existing installs or data, such as an incompatible backup format or a data migration users can't undo
+  - **minor**: new features or user-visible behavior changes
+  - **patch**: bug fixes, refactors, styling tweaks, docs, tests and tooling
+- Bump relative to the version on `main`; if the PR grows into a bigger level, re-bump from `main`'s version instead of stacking bumps
 
 ## Key Conventions
 

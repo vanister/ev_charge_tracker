@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import type { MaintenanceRecord, VehicleRecord } from '../../../src/data/data-types';
-import type { MaintenanceFormData } from '../../../src/pages/maintenance/maintenance-types';
+import type { MaintenanceRecord, VehicleRecord } from '../../../app/data/data-types';
+import type { MaintenanceFormData } from '../../../app/pages/maintenance/maintenance-types';
 import {
   buildRecord,
   getDefaultVehicleId,
   getSelectableVehicles
-} from '../../../src/pages/maintenance/maintenanceFormHelpers';
+} from '../../../app/pages/maintenance/maintenanceFormHelpers';
 import {
   filterRecordsByVehicle,
   resolveVehicleFilter,
   withVehicleQuery
-} from '../../../src/pages/maintenance/maintenanceHelpers';
+} from '../../../app/pages/maintenance/maintenanceHelpers';
 
 const makeVehicle = (overrides: Partial<VehicleRecord> = {}): VehicleRecord => ({
   id: 'v1',

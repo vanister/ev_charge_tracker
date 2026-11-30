@@ -126,11 +126,11 @@ export function MaintenanceDetails() {
         draft.type = record.type;
         draft.description = record.description ?? '';
         draft.servicedAt = getDateGroupKey(record.servicedAt);
-        draft.cost = !!record.costCents ? (record.costCents / 100).toFixed(2) : '';
-        draft.mileage = !!record.mileage ? `${record.mileage}` : '';
+        draft.cost = record.costCents ? (record.costCents / 100).toFixed(2) : '';
+        draft.mileage = record.mileage ? `${record.mileage}` : '';
         draft.serviceProvider = record.serviceProvider ?? '';
-        draft.nextDueDate = !!record.nextDueDate ? getDateGroupKey(record.nextDueDate) : '';
-        draft.nextDueMileage = !!record.nextDueMileage ? `${record.nextDueMileage}` : '';
+        draft.nextDueDate = record.nextDueDate ? getDateGroupKey(record.nextDueDate) : '';
+        draft.nextDueMileage = record.nextDueMileage ? `${record.nextDueMileage}` : '';
         draft.notes = record.notes ?? '';
         draft.isInitialized = true;
       });

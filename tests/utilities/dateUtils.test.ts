@@ -11,7 +11,7 @@ import {
   getDateRangeForTimeFilter,
   startOfDay,
   subDays
-} from '../../src/utilities/dateUtils';
+} from '../../app/utilities/dateUtils';
 
 // Fixed timestamp: Saturday, April 11, 2026 13:30:45 local time
 const SAMPLE = new Date(2026, 3, 11, 13, 30, 45).getTime();
