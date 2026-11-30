@@ -53,7 +53,9 @@ const SESSION: ChargingSessionRecord = {
   ratePerKwh: 0.125,
   costCents: 375,
   chargedAt: new Date(2026, 10, 27, 20, 0).getTime(),
-  notes: 'overnight'
+  notes: 'overnight',
+  odometer: 12000,
+  gasPriceCents: 410
 };
 
 function data(overrides: Partial<AssistantData> = {}): AssistantData {
@@ -67,6 +69,7 @@ function data(overrides: Partial<AssistantData> = {}): AssistantData {
       lastVehicleId: MACH_E.id,
       lastLocationId: HOME.id
     },
+    defaultGasPriceCents: 350,
     ...overrides
   };
 }
@@ -147,10 +150,11 @@ describe('resolveProposal create', () => {
       ['Energy', '30.0 kWh'],
       ['Rate', '$0.125/kWh'],
       ['When', expect.any(String)],
+      ['Gas price', '$3.50/gal'],
       ['Notes', 'Milano']
     ]);
     expect(message.card?.sessionId).toBeUndefined();
-    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When']);
+    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When', 'Gas price']);
   });
 
   it('looks up the ids the model gave and uses that location rate', () => {
@@ -166,7 +170,7 @@ describe('resolveProposal create', () => {
       ratePerKwh: 0.2
     });
     expect(message.card?.rows.find((row) => row.label === 'Rate')?.value).toBe('$0.20/kWh');
-    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate']);
+    expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate', 'Gas price']);
   });
 
   it('stays a create when the model also sends a session id', () => {
@@ -181,6 +185,23 @@ describe('resolveProposal create', () => {
 
     expect(message.card?.session.ratePerKwh).toBe(0);
     expect(defaultedLabels(message)).not.toContain('Rate');
+  });
+
+  it('fills odometer and gas price the model gave, gas price in cents', () => {
+    const message = resolve({
+      action: 'create',
+      energyKwh: 38,
+      ratePerKwh: 0.45,
+      odometer: 44023,
+      gasPricePerGallon: 4.299
+    });
+
+    expect(message.card?.session).toMatchObject({ odometer: 44023, gasPriceCents: 430 });
+    expect(message.card?.rows.map((row) => [row.label, row.value])).toContainEqual([
+      'Odometer',
+      '44,023 mi'
+    ]);
+    expect(defaultedLabels(message)).not.toContain('Gas price');
   });
 
   it('asks for energy when it is missing', () => {
@@ -246,6 +267,18 @@ describe('resolveProposal update', () => {
       locationId: SESSION.locationId,
       ratePerKwh: SESSION.ratePerKwh
     });
+  });
+
+  it('keeps the stored odometer and gas price unless the model changes them', () => {
+    const kept = resolve({ action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 });
+    const changed = resolve({
+      action: 'update',
+      sessionId: toShortId(SESSION.id),
+      odometer: 12050
+    });
+
+    expect(kept.card?.session).toMatchObject({ odometer: 12000, gasPriceCents: 410 });
+    expect(changed.card?.session).toMatchObject({ odometer: 12050, gasPriceCents: 410 });
   });
 
   it('keeps the stored energy when the model only changes notes', () => {

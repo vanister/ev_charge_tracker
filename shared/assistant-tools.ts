@@ -39,6 +39,8 @@ export const proposeSessionArgsSchema = z.object({
   energyKwh: z.number().positive().optional(),
   ratePerKwh: z.number().min(0).optional(),
   chargedAt: localDateTimeSchema.optional(),
+  odometer: z.number().int().min(0).optional(),
+  gasPricePerGallon: z.number().min(0).optional(),
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 

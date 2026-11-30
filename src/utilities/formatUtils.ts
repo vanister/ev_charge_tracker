@@ -32,6 +32,10 @@ export function formatGasPrice(cents: number): string {
   return `$${(cents / 100).toFixed(2)}/gal`;
 }
 
+export function formatOdometer(miles: number): string {
+  return `${miles.toLocaleString('en-US')} mi`;
+}
+
 export function formatCostPerMile(costCents: number, miles: number): string {
   if (miles <= 0) {
     return '—';

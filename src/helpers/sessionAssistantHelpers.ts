@@ -17,7 +17,7 @@ import type {
   SessionField
 } from '../types/assistant-types';
 import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
-import { formatEnergy, formatRate } from '../utilities/formatUtils';
+import { formatEnergy, formatGasPrice, formatOdometer, formatRate } from '../utilities/formatUtils';
 import { createMessage } from './assistantHelpers';
 import { getVehicleDisplayName } from './sessionHelpers';
 
@@ -110,6 +110,8 @@ export function resolveProposal(
     // A create always has a listed location, so the 0 only satisfies the type
     ratePerKwh: args.ratePerKwh ?? existing?.ratePerKwh ?? location?.defaultRate ?? 0,
     chargedAt,
+    odometer: args.odometer ?? existing?.odometer,
+    gasPriceCents: toGasPriceCents(args.gasPricePerGallon, existing, data),
     notes: args.notes ?? existing?.notes
   };
 
@@ -120,7 +122,9 @@ export function resolveProposal(
         locationId: !args.locationId,
         // == null because a rate of 0 (free charging) is a real value
         ratePerKwh: args.ratePerKwh == null,
-        chargedAt: !args.chargedAt
+        chargedAt: !args.chargedAt,
+        // == null because a gas price of 0 is a real value
+        gasPriceCents: args.gasPricePerGallon == null
       };
 
   return toCardMessage(existing?.id, session, defaulted, data);
@@ -156,6 +160,18 @@ function toCardMessage(
       value: formatDateTime(session.chargedAt, data.dateTimePrefs),
       isDefaulted: !!defaulted.chargedAt
     },
+    {
+      label: 'Odometer',
+      // != null because a reading of 0 is valid
+      value: session.odometer != null ? formatOdometer(session.odometer) : '',
+      isDefaulted: false
+    },
+    {
+      label: 'Gas price',
+      // != null because a gas price of 0 is a real value
+      value: session.gasPriceCents != null ? formatGasPrice(session.gasPriceCents) : '',
+      isDefaulted: !!defaulted.gasPriceCents
+    },
     { label: 'Notes', value: session.notes ?? '', isDefaulted: false }
   ];
 
@@ -163,6 +179,20 @@ function toCardMessage(
     card: { sessionId, session, rows: rows.filter((row) => !!row.value) },
     cardState: 'pending'
   });
+}
+
+// A create starts from the default gas price like the form does, while an update keeps what is stored
+function toGasPriceCents(
+  gasPricePerGallon: number | undefined,
+  existing: ChargingSessionRecord | undefined,
+  data: AssistantData
+): number | undefined {
+  // == null because a gas price of 0 is a real value
+  if (gasPricePerGallon == null) {
+    return existing ? existing.gasPriceCents : data.defaultGasPriceCents;
+  }
+
+  return Math.round(gasPricePerGallon * 100);
 }
 
 function toContextSession(session: ChargingSessionRecord): ContextSession {

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
+import { DEFAULT_GAS_PRICE_CENTS } from '../constants';
 import { AssistantContext } from '../contexts/AssistantContext';
 import type { ChargingSessionRecord } from '../data/data-types';
 import {
@@ -69,6 +70,11 @@ export function AssistantProvider(props: AssistantProviderProps) {
         locations: locations.success ? locations.data : [],
         sessions,
         preferences: readPreferences(),
+        // == null because a gas price of 0 is a real value
+        defaultGasPriceCents:
+          settings.success && settings.data?.gasPriceCents != null
+            ? settings.data.gasPriceCents
+            : DEFAULT_GAS_PRICE_CENTS,
         dateTimePrefs: settings.success
           ? { dateFormat: settings.data?.dateFormat, timeFormat: settings.data?.timeFormat }
           : undefined

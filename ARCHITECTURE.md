@@ -475,14 +475,14 @@ buildSessionContext(data: AssistantData, now, timeZone): SessionContext
 resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
 ```
 
-Resolving: one resolver handles both actions. Ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
+Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model are looked up by prefix, and a miss asks which one. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
 
 ### Utilities (pure functions, `src/utilities/`)
 
 ```ts
 // dataUtils.ts — generateId(generator?: Crypto): string
 // dateUtils.ts — date-fns wrappers: formatDate, formatDateTime, isSameDay, startOfDay, subDays, getDateRangeForTimeFilter, etc.
-// formatUtils.ts — formatCost, formatEnergy, formatRate, formatBytes, formatBackupReminderInterval
+// formatUtils.ts — formatCost, formatEnergy, formatRate, formatGasPrice, formatOdometer, formatBytes, formatBackupReminderInterval
 // backupUtils.ts — exportBackup, readBackupFile, restoreBackup, isBackupOverdue
 // themeUtils.ts — getSystemTheme, getStoredTheme, applyTheme
 // notificationUtils.ts — browser notification API helpers

@@ -4,11 +4,8 @@ import type { DateTimeFormatPrefs } from './shared-types';
 
 export type AssistantPanelSize = 'half' | 'full';
 
-// The fields a chat can set; cost is derived and gas price and odometer stay with the form
-export type ResolvedSession = Omit<
-  ChargingSessionRecord,
-  'id' | 'costCents' | 'gasPriceCents' | 'odometer'
->;
+// Every field the session form has; cost is derived on save
+export type ResolvedSession = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
 
 export type SessionField = keyof ResolvedSession;
 
@@ -46,5 +43,7 @@ export type AssistantData = {
   locations: LocationRecord[];
   sessions: ChargingSessionRecord[];
   preferences: UserPreferences;
+  // The gas price a new session starts with, as on the session form
+  defaultGasPriceCents: number;
   dateTimePrefs?: DateTimeFormatPrefs;
 };
