@@ -8,7 +8,7 @@ import {
 } from '../../helpers/sessionHelpers';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { useImmerState } from '../../hooks/useImmerState';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useSessions } from '../../hooks/useSessions';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import type { TimeFilterValue } from '../../types/shared-types';
@@ -28,7 +28,7 @@ const DEFAULT_TIME_RANGE: TimeFilterValue = '7d';
 // Filters are saved to preferences on every change, so the list reopens the way the user left it
 export function useSessionsList() {
   const { preferences, updatePreferences } = useUserPreferences();
-  const { activeVehicles, activeLocations } = useReferenceData();
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
   // Changes after the assistant saves an approved session, so the list reloads
   const { approvedCount } = useAssistantContext();

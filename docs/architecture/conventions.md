@@ -28,7 +28,7 @@ app/
 │   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications, assistant opt-out
 │   │   └── vehicles/ ← vehicles settings section, details/form
 │   └── onboarding/   ← 4-step wizard
-├── App.tsx           ← root component (init check, then Toast, ReferenceData and Assistant providers)
+├── App.tsx           ← root component (init check, then Toast, VehiclesAndLocations and Assistant providers)
 ├── main.tsx          ← entry point (provider hierarchy)
 ├── router.tsx        ← route definitions
 ├── constants.ts      ← app-wide constants

@@ -4,7 +4,7 @@ import { usePageConfig } from '../../hooks/usePageConfig';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
 import { useMaintenanceRecords } from '../../hooks/useMaintenanceRecords';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { Button } from '../../components/Button';
 import { FormFooter } from '../../components/FormFooter';
 import { EmptyState } from '../../components/EmptyState';
@@ -53,7 +53,7 @@ export function MaintenanceDetails() {
     useMaintenanceRecords();
   const { showToast } = useToast();
   // Every vehicle, so an edited record's soft-deleted vehicle stays selectable
-  const { vehicles } = useReferenceData();
+  const { vehicles } = useVehiclesAndLocations();
 
   const [formState, setFormState] = useImmerState<MaintenanceDetailsState>(() => ({
     ...DEFAULT_FORM_DATA,

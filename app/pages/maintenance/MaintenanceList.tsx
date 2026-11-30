@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useMaintenanceRecords } from '../../hooks/useMaintenanceRecords';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { ItemListButton } from '../../components/ItemListButton';
@@ -38,7 +38,7 @@ export function MaintenanceList() {
   const { getMaintenanceRecordList, deleteMaintenanceRecord } = useMaintenanceRecords();
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   // Every vehicle for the map, so records of soft-deleted vehicles still show a name
-  const { vehicles, activeVehicles } = useReferenceData();
+  const { vehicles, activeVehicles } = useVehiclesAndLocations();
   const [state, setState] = useImmerState<MaintenanceListState>(DEFAULT_STATE);
 
   const vehicleMap = useMemo(() => createVehicleMap(vehicles), [vehicles]);

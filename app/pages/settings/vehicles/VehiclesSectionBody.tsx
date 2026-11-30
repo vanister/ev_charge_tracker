@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useReferenceData } from '../../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../../hooks/useVehiclesAndLocations';
 import { useVehicles } from '../../../hooks/useVehicles';
 import { ItemListButton } from '../../../components/ItemListButton';
 import { VehicleItem } from './VehicleItem';
@@ -8,7 +8,7 @@ import { VehicleItem } from './VehicleItem';
 export function VehiclesSectionBody() {
   const navigate = useNavigate();
   const { deleteVehicle } = useVehicles();
-  const { activeVehicles } = useReferenceData();
+  const { activeVehicles } = useVehiclesAndLocations();
   const sortedVehicles = useMemo(
     () => [...activeVehicles].sort((a, b) => b.createdAt - a.createdAt),
     [activeVehicles]

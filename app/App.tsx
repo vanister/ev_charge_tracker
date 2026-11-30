@@ -3,7 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { FullscreenLoader } from './components/FullscreenLoader';
 import { AssistantProvider } from './providers/AssistantProvider';
-import { ReferenceDataProvider } from './providers/ReferenceDataProvider';
+import { VehiclesAndLocationsProvider } from './providers/VehiclesAndLocationsProvider';
 import { ToastProvider } from './providers/ToastProvider';
 
 export function App() {
@@ -22,12 +22,12 @@ export function App() {
 
   return (
     <ToastProvider>
-      <ReferenceDataProvider>
+      <VehiclesAndLocationsProvider>
         {/* Above every route so the conversation is not tied to one page; toast sits above it because Toast needs the router */}
         <AssistantProvider>
           <Outlet />
         </AssistantProvider>
-      </ReferenceDataProvider>
+      </VehiclesAndLocationsProvider>
     </ToastProvider>
   );
 }

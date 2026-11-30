@@ -102,7 +102,7 @@ type SystemConfigRecord = {
 type ActiveState = 0 | 1; // soft delete pattern
 ```
 
-`db.ts` holds the Dexie schema and its upgrades (v5 backfills `gasPriceCents` on sessions, v6 moves the legacy teal location color to blue). `backup-schema.ts` defines `BackupFileSchema`, the Zod schema for the JSON backup format (the `BackupFile` type is in `app/pages/settings/settings-types.ts`). `repositories.ts` holds the reads that run outside `DatabaseProvider` or before the app is ready: `seedDefaultLocations`, `loadSettings`, `loadSystemConfig`, and `observeReferenceData`, the live query behind `ReferenceDataProvider`.
+`db.ts` holds the Dexie schema and its upgrades (v5 backfills `gasPriceCents` on sessions, v6 moves the legacy teal location color to blue). `backup-schema.ts` defines `BackupFileSchema`, the Zod schema for the JSON backup format (the `BackupFile` type is in `app/pages/settings/settings-types.ts`). `repositories.ts` holds the reads that run outside `DatabaseProvider` or before the app is ready: `seedDefaultLocations`, `loadSettings`, `loadSystemConfig`, and `observeVehiclesAndLocations`, the live query behind `VehiclesAndLocationsProvider`.
 
 ## ID Generation
 
@@ -126,7 +126,7 @@ Usage: check `result.success` before accessing `result.data`. Hook CRUD methods 
 
 ## Data hooks
 
-All data hooks follow the same pattern: call `useDatabase()` internally, return an object of `useCallback`-wrapped async functions that return `Promise<Result<T>>`. The exceptions are noted below: `completeOnboarding`, the `localStorage`-backed `useUserPreferences`, and `useReferenceData`, which returns live lists.
+All data hooks follow the same pattern: call `useDatabase()` internally, return an object of `useCallback`-wrapped async functions that return `Promise<Result<T>>`. The exceptions are noted below: `completeOnboarding`, the `localStorage`-backed `useUserPreferences`, and `useVehiclesAndLocations`, which returns live lists.
 
 ### useVehicles
 
@@ -228,10 +228,10 @@ type UserPreferences = {
 };
 ```
 
-### useReferenceData
+### useVehiclesAndLocations
 
 ```ts
-function useReferenceData(): {
+function useVehiclesAndLocations(): {
   vehicles: VehicleRecord[];         // all, soft-deleted included, oldest first
   activeVehicles: VehicleRecord[];
   locations: LocationRecord[];       // all, soft-deleted included, by order
