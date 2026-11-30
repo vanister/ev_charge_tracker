@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Link } from 'react-router-dom';
 import type { VehicleRecord } from '../../../data/data-types';
 import { Icon } from '../../../components/Icon';
@@ -17,10 +18,18 @@ export function VehicleItem(props: VehicleItemProps) {
   };
 
   const displayName = getVehicleDisplayName(vehicle);
-  const subtitle = vehicle.name ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : `${vehicle.year}`;
+  const subtitle = vehicle.name
+    ? `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+    : `${vehicle.year}`;
 
   return (
-    <div className="bg-surface border-default hover:border-default-hover rounded-lg border p-4 transition-colors">
+    <div
+      className={clsx(
+        'rounded-lg border p-4 transition-colors',
+        'bg-surface border-default',
+        'hover:border-default-hover'
+      )}
+    >
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="text-body mb-1 text-lg font-semibold">{displayName}</h3>
@@ -30,14 +39,22 @@ export function VehicleItem(props: VehicleItemProps) {
         <div className="flex items-center gap-2">
           <Link
             to={withVehicleQuery('/maintenance', vehicle.id)}
-            className="text-body-secondary hover:text-body hover:bg-background rounded-lg p-2 transition-colors"
+            className={clsx(
+              'rounded-lg p-2 transition-colors',
+              'text-body-secondary',
+              'hover:bg-background hover:text-body'
+            )}
             aria-label="View service records"
           >
             <Icon name="wrench" size="sm" />
           </Link>
           <Link
             to={`/settings/vehicles/${vehicle.id}/edit`}
-            className="text-body-secondary hover:text-body hover:bg-background rounded-lg p-2 transition-colors"
+            className={clsx(
+              'rounded-lg p-2 transition-colors',
+              'text-body-secondary',
+              'hover:bg-background hover:text-body'
+            )}
             aria-label="Edit vehicle"
           >
             <Icon name="edit" size="sm" />
@@ -45,7 +62,11 @@ export function VehicleItem(props: VehicleItemProps) {
           <button
             type="button"
             onClick={handleDelete}
-            className="text-body-secondary hover:bg-background rounded-lg p-2 transition-colors hover:text-red-500"
+            className={clsx(
+              'rounded-lg p-2 transition-colors',
+              'text-body-secondary',
+              'hover:bg-background hover:text-red-500'
+            )}
             aria-label="Delete vehicle"
           >
             <Icon name="trash-2" size="sm" />

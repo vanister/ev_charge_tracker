@@ -28,15 +28,19 @@ export function Toast({ id, message, variant, action, exiting, onDismiss }: Toas
     action?.onClick?.();
   };
 
-  const buttonLinkClasses =
-    'bg-primary hover:bg-primary-hover shrink-0 rounded-lg px-3 py-3 text-sm font-medium text-white transition-colors';
+  const buttonLinkClasses = clsx(
+    'shrink-0 rounded-lg px-3 py-3 transition-colors',
+    'bg-primary text-sm font-medium text-white',
+    'hover:bg-primary-hover'
+  );
 
   return (
     <div
       role="alert"
       aria-live="polite"
       className={clsx(
-        'bg-surface border-default flex items-center gap-3 rounded-lg border px-4 py-5 shadow-lg',
+        'flex items-center gap-3 rounded-lg border px-4 py-5',
+        'bg-surface border-default shadow-lg',
         exiting ? 'animate-toast-out' : 'animate-toast-in'
       )}
     >

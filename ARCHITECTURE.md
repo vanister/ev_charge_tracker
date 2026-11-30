@@ -5,7 +5,6 @@ Living document of shared contracts, patterns, and structure for the EV Charge T
 Last updated: 2026-11-30
 
 <!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
-<!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
 
 ---
 
@@ -42,14 +41,14 @@ All data is local. The only server code is the stateless assistant Worker (see [
 
 **Tables and indexes:**
 
-| Table                | Primary Key | Indexes                                |
-|----------------------|-------------|----------------------------------------|
-| `vehicles`           | `id`        | `isActive`, `createdAt`                |
+| Table                | Primary Key | Indexes                                                         |
+| -------------------- | ----------- | --------------------------------------------------------------- |
+| `vehicles`           | `id`        | `isActive`, `createdAt`                                         |
 | `sessions`           | `id`        | `vehicleId`, `locationId`, `chargedAt`, `[vehicleId+chargedAt]` |
-| `locations`          | `id`        | `isActive`, `createdAt`, `order`       |
-| `settings`           | `key`       | —                                      |
-| `systemConfig`       | `key`       | —                                      |
-| `maintenanceRecords` | `id`        | `vehicleId`, `servicedAt`, `[vehicleId+servicedAt]` |
+| `locations`          | `id`        | `isActive`, `createdAt`, `order`                                |
+| `settings`           | `key`       | —                                                               |
+| `systemConfig`       | `key`       | —                                                               |
+| `maintenanceRecords` | `id`        | `vehicleId`, `servicedAt`, `[vehicleId+servicedAt]`             |
 
 ### Entity Schemas (Zod, defined in `app/data/schemas.ts`)
 
@@ -61,13 +60,13 @@ type Vehicle = {
   name?: string;
   make: string;
   model: string;
-  year: number;        // integer
+  year: number; // integer
   trim?: string;
   batteryCapacity?: number;
   range?: number;
   notes?: string;
-  icon: string;        // emoji or custom string, NOT constrained to IconName
-  createdAt: number;   // epoch ms
+  icon: string; // emoji or custom string, NOT constrained to IconName
+  createdAt: number; // epoch ms
   isActive: ActiveState;
 };
 
@@ -75,7 +74,7 @@ type Location = {
   id: string;
   name: string;
   icon: IconName;
-  color: string;       // hex value
+  color: string; // hex value
   defaultRate: number;
   createdAt: number;
   isActive: ActiveState;
@@ -88,8 +87,8 @@ type ChargingSession = {
   locationId: string;
   energyKwh: number;
   ratePerKwh: number;
-  costCents: number;   // auto-calculated: Math.round(energyKwh * ratePerKwh * 100)
-  chargedAt: number;   // epoch ms
+  costCents: number; // auto-calculated: Math.round(energyKwh * ratePerKwh * 100)
+  chargedAt: number; // epoch ms
   notes?: string;
 };
 
@@ -116,7 +115,7 @@ type MaintenanceRecord = {
   createdAt: number;
 };
 
-type ActiveState = 0 | 1;  // soft delete pattern
+type ActiveState = 0 | 1; // soft delete pattern
 ```
 
 ### ID Generation
@@ -137,7 +136,7 @@ function useVehicles(): {
   createVehicle(input: CreateVehicleInput): Promise<Result<Vehicle>>;
   updateVehicle(id: string, input: UpdateVehicleInput): Promise<Result<Vehicle>>;
   deleteVehicle(id: string): Promise<Result<void>>;
-}
+};
 // CreateVehicleInput = Omit<Vehicle, 'id' | 'createdAt' | 'isActive'>
 // UpdateVehicleInput = Partial<Omit<Vehicle, 'id' | 'createdAt'>>
 // Input types defined in app/pages/settings/vehicles/vehicle-types.ts
@@ -153,7 +152,7 @@ function useSessions(): {
   updateSession(id: string, input: UpdateSessionInput): Promise<Result<ChargingSession>>;
   deleteSession(id: string): Promise<Result<void>>;
   hasAnySessions(): Promise<Result<boolean>>;
-}
+};
 // SessionFilters = { vehicleId?: string; locationId?: string; dateRange?: { start: number; end: number } }
 // CreateSessionInput = Omit<ChargingSession, 'id' | 'costCents'>  (cost auto-calculated)
 // UpdateSessionInput = Partial<Omit<ChargingSession, 'id'>>
@@ -168,7 +167,7 @@ function useLocations(): {
   createLocation(loc: NewLocation): Promise<Result<Location>>;
   updateLocation(id: string, loc: UpdateLocation): Promise<Result<Location>>;
   deleteLocation(id: string): Promise<Result<void>>;
-}
+};
 // NewLocation = Omit<Location, 'id' | 'createdAt' | 'isActive'>
 // UpdateLocation = Partial<Omit<Location, 'id' | 'createdAt'>>
 // Input types defined in app/pages/settings/locationHelpers.ts
@@ -181,9 +180,12 @@ function useMaintenanceRecords(): {
   getMaintenanceRecordList(vehicleId?: string): Promise<Result<MaintenanceRecord[]>>;
   getMaintenanceRecord(id: string): Promise<Result<MaintenanceRecord | undefined>>;
   createMaintenanceRecord(input: CreateMaintenanceRecordInput): Promise<Result<MaintenanceRecord>>;
-  updateMaintenanceRecord(id: string, input: UpdateMaintenanceRecordInput): Promise<Result<MaintenanceRecord>>;
+  updateMaintenanceRecord(
+    id: string,
+    input: UpdateMaintenanceRecordInput
+  ): Promise<Result<MaintenanceRecord>>;
   deleteMaintenanceRecord(id: string): Promise<Result<void>>;
-}
+};
 // CreateMaintenanceRecordInput = Omit<MaintenanceRecord, 'id' | 'createdAt'>
 // UpdateMaintenanceRecordInput = Partial<Omit<MaintenanceRecord, 'id' | 'createdAt'>>
 // Input types defined locally in the hook file
@@ -196,7 +198,7 @@ function useSettings(): {
   getSettings(): Promise<Result<Settings | undefined>>;
   updateSettings(updates: Partial<Omit<Settings, 'key'>>): Promise<Result<boolean>>;
   completeOnboarding(): Promise<void>;
-}
+};
 ```
 
 ### useUserPreferences
@@ -206,7 +208,7 @@ function useUserPreferences(storage?: Storage): {
   preferences: UserPreferences;
   updatePreferences(partial: Partial<UserPreferences>): void;
   resetPreferences(): void;
-}
+};
 ```
 
 `UserPreferences` is stored in `localStorage` (not IndexedDB):
@@ -233,11 +235,11 @@ type UserPreferences = {
 
 ```ts
 function useReferenceData(): {
-  vehicles: VehicleRecord[];         // all, soft-deleted included, oldest first
+  vehicles: VehicleRecord[]; // all, soft-deleted included, oldest first
   activeVehicles: VehicleRecord[];
-  locations: LocationRecord[];       // all, soft-deleted included, by order
+  locations: LocationRecord[]; // all, soft-deleted included, by order
   activeLocations: LocationRecord[];
-}
+};
 ```
 
 Read vehicle and location lists only from here; `useVehicles` and `useLocations` keep the single-record reads and the writes. Pick `vehicles` or `locations` when records of deleted ones still need a name (maintenance list, an edited record's vehicle), the active lists otherwise.
@@ -247,16 +249,37 @@ Read vehicle and location lists only from here; `useVehicles` and `useLocations`
 ```ts
 function useDatabase(): { db: EvChargTrackerDb };
 function useAppInitialization(): { isInitialized: boolean; error: string | null };
-function useTheme(): { theme: ThemeMode; resolvedTheme: 'light' | 'dark'; updateTheme(theme: ThemeMode): Promise<void> };
-function useLayoutConfig(): { title: string; setTitle(title: string): void; hideTabBar: boolean; setHideTabBar(value: boolean): void };
-function useToast(): { toasts: Toast[]; showToast(options: ShowToastOptions): string; dismissToast(id: string): void };
+function useTheme(): {
+  theme: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
+  updateTheme(theme: ThemeMode): Promise<void>;
+};
+function useLayoutConfig(): {
+  title: string;
+  setTitle(title: string): void;
+  hideTabBar: boolean;
+  setHideTabBar(value: boolean): void;
+};
+function useToast(): {
+  toasts: Toast[];
+  showToast(options: ShowToastOptions): string;
+  dismissToast(id: string): void;
+};
 function usePageConfig(title: string, hideTabBar?: boolean): { updateTitle(title: string): void };
-function useImmerState<T>(initialValue: T | (() => T)): readonly [T, (updater: T | ((draft: T) => void)) => void];
+function useImmerState<T>(
+  initialValue: T | (() => T)
+): readonly [T, (updater: T | ((draft: T) => void)) => void];
 function useNavigationGuard(options: { enabled: boolean; message?: string | (() => string) }): void;
-function useBackupReminder(dontShow?: boolean): { needsReminder: boolean; dismissReminder(): Promise<void> };
+function useBackupReminder(dontShow?: boolean): {
+  needsReminder: boolean;
+  dismissReminder(): Promise<void>;
+};
 function useAppUpdateAvailable(dontToast?: boolean): { needsUpdate: boolean; applyUpdate(): void };
 function useScrollToHash(): void;
-function useNotificationPermission(): { permission: NotificationPermission; requestPermission(): Promise<void> };
+function useNotificationPermission(): {
+  permission: NotificationPermission;
+  requestPermission(): Promise<void>;
+};
 ```
 
 ### Assistant Hooks
@@ -287,15 +310,15 @@ function useOnlineStatus(): { isOnline: boolean };
 
 **Bindings and vars** (no account id or secret is in the repo):
 
-| Name                          | Kind       | Purpose                                                                    |
-|-------------------------------|------------|----------------------------------------------------------------------------|
-| `ASSETS`                      | assets     | Static app, SPA fallback                                                   |
-| `AI`                          | Workers AI | The model call, only inside `createWorkersAiClient`                        |
-| `ASSISTANT_RATE_LIMIT`        | rate limit | Per-IP limit (10 per 60s, counted per Cloudflare location, so approximate) |
-| `ASSISTANT_ENABLED`           | var        | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
-| `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)         |
-| `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                             |
-| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 98304                                                           |
+| Name                          | Kind          | Purpose                                                                           |
+| ----------------------------- | ------------- | --------------------------------------------------------------------------------- |
+| `ASSETS`                      | assets        | Static app, SPA fallback                                                          |
+| `AI`                          | Workers AI    | The model call, only inside `createWorkersAiClient`                               |
+| `ASSISTANT_RATE_LIMIT`        | rate limit    | Per-IP limit (10 per 60s, counted per Cloudflare location, so approximate)        |
+| `ASSISTANT_ENABLED`           | var           | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
+| `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)                   |
+| `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                                       |
+| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 98304                                                                     |
 
 The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
 
@@ -317,6 +340,7 @@ method check (405)
 Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` and `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
 
 **Seams.**
+
 - `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
 - Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format. A tool call is accepted only when its name is one of the area's tools, then its arguments are parsed with the shared `toolCallSchema`, a union keyed by `tool`, so a proposal's arguments are typed by the tool that made it.
 - Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, each new tool in `toolCallSchema`, and a client resolver for its proposals.
@@ -399,45 +423,45 @@ React Router v7 with this route tree:
 
 Reusable UI building blocks. Key contracts:
 
-| Component            | Key Props                                                    |
-|----------------------|--------------------------------------------------------------|
-| `Button`             | `variant: 'primary' \| 'secondary'`, `fullWidth?`, `type?`  |
-| `FormInput`          | `id`, `label`, `required?` + native input attrs              |
-| `FormSelect`         | `id`, `label`, `options?: SelectOption[]` or `children`       |
-| `FormTextarea`       | `id`, `label`, `required?` + native textarea attrs           |
-| `Icon`               | `name: IconName`, `size?: 'sm' \| 'md' \| 'lg'`, `color?`  |
-| `IconGrid`           | `selectedIcon?`, `onIconSelect`                               |
-| `Section`            | `title`, `children`, `action?`, `noCard?`, `id?`            |
-| `SectionHeader`      | `title?`, `action?`                                           |
-| `EmptyState`         | `icon?`, `title`, `message`, `actionLabel?`, `onAction?`     |
-| `Toast`              | `Toast & { onDismiss }`                                       |
-| `ToastContainer`     | (none — portal-rendered)                                      |
-| `ButtonRow`          | `options`, `value`, `onChange`                                 |
-| `ItemListButton`     | `label`, `onClick`, `variant?`                                |
-| `FormFooter`         | `children` (fixed bottom container for form actions)          |
-| `FileSelect`         | `accept?`, `onChange` (forwardRef)                            |
-| `SessionsFilter`     | vehicles, locations, selected IDs, time range, callbacks      |
-| `ExportBackupButton` | `onSuccess?`, `onError?`, `label?`, `disabled?`              |
-| `RestoreBackupButton`| `onSuccess`, `onError?`, `label?`, `skipConfirm?`            |
-| `FullscreenLoader`   | `header?`, `description?`                                     |
-| `GenericError`       | (none — ErrorBoundary fallback)                               |
-| `RequireOnboarding`  | (none — route guard, renders Outlet)                          |
+| Component             | Key Props                                                  |
+| --------------------- | ---------------------------------------------------------- |
+| `Button`              | `variant: 'primary' \| 'secondary'`, `fullWidth?`, `type?` |
+| `FormInput`           | `id`, `label`, `required?` + native input attrs            |
+| `FormSelect`          | `id`, `label`, `options?: SelectOption[]` or `children`    |
+| `FormTextarea`        | `id`, `label`, `required?` + native textarea attrs         |
+| `Icon`                | `name: IconName`, `size?: 'sm' \| 'md' \| 'lg'`, `color?`  |
+| `IconGrid`            | `selectedIcon?`, `onIconSelect`                            |
+| `Section`             | `title`, `children`, `action?`, `noCard?`, `id?`           |
+| `SectionHeader`       | `title?`, `action?`                                        |
+| `EmptyState`          | `icon?`, `title`, `message`, `actionLabel?`, `onAction?`   |
+| `Toast`               | `Toast & { onDismiss }`                                    |
+| `ToastContainer`      | (none — portal-rendered)                                   |
+| `ButtonRow`           | `options`, `value`, `onChange`                             |
+| `ItemListButton`      | `label`, `onClick`, `variant?`                             |
+| `FormFooter`          | `children` (fixed bottom container for form actions)       |
+| `FileSelect`          | `accept?`, `onChange` (forwardRef)                         |
+| `SessionsFilter`      | vehicles, locations, selected IDs, time range, callbacks   |
+| `ExportBackupButton`  | `onSuccess?`, `onError?`, `label?`, `disabled?`            |
+| `RestoreBackupButton` | `onSuccess`, `onError?`, `label?`, `skipConfirm?`          |
+| `FullscreenLoader`    | `header?`, `description?`                                  |
+| `GenericError`        | (none — ErrorBoundary fallback)                            |
+| `RequireOnboarding`   | (none — route guard, renders Outlet)                       |
 
 ### Assistant components (`app/components/assistant/`)
 
 None hold business logic. Long class lists are split into `clsx` arguments by concern (position, layout, color, states). `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
 
-| Component             | Role                                                                                    |
-|-----------------------|-----------------------------------------------------------------------------------------|
-| `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
-| `AssistantButton`     | Fixed button above the tab bar                                                          |
+| Component             | Role                                                                                                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button                                                                                      |
+| `AssistantButton`     | Fixed button above the tab bar                                                                                                                                                                                              |
 | `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open and eases between heights (both skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
-| `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
-| `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                     |
-| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
-| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
-| `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline |
-| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
+| `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest                                                                                                                        |
+| `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                                                                                                                                                          |
+| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`                                                                                                                                            |
+| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                                                                                                                                                                 |
+| `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline                                                                                                    |
+| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal)                              |
 
 `index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
 
@@ -537,6 +561,7 @@ app/
 ```
 
 **Rules:**
+
 - Types stay close to their feature; move to `app/types/` only when shared across features
 - No barrel/index files
 - One component per file
