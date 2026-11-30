@@ -11,7 +11,7 @@ import type {
   ActiveState,
   EvChargTrackerDb,
   LocationRecord,
-  ReferenceData,
+  VehiclesAndLocations,
   SettingsRecord,
   SystemConfigRecord
 } from './data-types';
@@ -73,7 +73,9 @@ export async function loadSettings(db: EvChargTrackerDb): Promise<SettingsRecord
 }
 
 // Emits on subscribe and again whenever either table changes
-export function observeReferenceData(db: EvChargTrackerDb): Observable<ReferenceData> {
+export function observeVehiclesAndLocations(
+  db: EvChargTrackerDb
+): Observable<VehiclesAndLocations> {
   return liveQuery(async () => {
     const [vehicles, locations] = await Promise.all([
       db.vehicles.orderBy('createdAt').toArray(),

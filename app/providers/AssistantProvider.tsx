@@ -14,7 +14,7 @@ import {
 import { readPreferences } from '../helpers/preferenceHelpers';
 import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
 import { useImmerState } from '../hooks/useImmerState';
-import { useReferenceData } from '../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../hooks/useVehiclesAndLocations';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
 import { useSettings } from '../hooks/useSettings';
 import type {
@@ -55,7 +55,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
   const conversationRef = useRef(0);
   // Guards a double send in the same render, before isSending reaches the closure
   const isSendingRef = useRef(false);
-  const { activeVehicles, activeLocations } = useReferenceData();
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
   const { getSettings } = useSettings();
   const saveSession = useSaveAssistantSession();
 
