@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
+    "dev:remote": "REMOTE_BINDINGS=true vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",

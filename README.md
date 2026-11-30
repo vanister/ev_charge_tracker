@@ -50,7 +50,7 @@ The app runs fully in `npm run dev` without a Cloudflare account. The assistant'
 ```bash
 cp .dev.vars.example .dev.vars
 npx wrangler login
-REMOTE_BINDINGS=true npm run dev
+npm run dev:remote
 ```
 
 `.dev.vars` is gitignored. It holds the kill switch (`ASSISTANT_ENABLED`) and the optional assistant settings, which fall back to defaults when unset. Never commit real values.

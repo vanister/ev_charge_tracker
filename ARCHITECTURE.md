@@ -316,7 +316,7 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 **Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
 
-**Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `REMOTE_BINDINGS=true npm run dev` after `wrangler login` to use the real model.
+**Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `npm run dev:remote` (it sets `REMOTE_BINDINGS=true`) after `wrangler login` to use the real model.
 
 ### Shared types and schemas (`shared/`)
 
