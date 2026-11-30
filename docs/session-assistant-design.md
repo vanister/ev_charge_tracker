@@ -5,6 +5,7 @@
 Nov 27, 2026
 
 > **v1 revision (Nov 29, 2026).** After review, v1 was simplified. Where this doc disagrees, the revision wins and [ARCHITECTURE.md](../ARCHITECTURE.md) describes the current code.
+> What shipped, and how it differs from this design, is in [session-assistant-as-built.md](./session-assistant-as-built.md).
 > - No streaming: one request, one JSON response (`reply`, `proposal` or `error`). Streaming may come back later.
 > - The assistant lives on the Sessions list only. It adds sessions, or changes sessions the list is showing, through an approval card (Save, Discard). No read tools and no form patching.
 > - One conversation in `AssistantProvider`, above every route, kept until the user starts a new one. No page scopes.
