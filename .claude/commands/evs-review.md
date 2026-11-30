@@ -7,7 +7,7 @@ Review the changes before signing off. [AGENTS.md](../../AGENTS.md) and [ARCHITE
 
 ## Scope
 
-- Review everything that changed against `main`: committed, staged, unstaged and untracked (`git diff main...`, `git status`)
+- Review everything that changed since the branch left `main`, committed or not: `git diff $(git merge-base main HEAD)` for tracked files, plus the untracked files listed by `git status --short`
 - Dispatch a sub-agent for a cold review when the changes exceed 100 lines
 
 ## Checklist
