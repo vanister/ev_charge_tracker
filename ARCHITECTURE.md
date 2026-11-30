@@ -308,7 +308,7 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 - Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
 - Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
 
-**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `proposal` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged.
+**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `proposal` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
 
 **Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
 
