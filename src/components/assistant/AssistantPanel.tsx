@@ -23,7 +23,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         'fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl flex-col',
         'bg-surface border-default rounded-t-2xl border shadow-2xl',
         'motion-safe:animate-panel-up',
-        // Keeps the theme color fade from the base layer while also easing half to full
+        // Keeps the base layer theme color fade while also easing between half and full height
         'motion-safe:transition-[height,background-color,color,border-color] motion-safe:duration-200 motion-safe:ease-out',
         ASSISTANT_PANEL_HEIGHT_CLASS[panelSize]
       )}
