@@ -4,6 +4,7 @@ import { Section } from '../../components/Section';
 import { LocationsSectionBody } from './LocationsSection';
 import { VehiclesSectionBody } from './vehicles/VehiclesSectionBody';
 import { SessionSectionBody } from './SessionSectionBody';
+import { AssistantSectionBody } from './AssistantSectionBody';
 import { GasComparisonSectionBody } from './GasComparisonSectionBody';
 import { StorageSectionBody } from './StorageSectionBody';
 import { UpdateSectionBody } from './UpdateSectionBody';
@@ -37,6 +38,10 @@ export function Settings() {
 
         <Section title="Session" cardClassName="space-y-4">
           <SessionSectionBody />
+        </Section>
+
+        <Section title="Assistant" id="assistant">
+          <AssistantSectionBody />
         </Section>
 
         <Section title="Gas Comparison" id="gas-comparison" cardClassName="space-y-4">

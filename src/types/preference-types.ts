@@ -2,6 +2,8 @@ export type UserPreferences = {
   lastVehicleId?: string;
   lastLocationId?: string;
   recentSessionsLimit: number;
+  // Opt-out for the chat assistant; off means it never renders, so nothing is sent
+  isAssistantEnabled: boolean;
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;

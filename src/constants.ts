@@ -27,6 +27,7 @@ export const TIME_FILTER_OPTIONS = [
 // Preferences
 export const DEFAULT_PREFERENCES: UserPreferences = {
   recentSessionsLimit: RECENT_SESSIONS_LIMIT,
+  isAssistantEnabled: true,
   sessionsFilterTimeRange: '31d',
   sessionsFilterIsOpen: false,
   dashboardFilterTimeRange: '31d',

@@ -217,6 +217,7 @@ type UserPreferences = {
   lastVehicleId?: string;
   lastLocationId?: string;
   recentSessionsLimit: number;
+  isAssistantEnabled: boolean; // Settings > Assistant opt-out, default true
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;
@@ -414,7 +415,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 
 | Component             | Role                                                                                    |
 |-----------------------|-----------------------------------------------------------------------------------------|
-| `Assistant`           | `sessionsInView` prop; nothing when disabled, the panel when open, else the button      |
+| `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
 | `AssistantButton`     | Fixed button above the tab bar                                                          |
 | `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open and eases between heights (both skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
 | `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
@@ -511,7 +512,7 @@ src/
 │   ├── dashboard/    ← stats, charts, recent sessions, gas comparison, maintenance summary
 │   ├── sessions/     ← session list, details/form, date grouping
 │   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
-│   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications
+│   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications, assistant opt-out
 │   │   └── vehicles/ ← vehicles settings section, details/form
 │   └── onboarding/   ← 3-step wizard
 ├── App.tsx           ← root component (init check + ToastProvider)

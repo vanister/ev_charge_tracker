@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { ChargingSessionRecord } from '../../data/data-types';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { AssistantButton } from './AssistantButton';
 import { AssistantPanel } from './AssistantPanel';
 
@@ -11,9 +12,10 @@ type AssistantProps = {
 
 export function Assistant(props: AssistantProps) {
   const { isOpen, isDisabled, send } = useAssistantContext();
+  const { preferences } = useUserPreferences();
 
-  // A disabled assistant stays hidden until reload
-  if (isDisabled) {
+  // Turned off by the user in Settings, or by the server's kill switch until reload
+  if (!preferences.isAssistantEnabled || isDisabled) {
     return null;
   }
 

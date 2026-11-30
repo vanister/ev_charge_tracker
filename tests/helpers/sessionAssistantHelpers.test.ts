@@ -61,7 +61,12 @@ function data(overrides: Partial<AssistantData> = {}): AssistantData {
     vehicles: [MACH_E],
     locations: [HOME, WORK],
     sessions: [SESSION],
-    preferences: { recentSessionsLimit: 10, lastVehicleId: MACH_E.id, lastLocationId: HOME.id },
+    preferences: {
+      recentSessionsLimit: 10,
+      isAssistantEnabled: true,
+      lastVehicleId: MACH_E.id,
+      lastLocationId: HOME.id
+    },
     ...overrides
   };
 }
@@ -187,7 +192,10 @@ describe('resolveProposal create', () => {
 
   it('asks which vehicle for an unknown id or when no default is clear', () => {
     const which = { text: 'Which vehicle: Mach-E, Model 3?' };
-    const twoVehicles = { vehicles: [MACH_E, MODEL_3], preferences: { recentSessionsLimit: 10 } };
+    const twoVehicles = {
+      vehicles: [MACH_E, MODEL_3],
+      preferences: { recentSessionsLimit: 10, isAssistantEnabled: true }
+    };
 
     expect(
       resolve({ action: 'create', energyKwh: 5, vehicleId: 'zzzzz' }, twoVehicles)
