@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
+import type { Turn } from '../../shared/assistant-types';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
 import { DEFAULT_GAS_PRICE_CENTS } from '../constants';
 import { AssistantContext } from '../contexts/AssistantContext';
 import type { ChargingSessionRecord } from '../data/data-types';
 import {
   buildAssistantRequest,
+  createFailedReply,
   createMessage,
   toAssistantReply,
   toHistory
@@ -16,7 +18,12 @@ import { useLocations } from '../hooks/useLocations';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
 import { useSettings } from '../hooks/useSettings';
 import { useVehicles } from '../hooks/useVehicles';
-import type { AssistantData, AssistantMessage, AssistantPanelSize } from '../types/assistant-types';
+import type {
+  AssistantData,
+  AssistantMessage,
+  AssistantPanelSize,
+  AssistantReply
+} from '../types/assistant-types';
 import { postAssistantMessage } from '../utilities/assistantClient';
 
 type AssistantProviderProps = {
@@ -83,6 +90,25 @@ export function AssistantProvider(props: AssistantProviderProps) {
     [getVehicleList, getLocationList, getSettings]
   );
 
+  const requestReply = useCallback(
+    async (
+      message: string,
+      history: Turn[],
+      sessionsInView: ChargingSessionRecord[]
+    ): Promise<AssistantReply> => {
+      const data = await loadData(sessionsInView);
+      const context = buildSessionContext(
+        data,
+        Date.now(),
+        Intl.DateTimeFormat().resolvedOptions().timeZone
+      );
+      const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
+
+      return toAssistantReply(result, (args) => resolveProposal(args, data, Date.now()));
+    },
+    [loadData]
+  );
+
   const send = useCallback(
     async (msg: string, sessionsInView: ChargingSessionRecord[]) => {
       const message = msg.trim();
@@ -100,19 +126,16 @@ export function AssistantProvider(props: AssistantProviderProps) {
         draft.messages.push(createMessage('user', message));
       });
 
-      const data = await loadData(sessionsInView);
-      const context = buildSessionContext(
-        data,
-        Date.now(),
-        Intl.DateTimeFormat().resolvedOptions().timeZone
-      );
-      const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
+      // An unexpected throw still ends the send with a notice, so the input never stays locked
+      const reply = await requestReply(message, history, sessionsInView).catch((error) => {
+        console.error('Assistant send failed:', error);
+        return createFailedReply();
+      });
 
       if (conversation !== conversationRef.current) {
         return;
       }
 
-      const reply = toAssistantReply(result, (args) => resolveProposal(args, data, Date.now()));
       isSendingRef.current = false;
 
       setState((draft) => {
@@ -133,7 +156,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
         }
       });
     },
-    [state.messages, setState, loadData]
+    [state.messages, setState, requestReply]
   );
 
   const approve = useCallback(

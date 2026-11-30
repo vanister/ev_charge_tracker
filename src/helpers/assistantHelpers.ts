@@ -60,13 +60,17 @@ export function toHistory(messages: AssistantMessage[]): Turn[] {
     ]);
 }
 
+export function createFailedReply(): AssistantReply {
+  return { ...NO_REPLY, message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE) };
+}
+
 // Turns a round trip into what the panel shows
 export function toAssistantReply(
   result: Result<AssistantResponse>,
   resolve: (args: ProposeSessionArgs) => AssistantMessage
 ): AssistantReply {
   if (!result.success) {
-    return { ...NO_REPLY, message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE) };
+    return createFailedReply();
   }
 
   const response = result.data;

@@ -4,6 +4,8 @@ import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
 
 const ASSISTANT_ENDPOINT = '/api/assistant';
+// A reply normally takes a few seconds, so this only ends a request that is stuck
+const ASSISTANT_TIMEOUT_MS = 30_000;
 
 export async function postAssistantMessage(
   request: AssistantRequest,
@@ -13,7 +15,8 @@ export async function postAssistantMessage(
     const response = await fetchFn(ASSISTANT_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request)
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS)
     });
 
     if (!response.ok) {
