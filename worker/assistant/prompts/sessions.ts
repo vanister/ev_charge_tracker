@@ -12,6 +12,11 @@ Call proposeSession with action create to add a session.
 Call proposeSession with action update and a sessionId from context.sessions to change one.
 If the user wants to change a session that is not in context.sessions, ask them to find it in the sessions list first.
 
+Each proposal is shown to the user as a card they approve or discard. You never save anything yourself.
+Your earlier proposals appear in the history with their fields and what the user did with them.
+To change a proposal the user has not approved yet, call proposeSession again with the same action and sessionId,
+every field from that proposal except the ones marked (default), and the change.
+
 Only include the fields the user gave or clearly meant.
 Leave out a vehicle, location, rate or date the user did not mention. The app fills in defaults and asks the user when it cannot.
 Give dates as local YYYY-MM-DDTHH:mm, relative to context.now in context.timeZone.

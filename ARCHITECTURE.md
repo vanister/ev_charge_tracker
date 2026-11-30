@@ -263,7 +263,7 @@ function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A reply that arrives after a new conversation started is dropped.
+**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so turns alternate and a failed send leaves nothing behind. A card turn is sent as its fields (defaults marked) and its outcome, since the model only sees text and needs them to revise or refer to a proposal. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped.
 
 ---
 
@@ -423,7 +423,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 | `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
 | `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
 | `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline |
-| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded) |
+| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
 
 `index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
 
@@ -461,7 +461,7 @@ clearPreferences(storage?): void
 // assistantHelpers.ts
 createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
 buildAssistantRequest(message, history, context): AssistantRequest
-toHistory(messages): Turn[]                            // answered user messages only, last exchanges
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as fields and outcome
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 ```
 

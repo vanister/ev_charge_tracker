@@ -23,12 +23,15 @@ export type ApprovalCard = {
   rows: ApprovalRow[];
 };
 
+// replaced means a newer proposal in the same conversation took its place
+export type CardState = 'pending' | 'approved' | 'discarded' | 'replaced';
+
 export type AssistantMessage = {
   id: string;
   role: 'user' | 'assistant' | 'notice';
   text: string;
   card?: ApprovalCard;
-  cardState?: 'pending' | 'approved' | 'discarded';
+  cardState?: CardState;
 };
 
 // What one round trip adds to the conversation

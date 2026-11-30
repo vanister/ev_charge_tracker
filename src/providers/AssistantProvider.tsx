@@ -119,6 +119,15 @@ export function AssistantProvider(props: AssistantProviderProps) {
         draft.isSending = false;
         draft.isDisabled = draft.isDisabled || reply.isDisabled;
 
+        // One pending card at a time, so a revised proposal cannot be approved alongside the one it revises
+        if (reply.message?.card) {
+          draft.messages
+            .filter((earlier) => earlier.cardState === 'pending')
+            .forEach((earlier) => {
+              earlier.cardState = 'replaced';
+            });
+        }
+
         if (reply.message) {
           draft.messages.push(reply.message);
         }

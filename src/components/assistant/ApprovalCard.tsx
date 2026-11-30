@@ -35,7 +35,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         ))}
       </dl>
 
-      {cardState === 'pending' ? (
+      {!cardState || cardState === 'pending' ? (
         <ApprovalCardActions onApprove={() => approve(id)} onDiscard={() => discard(id)} />
       ) : (
         <ApprovalCardStatus cardState={cardState} />

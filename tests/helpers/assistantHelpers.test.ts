@@ -90,4 +90,33 @@ describe('toHistory', () => {
     expect(history).toHaveLength(8);
     expect(history[0].text).toBe('q2');
   });
+  it('sends a card as its fields, defaults and outcome so the model can revise it', () => {
+    const card: ApprovalCard = {
+      ...CARD,
+      rows: [
+        { label: 'Energy', value: '38.0 kWh', isDefaulted: false },
+        { label: 'Gas price', value: '$3.50/gal', isDefaulted: true }
+      ]
+    };
+    const messages = [
+      createMessage('user', 'add 38'),
+      createMessage('assistant', 'Here is what I have.', { card, cardState: 'pending' })
+    ];
+
+    expect(toHistory(messages)[1].text).toBe(
+      'I proposed a new session. Energy: 38.0 kWh, Gas price: $3.50/gal (default). The user has not approved it yet.'
+    );
+  });
+
+  it('names the session for an update card and reports what the user did', () => {
+    const card: ApprovalCard = { ...CARD, sessionId: 'abcde123-0000' };
+    const messages = [
+      createMessage('user', 'make it 30'),
+      createMessage('assistant', 'Here is what I have.', { card, cardState: 'approved' })
+    ];
+
+    expect(toHistory(messages)[1].text).toBe(
+      'I proposed an update to session abcde. Energy: 30.0 kWh. The user approved it and it is saved.'
+    );
+  });
 });
