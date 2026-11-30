@@ -474,7 +474,7 @@ buildSessionContext(data: AssistantData, now, timeZone): SessionContext
 resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
 ```
 
-Resolving: one resolver handles both actions. Ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency; the saved values are not rounded.
+Resolving: one resolver handles both actions. Ids from the model are looked up by prefix, and a miss asks which one. A create fills clear defaults (last used vehicle and location, the location's default rate, now) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name a session in view, keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
 
 ### Utilities (pure functions, `src/utilities/`)
 

@@ -140,7 +140,7 @@ describe('resolveProposal create', () => {
       ['Vehicle', 'Mach-E'],
       ['Location', 'Home'],
       ['Energy', '30.0 kWh'],
-      ['Rate', '$0.13/kWh'],
+      ['Rate', '$0.125/kWh'],
       ['When', expect.any(String)],
       ['Notes', 'Milano']
     ]);
@@ -160,6 +160,7 @@ describe('resolveProposal create', () => {
       locationId: WORK.id,
       ratePerKwh: 0.2
     });
+    expect(message.card?.rows.find((row) => row.label === 'Rate')?.value).toBe('$0.20/kWh');
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate']);
   });
 

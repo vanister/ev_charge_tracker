@@ -148,7 +148,7 @@ function toCardMessage(
     { label: 'Energy', value: formatEnergy(session.energyKwh), isDefaulted: false },
     {
       label: 'Rate',
-      value: formatRate(session.ratePerKwh),
+      value: formatRate(session.ratePerKwh, rateDecimals(session.ratePerKwh)),
       isDefaulted: !!defaulted.ratePerKwh
     },
     {
@@ -218,4 +218,9 @@ function parseLocalDateTime(text: string): number | undefined {
 // The Worker rejects oversize fields, and stored names and notes have no length cap
 function clampText(text: string, max: number): string {
   return text.slice(0, max);
+}
+
+// Rates can be entered to a tenth of a cent, so a third decimal shows only when the rate has one
+function rateDecimals(rate: number): number {
+  return Math.round(rate * 1000) % 10 ? 3 : 2;
 }
