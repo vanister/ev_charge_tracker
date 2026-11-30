@@ -40,7 +40,7 @@ export function Settings() {
           <SessionSectionBody />
         </Section>
 
-        <Section title="Assistant" id="assistant">
+        <Section title="AI Assistant" id="assistant">
           <AssistantSectionBody />
         </Section>
 

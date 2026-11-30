@@ -217,7 +217,7 @@ type UserPreferences = {
   lastVehicleId?: string;
   lastLocationId?: string;
   recentSessionsLimit: number;
-  assistantIsEnabled: boolean; // Settings > Assistant opt-out, default true
+  assistantIsEnabled: boolean; // Settings > AI Assistant opt-out, default true
   sessionsFilterTimeRange?: string;
   sessionsFilterVehicleId?: string;
   sessionsFilterLocationId?: string;
