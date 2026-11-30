@@ -287,6 +287,8 @@ function useOnlineStatus(): { isOnline: boolean };
 
 The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
 
+**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
+
 **Request path** (`handleAssistantRequest(request, env, { model })`):
 
 ```
