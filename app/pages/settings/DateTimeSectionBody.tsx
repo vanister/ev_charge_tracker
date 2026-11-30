@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useToast } from '../../hooks/useToast';
 import { ButtonRow } from '../../components/ButtonRow';
@@ -10,6 +11,8 @@ const TIME_FORMAT_LABELS = TIME_FORMAT_OPTIONS.map((o) => o.label);
 export function DateTimeSectionBody() {
   const { prefs, updateDateFormat, updateTimeFormat } = useDateTimeFormat();
   const { showToast } = useToast();
+  // Captured once so the preview doesn't read the clock on every render
+  const [previewTime] = useState(() => Date.now());
 
   const dateLabel =
     DATE_FORMAT_OPTIONS.find((o) => o.value === prefs.dateFormat)?.label ?? DATE_FORMAT_OPTIONS[0].label;
@@ -38,10 +41,10 @@ export function DateTimeSectionBody() {
     }
   };
 
-  const preview = formatDateTime(Date.now(), prefs);
+  const preview = formatDateTime(previewTime, prefs);
 
   return (
-    <div className="space-y-4">
+    <div className="date-time-section-body space-y-4">
       <div className="flex flex-col gap-2">
         <p className="text-body text-sm font-medium">Date format</p>
         <ButtonRow options={DATE_FORMAT_LABELS} value={dateLabel} onChange={handleDateFormatChange} />
