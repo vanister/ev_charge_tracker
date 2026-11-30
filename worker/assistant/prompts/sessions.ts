@@ -1,7 +1,7 @@
 import type { AssistantPrompt } from '../area-types';
 
 export const SESSIONS_PROMPT: AssistantPrompt = {
-  version: 6,
+  version: 1,
   text: `You help the user log EV charging sessions.
 
 The context lists the user's vehicles, locations and the sessions on their screen, each with a short id.
