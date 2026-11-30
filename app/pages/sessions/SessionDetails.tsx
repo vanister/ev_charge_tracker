@@ -4,7 +4,7 @@ import { useSessions } from '../../hooks/useSessions';
 import { useSettings } from '../../hooks/useSettings';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { usePageConfig } from '../../hooks/usePageConfig';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
 import { Button } from '../../components/Button';
@@ -54,7 +54,7 @@ export function SessionDetails() {
   const { getSession, createSession, updateSession } = useSessions();
   const { getSettings } = useSettings();
   const { showToast } = useToast();
-  const { activeVehicles: vehicles, locations } = useReferenceData();
+  const { activeVehicles: vehicles, locations } = useVehiclesAndLocations();
   const { preferences, updatePreferences } = useUserPreferences();
   // A new session starts on the last used vehicle and location, unless that vehicle was deleted since
   const [formState, setFormState] = useImmerState<SessionPageState>(() => ({

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
 import type { ChargingSessionRecord } from '../../data/data-types';
 import { usePageConfig } from '../../hooks/usePageConfig';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
@@ -47,7 +47,7 @@ export function SessionsList() {
   const navigate = useNavigate();
   const { preferences, updatePreferences } = useUserPreferences();
   const { prefs: dateTimePrefs } = useDateTimeFormat();
-  const { activeVehicles, activeLocations } = useReferenceData();
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
   // A saved filter whose vehicle or location was deleted falls back to all
   const [state, setState] = useImmerState<SessionsListState>(() => ({
     ...DEFAULT_STATE,

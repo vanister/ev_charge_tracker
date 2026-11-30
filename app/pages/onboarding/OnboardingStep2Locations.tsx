@@ -1,6 +1,6 @@
 import { useLocations } from '../../hooks/useLocations';
 import { useImmerState } from '../../hooks/useImmerState';
-import { useReferenceData } from '../../hooks/useReferenceData';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { Icon } from '../../components/Icon';
 import { FormInput } from '../../components/FormInput';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -26,7 +26,7 @@ type OnboardingStep2LocationsProps = {
 
 export function OnboardingStep2Locations(props: OnboardingStep2LocationsProps) {
   const { updateLocation } = useLocations();
-  const { activeLocations: locations } = useReferenceData();
+  const { activeLocations: locations } = useVehiclesAndLocations();
   // Built once, so the live list updating after a save never resets what the user typed
   const [state, setState] = useImmerState<Step2State>(() => ({
     locationForms: locations.map((loc) => ({
