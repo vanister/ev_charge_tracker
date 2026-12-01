@@ -54,7 +54,7 @@ export const SettingsRecordSchema = z.object({
   backupReminderInterval: z.enum(BACKUP_REMINDER_INTERVALS).default('3d'),
   // used with backupReminderDismissedAt to determine when the next reminder is due
   lastBackupAt: z.number().optional(),
-  // allows skipping a reminder cycle without performing a backup
+  // allows skipping a reminder cycle without performing a backup; onboarding sets it to start the first cycle
   backupReminderDismissedAt: z.number().optional(),
   // epoch ms of the last notification or toast pushed — used to escalate to daily reminders
   lastNotificationPushedAt: z.number().optional(),

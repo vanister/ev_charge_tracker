@@ -65,8 +65,8 @@ type SettingsRecord = {
   key: 'app-settings';
   onboardingComplete: boolean;
   backupReminderInterval: BackupReminderInterval; // default '3d'
-  lastBackupAt?: number;
-  backupReminderDismissedAt?: number;
+  lastBackupAt?: number; // real backups and restores only, so Settings can say "Never backed up"
+  backupReminderDismissedAt?: number; // also set when onboarding completes, to start the first reminder interval
   lastNotificationPushedAt?: number; // escalates backup reminders to daily
   gasPriceCents?: number; // gas comparison settings, unset until configured
   comparisonMpg?: number;

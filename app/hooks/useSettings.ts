@@ -39,9 +39,9 @@ export function useSettings() {
   );
 
   const completeOnboarding = useCallback(async (): Promise<void> => {
-    // Set lastBackupAt so the backup reminder interval starts from onboarding completion,
-    // not from epoch 0 (which would trigger an immediate reminder)
-    await updateSettings({ onboardingComplete: true, lastBackupAt: Date.now() });
+    // Starts the reminder interval at onboarding instead of epoch 0, which would remind at once.
+    // Uses the dismissal time rather than lastBackupAt, so Settings doesn't claim a backup that never happened
+    await updateSettings({ onboardingComplete: true, backupReminderDismissedAt: Date.now() });
   }, [updateSettings]);
 
   return {

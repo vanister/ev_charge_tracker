@@ -44,7 +44,6 @@ Reusable UI building blocks. Key contracts:
 | `FormSelect`         | `id`, `label`, `options?: SelectOption[]` or `children`       |
 | `FormTextarea`       | `id`, `label`, `required?` + native textarea attrs           |
 | `Icon`               | `name: IconName`, `size?: 'sm' \| 'md' \| 'lg'`, `color?`  |
-| `IconGrid`           | `selectedIcon?`, `onIconSelect`                               |
 | `Section` | `title`, `children`, `action?`, `noCard?`, `cardClassName?`, `id?` |
 | `SectionHeader`      | `title?`, `action?`                                           |
 | `EmptyState`         | `icon?`, `title`, `message`, `actionLabel?`, `onAction?`, `buttonVariant?` |

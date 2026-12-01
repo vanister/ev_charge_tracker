@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Result } from '../../../shared/result-types';
 import type { ChargingSessionRecord } from '../../data/data-types';
 import {
@@ -56,6 +56,9 @@ export function useSessionsList() {
   );
 
   useEffect(() => {
+    // Set when the filters change again, so a slower earlier query can't overwrite newer results
+    let isStale = false;
+
     const loadSessions = async () => {
       try {
         const result = await getSessionList({
@@ -64,19 +67,25 @@ export function useSessionsList() {
           dateRange: getDateRangeForTimeFilter(state.selectedTimeRange)
         });
 
-        if (result.success) {
+        if (result.success && !isStale) {
           setState((draft) => {
             draft.sessions = result.data;
           });
         }
       } finally {
-        setState((draft) => {
-          draft.isLoading = false;
-        });
+        if (!isStale) {
+          setState((draft) => {
+            draft.isLoading = false;
+          });
+        }
       }
     };
 
     loadSessions();
+
+    return () => {
+      isStale = true;
+    };
   }, [
     getSessionList,
     state.selectedVehicleId,
@@ -87,28 +96,32 @@ export function useSessionsList() {
   ]);
 
   // Tells "no sessions exist" apart from "no sessions match the filters"
+  const refreshHasAnySessions = useCallback(async () => {
+    const result = await hasAnySessions();
+
+    if (result.success) {
+      setState((draft) => {
+        draft.hasAnySessions = result.data;
+      });
+    }
+  }, [hasAnySessions, setState]);
+
   useEffect(() => {
-    const checkForSessions = async () => {
-      const result = await hasAnySessions();
-
-      if (result.success) {
-        setState((draft) => {
-          draft.hasAnySessions = result.data;
-        });
-      }
-    };
-
-    checkForSessions();
-  }, [hasAnySessions, approvedCount, setState]);
+    refreshHasAnySessions();
+  }, [refreshHasAnySessions, approvedCount]);
 
   const removeSession = async (id: string): Promise<Result<void>> => {
     const result = await deleteSession(id);
 
-    if (result.success) {
-      setState((draft) => {
-        draft.sessions = draft.sessions.filter((s) => s.id !== id);
-      });
+    if (!result.success) {
+      return result;
     }
+
+    setState((draft) => {
+      draft.sessions = draft.sessions.filter((s) => s.id !== id);
+    });
+    // The last session may be gone, which switches the page to its "no sessions yet" state
+    await refreshHasAnySessions();
 
     return result;
   };

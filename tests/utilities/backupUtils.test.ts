@@ -342,6 +342,12 @@ describe('isBackupOverdue', () => {
     expect(isBackupOverdue(lastBackupAt, undefined, '3d', undefined)).toBe(false);
   });
 
+  // Onboarding sets only dismissedAt, so the first interval counts from then without faking a backup
+  it('counts the interval from dismissedAt when there has never been a backup', () => {
+    expect(isBackupOverdue(undefined, now - 2 * DAY_MS, '3d', undefined)).toBe(false);
+    expect(isBackupOverdue(undefined, now - 4 * DAY_MS, '3d', undefined)).toBe(true);
+  });
+
   it('returns true after 1 day once a notification was pushed and user has not backed up', () => {
     const lastNotificationPushedAt = now - DAY_MS;
     expect(isBackupOverdue(undefined, undefined, '7d', lastNotificationPushedAt)).toBe(true);
