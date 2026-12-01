@@ -1,27 +1,15 @@
 import type { AssistantArea, AssistantResponse } from '../../shared/assistant-types';
-import { assistantRequestSchema, type ErrorCode } from '../../shared/assistant-tools';
+import { assistantRequestSchema } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
-import { assistantGate } from './gate/assistantGate';
 import type { Env } from '../worker-types';
-import { AREAS } from './areaRegistry';
-import type { AssistantConfig } from './assistantConfig';
-import { createErrorResponse, toAssistantResponse } from './assistantResponses';
-import { buildPrompt } from './buildPrompt';
+import { createErrorResponse } from './assistantResponses';
+import { assistantGate } from './gate/assistantGate';
 import { parseJson } from './jsonUtils';
-import type { LlmClient, LlmErrorKind } from './llm-types';
-import { toLlmTools } from './llmClient';
+import type { AssistantDeps } from './run-assistant-types';
+import { runAssistant } from './runAssistant';
 
 const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
-
-const LLM_ERROR_CODES: Record<LlmErrorKind, ErrorCode> = {
-  quota: 'quota_exhausted',
-  capacity: 'unavailable',
-  model: 'model_error'
-};
-
-// The config is read once by the caller and shared with the LLM client built from it
-export type AssistantDeps = { llm: LlmClient; config: AssistantConfig };
 
 type Handled = {
   response: AssistantResponse;
@@ -52,14 +40,13 @@ export async function handleAssistantRequest(
 }
 
 async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
-  const { llm, config } = deps;
   const gate = await assistantGate(request, env);
 
   if (!gate.pass) {
     return { response: createErrorResponse(gate.code) };
   }
 
-  const body = await readBodyWithLimit(request, config.maxRequestBytes);
+  const body = await readBodyWithLimit(request, deps.config.maxRequestBytes);
   const json = body.success ? parseJson(body.data) : body;
   const parsed = json.success ? assistantRequestSchema.safeParse(json.data) : undefined;
 
@@ -67,20 +54,10 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
     return { response: createErrorResponse('invalid_request') };
   }
 
-  const area = AREAS[parsed.data.area];
-  const result = await llm.run({
-    messages: buildPrompt(parsed.data),
-    tools: toLlmTools(area.tools),
-    maxTokens: config.maxOutputTokens
-  });
+  const { area, promptVersion, response } = await runAssistant(parsed.data, deps);
 
-  return {
-    area: parsed.data.area,
-    promptVersion: area.prompt.version,
-    response: result.success
-      ? toAssistantResponse(result.data, area.tools)
-      : createErrorResponse(LLM_ERROR_CODES[result.error])
-  };
+  // Only the logged fields are kept, so usage can never reach the log
+  return { area, promptVersion, response };
 }
 
 // Only the outcome and versions are logged, never message text, history, context or tool arguments

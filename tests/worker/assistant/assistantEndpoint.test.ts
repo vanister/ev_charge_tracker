@@ -4,12 +4,10 @@ import {
   readAssistantConfig,
   type AssistantConfig
 } from '../../../worker/assistant/assistantConfig';
-import {
-  handleAssistantRequest,
-  type AssistantDeps
-} from '../../../worker/assistant/assistantEndpoint';
+import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
 import type { LlmClient, LlmInput, LlmResult } from '../../../worker/assistant/llm-types';
 import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
+import type { AssistantDeps } from '../../../worker/assistant/run-assistant-types';
 import type { Env } from '../../../worker/worker-types';
 
 const REQUEST: AssistantRequest = {
