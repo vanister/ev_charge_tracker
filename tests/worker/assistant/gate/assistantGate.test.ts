@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assistantGate } from '../../../worker/assistant/gate/assistantGate';
-import type { Env } from '../../../worker/worker-types';
+import { assistantGate } from '../../../../worker/assistant/gate/assistantGate';
+import type { Env } from '../../../../worker/worker-types';
 
 type FakeEnvOptions = { enabled?: string; allowed?: boolean; onLimit?: (key: string) => void };
 
