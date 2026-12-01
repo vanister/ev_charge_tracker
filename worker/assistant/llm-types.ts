@@ -29,9 +29,18 @@ export type LlmToolCall = {
   rawArgs: string;
 };
 
+// Neurons are what the Workers AI daily allowance is counted in
+export type LlmUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  neurons?: number;
+};
+
 export type LlmOutput = {
   text: string;
   toolCalls: LlmToolCall[];
+  // Missing when the response does not report it, so nothing may depend on it
+  usage?: LlmUsage;
 };
 
 export type LlmErrorKind = 'quota' | 'capacity' | 'model';

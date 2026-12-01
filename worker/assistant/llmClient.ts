@@ -8,9 +8,10 @@ import type {
   LlmOutput,
   LlmResult,
   LlmTool,
-  LlmToolCall
+  LlmToolCall,
+  LlmUsage
 } from './llm-types';
-import { workersAiResponseSchema, type RawToolCall } from './llmSchema';
+import { workersAiResponseSchema, type RawToolCall, type RawUsage } from './llmSchema';
 
 // Codes from the Workers AI errors page
 export const QUOTA_ERROR_CODES = ['3036'];
@@ -41,7 +42,8 @@ export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
 
   return {
     text: parsed.data.response ?? message?.content ?? '',
-    toolCalls: calls.map(toLlmToolCall).filter((call) => !!call.name)
+    toolCalls: calls.map(toLlmToolCall).filter((call) => !!call.name),
+    usage: toLlmUsage(parsed.data.usage)
   };
 }
 
@@ -90,6 +92,18 @@ function toLlmToolCall(call: RawToolCall): LlmToolCall {
     name: call.function?.name ?? call.name ?? '',
     // Arguments arrive as JSON text or as an already parsed object depending on the model
     rawArgs: typeof args === 'string' ? args : JSON.stringify(args ?? {})
+  };
+}
+
+function toLlmUsage(usage: RawUsage): LlmUsage | undefined {
+  if (!usage) {
+    return undefined;
+  }
+
+  return {
+    inputTokens: usage.prompt_tokens,
+    outputTokens: usage.completion_tokens,
+    neurons: usage.neurons
   };
 }
 

@@ -45,6 +45,25 @@ describe('parseWorkersAiResponse', () => {
     });
   });
 
+  it('reads token and neuron usage when the response reports it', () => {
+    const raw = {
+      choices: [{ message: { content: 'Hi' } }],
+      usage: { prompt_tokens: 28, completion_tokens: 4, total_tokens: 32, neurons: 0.36 }
+    };
+
+    expect(parseWorkersAiResponse(raw)?.usage).toEqual({
+      inputTokens: 28,
+      outputTokens: 4,
+      neurons: 0.36
+    });
+  });
+
+  it('drops a malformed usage block and keeps the rest of the response', () => {
+    const raw = { response: 'Hi', usage: { prompt_tokens: 'many' } };
+
+    expect(parseWorkersAiResponse(raw)).toEqual({ text: 'Hi', toolCalls: [], usage: undefined });
+  });
+
   it('drops tool calls without a name and returns undefined for unknown shapes', () => {
     expect(parseWorkersAiResponse({ response: 'hi', tool_calls: [{ arguments: '{}' }] })).toEqual({
       text: 'hi',

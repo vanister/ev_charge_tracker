@@ -8,6 +8,16 @@ const rawToolCallSchema = z.object({
   function: z.object({ name: z.string(), arguments: toolArgumentsSchema }).optional()
 });
 
+// A malformed usage block is dropped instead of failing a response that is otherwise fine
+const usageSchema = z
+  .object({
+    prompt_tokens: z.number(),
+    completion_tokens: z.number(),
+    neurons: z.number().optional()
+  })
+  .nullish()
+  .catch(undefined);
+
 // The documented Workers AI shape is { response, tool_calls }; the OpenAI-style choices shape is
 // tolerated too
 export const workersAiResponseSchema = z.object({
@@ -22,7 +32,9 @@ export const workersAiResponseSchema = z.object({
         })
       })
     )
-    .nullish()
+    .nullish(),
+  usage: usageSchema
 });
 
 export type RawToolCall = z.infer<typeof rawToolCallSchema>;
+export type RawUsage = z.infer<typeof usageSchema>;
