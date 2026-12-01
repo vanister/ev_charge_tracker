@@ -29,7 +29,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 | Component             | Role                                                                                    |
 |-----------------------|-----------------------------------------------------------------------------------------|
 | `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
-| `AssistantButton`     | Fixed button above the tab bar                                                          |
+| `AssistantButton`     | Fixed button above the tab bar, at the right edge of the `max-w-2xl` content column like the panel |
 | `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open and eases between heights (both skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
 | `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
 | `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                     |
