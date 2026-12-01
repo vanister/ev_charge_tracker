@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Link } from 'react-router-dom';
 import type { LocationRecord } from '../../data/data-types';
 import { Icon } from '../../components/Icon';
@@ -11,7 +12,13 @@ export function LocationItem(props: LocationItemProps) {
   const { location } = props;
 
   return (
-    <div className="bg-surface border-default hover:border-default-hover rounded-lg border p-4 transition-colors">
+    <div
+      className={clsx(
+        'rounded-lg border p-4 transition-colors',
+        'bg-surface border-default',
+        'hover:border-default-hover'
+      )}
+    >
       <div className="flex items-center gap-4">
         <div className="bg-background shrink-0 rounded-lg p-2">
           <Icon name={location.icon} size="md" color={location.color} />
@@ -25,7 +32,11 @@ export function LocationItem(props: LocationItemProps) {
         <div className="flex items-center gap-2">
           <Link
             to={`/settings/locations/${location.id}/edit`}
-            className="text-body-secondary hover:text-body hover:bg-background rounded-lg p-2 transition-colors"
+            className={clsx(
+              'rounded-lg p-2 transition-colors',
+              'text-body-secondary',
+              'hover:bg-background hover:text-body'
+            )}
             aria-label="Edit location"
           >
             <Icon name="edit" size="sm" />

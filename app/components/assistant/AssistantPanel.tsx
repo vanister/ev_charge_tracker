@@ -24,7 +24,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
         'bg-surface border-default rounded-t-2xl border shadow-2xl',
         'motion-safe:animate-panel-up',
         // Keeps the base layer theme color fade while also easing between half and full height
-        'motion-safe:transition-[height,background-color,color,border-color] motion-safe:duration-200 motion-safe:ease-out',
+        'motion-safe:transition-[height,background-color,color,border-color]',
+        'motion-safe:duration-200 motion-safe:ease-out',
         ASSISTANT_PANEL_HEIGHT_CLASS[panelSize]
       )}
     >

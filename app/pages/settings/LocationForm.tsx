@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Icon } from '../../components/Icon';
 import { FormInput } from '../../components/FormInput';
 import type { IconName } from '../../types/shared-types';
@@ -37,11 +38,13 @@ export function LocationForm(props: LocationFormProps) {
               onClick={() => props.onChange('icon', icon)}
               disabled={props.isLoading}
               aria-label={icon}
-              className={`rounded-lg border p-3 transition-colors ${
+              className={clsx(
+                'rounded-lg border p-3 transition-colors',
                 props.formData.icon === icon
                   ? 'border-primary bg-primary/10 ring-primary text-primary ring-2'
-                  : 'border-default bg-surface text-body-secondary hover:border-default-hover hover:bg-background'
-              }`}
+                  : 'border-default bg-surface text-body-secondary',
+                props.formData.icon !== icon && 'hover:border-default-hover hover:bg-background'
+              )}
             >
               <Icon name={icon as IconName} size="md" />
             </button>
@@ -59,9 +62,13 @@ export function LocationForm(props: LocationFormProps) {
               onClick={() => props.onChange('color', color.value)}
               disabled={props.isLoading}
               aria-label={color.label}
-              className={`h-8 w-8 rounded-full ${color.bgClass} transition-transform ${
-                props.formData.color === color.value ? 'ring-primary scale-110 ring-2 ring-offset-2' : 'hover:scale-105'
-              }`}
+              className={clsx(
+                'h-8 w-8 rounded-full transition-transform',
+                color.bgClass,
+                props.formData.color === color.value
+                  ? 'ring-primary scale-110 ring-2 ring-offset-2'
+                  : 'hover:scale-105'
+              )}
             />
           ))}
         </div>

@@ -44,6 +44,11 @@
 - Single component per file, single responsibility
 - No business logic in components — keep it in hooks/helpers
 - `clsx` for conditional class names
+- Split class lists longer than about 80 characters into `clsx` arguments, one string per concern, as in `app/components/assistant/`:
+  - The component's kebab class first, on its own
+  - Then position, layout and spacing, then color (including `dark:` theme colors)
+  - Then interaction states (`hover:`, `focus:`, `disabled:` and their `dark:` forms) in their own string
+  - Conditional classes last
 - Named exports only — no default exports
 - No index barrel files
 - There must be a component-level `className` that is the component name in kebab format that is the first item:

@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { useResetApp } from '../../hooks/useResetApp';
@@ -58,15 +59,20 @@ export function ResetAppPanel() {
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950/30">
+    <div
+      className={clsx(
+        'space-y-3 rounded-lg border p-4',
+        'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30'
+      )}
+    >
       <div className="flex items-center gap-2">
         <Icon name="alert-triangle" size="sm" className="shrink-0 text-red-600 dark:text-red-400" />
         <p className="text-sm font-semibold text-red-600 dark:text-red-400">Factory Reset</p>
       </div>
 
       <p className="text-body text-sm">
-        All data will be erased &mdash; vehicles, sessions, maintenance records, locations, and preferences. The app
-        will restart at the setup screen.
+        All data will be erased &mdash; vehicles, sessions, maintenance records, locations, and
+        preferences. The app will restart at the setup screen.
       </p>
 
       <p className="text-sm font-medium text-red-600 dark:text-red-400">
@@ -87,7 +93,11 @@ export function ResetAppPanel() {
               draft.confirmText = e.target.value;
             })
           }
-          className="bg-surface border-default w-full rounded-lg border px-3 py-2 text-body focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-500"
+          className={clsx(
+            'w-full rounded-lg border px-3 py-2',
+            'bg-surface border-default text-body',
+            'focus:border-transparent focus:ring-2 focus:ring-red-500 focus:outline-none'
+          )}
           disabled={state.isResetting}
         />
       </div>

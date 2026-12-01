@@ -5,7 +5,6 @@ Living document of shared contracts, patterns, and structure for the EV Charge T
 Last updated: 2026-11-30
 
 <!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
-<!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
 
 ---
 

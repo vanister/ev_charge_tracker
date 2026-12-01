@@ -25,7 +25,10 @@ export function FormSelect({
 }: FormSelectProps) {
   return (
     <div>
-      <label htmlFor={id} className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}>
+      <label
+        htmlFor={id}
+        className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}
+      >
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>
@@ -51,7 +54,10 @@ export function FormSelect({
         <Icon
           name="chevron-down"
           size="sm"
-          className="text-body-secondary pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
+          className={clsx(
+            'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2',
+            'text-body-secondary'
+          )}
         />
       </div>
     </div>

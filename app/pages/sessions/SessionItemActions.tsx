@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Icon } from '../../components/Icon';
 
 type SessionItemActionsProps = {
@@ -15,7 +16,11 @@ export function SessionItemActions({ onEdit, onDelete, sessionId }: SessionItemA
       <button
         type="button"
         onClick={handleEdit}
-        className="text-body-secondary hover:text-body hover:bg-background rounded-lg p-1.5 transition-colors"
+        className={clsx(
+          'rounded-lg p-1.5 transition-colors',
+          'text-body-secondary',
+          'hover:bg-background hover:text-body'
+        )}
         aria-label="Edit session"
       >
         <Icon name="edit" size="sm" />
@@ -23,7 +28,11 @@ export function SessionItemActions({ onEdit, onDelete, sessionId }: SessionItemA
       <button
         type="button"
         onClick={handleDelete}
-        className="text-body-secondary hover:bg-background rounded-lg p-1.5 transition-colors hover:text-red-600 dark:hover:text-red-400"
+        className={clsx(
+          'rounded-lg p-1.5 transition-colors',
+          'text-body-secondary',
+          'hover:bg-background hover:text-red-600 dark:hover:text-red-400'
+        )}
         aria-label="Delete session"
       >
         <Icon name="trash-2" size="sm" />
