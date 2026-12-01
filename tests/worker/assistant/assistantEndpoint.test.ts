@@ -57,7 +57,7 @@ describe('handleAssistantRequest', () => {
     logSpy.mockRestore();
   });
 
-  it('returns one JSON response with no caching for a proposal', async () => {
+  it('returns one JSON response with no caching for a tool call', async () => {
     let modelInput: ModelInput | undefined;
     const model = fakeModel(
       {
@@ -76,7 +76,7 @@ describe('handleAssistantRequest', () => {
     expect(response.headers.get('Content-Type')).toContain('application/json');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
-      type: 'proposal',
+      type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
     expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
@@ -207,7 +207,7 @@ describe('handleAssistantRequest', () => {
 
     expect(JSON.parse(line)).toMatchObject({
       area: 'sessions',
-      outcome: 'proposal',
+      outcome: 'tool_call',
       model: '@cf/google/gemma-4-26b-a4b-it'
     });
     expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);

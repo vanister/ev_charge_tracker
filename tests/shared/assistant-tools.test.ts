@@ -82,26 +82,29 @@ describe('assistant tools schemas', () => {
     expect(accepts(Array.from({ length: 17 }, () => ({ role: 'user', text: 'x' })))).toBe(false);
   });
 
-  it('parses each response type and rejects a malformed proposal', () => {
-    const proposal = {
-      type: 'proposal',
+  it('parses each response type and rejects a malformed tool call', () => {
+    const toolCall = {
+      type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create' } }
     };
 
     expect(assistantResponseSchema.safeParse({ type: 'reply', text: 'ok' }).success).toBe(true);
-    expect(assistantResponseSchema.safeParse(proposal).success).toBe(true);
+    expect(assistantResponseSchema.safeParse(toolCall).success).toBe(true);
+    expect(assistantResponseSchema.safeParse({ ...toolCall, type: 'proposal' }).success).toBe(
+      false
+    );
     expect(
       assistantResponseSchema.safeParse({ type: 'error', code: 'disabled', message: 'off' }).success
     ).toBe(true);
     expect(
       assistantResponseSchema.safeParse({
-        ...proposal,
+        ...toolCall,
         call: { tool: 'proposeSession', args: { action: 'delete' } }
       }).success
     ).toBe(false);
     expect(
       assistantResponseSchema.safeParse({
-        ...proposal,
+        ...toolCall,
         call: { tool: 'deleteEverything', args: {} }
       }).success
     ).toBe(false);

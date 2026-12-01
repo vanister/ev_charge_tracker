@@ -83,6 +83,9 @@ export function toAssistantReply(
     return { ...NO_REPLY, message: createMessage('notice', notice) };
   }
 
+  // Every tool call goes to the area's resolver, which turns it into an approval card or a
+  // question, so the model never changes data on its own. A tool that needs no approval adds its
+  // routing here
   const message =
     response.type === 'reply' ? createMessage('assistant', response.text) : resolve(response.call);
 

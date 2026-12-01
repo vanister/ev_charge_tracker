@@ -51,7 +51,7 @@ export const proposeSessionArgsSchema = z.object({
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
-// Every tool any area offers, so a proposal's arguments are typed by the tool that made it
+// Every tool any area offers, so a tool call's arguments are typed by the tool that made it
 export const toolCallSchema = z.discriminatedUnion('tool', [
   z.object({ tool: z.literal('proposeSession'), args: proposeSessionArgsSchema })
 ]);
@@ -104,7 +104,7 @@ export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObjec
 // The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
 export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reply'), text: z.string() }),
-  z.object({ type: z.literal('proposal'), call: toolCallSchema }),
+  z.object({ type: z.literal('tool_call'), call: toolCallSchema }),
   z.object({ type: z.literal('error'), code: errorCodeSchema })
 ]);
 

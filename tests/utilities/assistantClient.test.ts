@@ -55,7 +55,7 @@ describe('postAssistantMessage', () => {
       (
         await postAssistantMessage(
           REQUEST,
-          fetchReturning({ type: 'proposal', call: { tool: 'proposeSession', args: {} } })
+          fetchReturning({ type: 'tool_call', call: { tool: 'proposeSession', args: {} } })
         )
       ).success
     ).toBe(false);

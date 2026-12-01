@@ -8,8 +8,8 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return { type: 'error', code };
 }
 
-// One proposal per reply keeps v1 single turn, so any extra tool calls are ignored. The panel shows its own
-// text for a proposal's outcome, so the model's text alongside a tool call is not needed
+// One tool call per reply keeps v1 single turn, so any extra calls are ignored. The panel shows its
+// own text for a tool call's outcome, so the model's text alongside it is not needed
 export function toAssistantResponse(
   output: ModelOutput,
   tools: ToolDefinition[]
@@ -34,7 +34,7 @@ export function toAssistantResponse(
     return createErrorResponse('model_error');
   }
 
-  return { type: 'proposal', call: parsed.data };
+  return { type: 'tool_call', call: parsed.data };
 }
 
 // Models often send null for a field they mean to leave out, which an optional schema field would reject
