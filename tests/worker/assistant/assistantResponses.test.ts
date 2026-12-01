@@ -12,7 +12,7 @@ describe('toAssistantResponse', () => {
     });
   });
 
-  it('turns a valid tool call into a proposal and ignores any extra calls', () => {
+  it('turns a valid tool call into a tool_call response and ignores any extra calls', () => {
     const output = {
       text: 'Logging it.',
       toolCalls: [
@@ -22,7 +22,7 @@ describe('toAssistantResponse', () => {
     };
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'proposal',
+      type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
   });
@@ -34,7 +34,7 @@ describe('toAssistantResponse', () => {
     };
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'proposal',
+      type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create' } }
     });
   });
@@ -48,7 +48,7 @@ describe('toAssistantResponse', () => {
     };
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'proposal',
+      type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
   });

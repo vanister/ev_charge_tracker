@@ -18,8 +18,8 @@ const CONTEXT = {
   hasMoreSessions: false
 };
 
-const PROPOSAL = {
-  type: 'proposal',
+const TOOL_CALL = {
+  type: 'tool_call',
   call: { tool: 'proposeSession', args: { action: 'create' } }
 } as const;
 
@@ -62,13 +62,13 @@ describe('toAssistantReply', () => {
     expect(disabled).toEqual({ isDisabled: true });
   });
 
-  it('hands proposals to the resolver', () => {
+  it('hands tool calls to the resolver', () => {
     const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
 
-    expect(toAssistantReply({ success: true, data: PROPOSAL }, ask).message?.text).toBe(
+    expect(toAssistantReply({ success: true, data: TOOL_CALL }, ask).message?.text).toBe(
       'How many kWh?'
     );
-    expect(toAssistantReply({ success: true, data: PROPOSAL }, resolvingTo(card)).message).toBe(
+    expect(toAssistantReply({ success: true, data: TOOL_CALL }, resolvingTo(card)).message).toBe(
       card
     );
   });
