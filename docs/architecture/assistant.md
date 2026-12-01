@@ -1,0 +1,67 @@
+# Assistant (client)
+
+[← Architecture index](../../ARCHITECTURE.md)
+
+The Worker side is in [worker.md](./worker.md). [session-assistant-as-built.md](../session-assistant-as-built.md) records how v1 shipped and why.
+
+## Hooks and state
+
+The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): messages, open state, panel size, sending, disabled, and an `approvedCount` the list watches to reload. The history sent to the model is derived from `messages` on each send. The thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
+
+```ts
+function useAssistantContext(): AssistantContextValue;
+// messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled, approvedCount,
+// open(), close(), togglePanelSize(), newConversation(),
+// send(msg, sessionsInView), approve(messageId), discard(messageId)
+
+// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location (merged into a fresh read of preferences), toast
+function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
+
+function useOnlineStatus(): { isOnline: boolean };
+```
+
+**One round trip per message.** `send` takes the active vehicles and locations from `useVehiclesAndLocations`, reads user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so each user turn is followed by the assistant's turns and a failed send leaves nothing behind. A card is sent as three turns: an assistant tool call holding the arguments the model called `proposeSession` with (its id is the card message's id), a `tool` result with the card's outcome and the fields the app filled in (last, so the `MAX_TOOL_RESULT_CHARS` clamp only trims those), then the card's text as an assistant turn, which keeps turns alternating for chat templates that expect a reply after a tool result. The model needs these to revise or refer to a proposal, and seeing its own calls in the standard tool shape keeps it from copying a text description instead of calling the tool. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+
+## Components
+
+None hold business logic. Long class lists are split into `clsx` arguments by concern (position, layout, color, states). `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
+
+| Component             | Role                                                                                    |
+|-----------------------|-----------------------------------------------------------------------------------------|
+| `Assistant`           | `sessionsInView` prop; nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
+| `AssistantButton`     | Fixed button above the tab bar                                                          |
+| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open and eases between heights (both skipped with reduced motion) and closes instantly; New conversation on the left, expand or shrink and close on the right |
+| `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
+| `AssistantEmptyState` | Short guidance on what the assistant can do, with example messages                     |
+| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
+| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
+| `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline |
+| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
+
+`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
+
+## Helpers
+
+```ts
+// assistantHelpers.ts
+createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
+buildAssistantRequest(message, history, context): AssistantRequest
+toHistory(messages): Turn[]                            // answered user messages only, last exchanges, cards as tool call, tool result and card text
+createFailedReply(): AssistantReply                    // the default notice when a send fails
+toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
+
+// app/utilities/assistantClient.ts
+postAssistantMessage(request, fetchFn?): Promise<Result<AssistantResponse>>
+```
+
+## Session assistant helpers (`app/helpers/sessionAssistantHelpers.ts`)
+
+Named function declarations; the clock and time zone are parameters. `resolveProposal` returns a ready-to-show message, so its id is random.
+
+```ts
+toShortId(id): ShortId
+buildSessionContext(data: AssistantData, now, timeZone): SessionContext
+resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending card, or a question
+```
+
+Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model need at least `SHORT_ID_LENGTH` characters and must start a record's id (case-insensitive), so a truncated id asks which one instead of picking whichever record starts with it, while a full id the model echoes still matches. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name one of the newest `MAX_CONTEXT_SESSIONS` sessions in view, the only ones the model was shown; when the list holds more, a miss asks the user to narrow the filters. It keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card also keeps the model's `args` for the history. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.

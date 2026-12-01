@@ -7,7 +7,7 @@
 
 - `app/` — application source code
 - `tests/` — Vitest unit tests (mirrors `app/` structure)
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — routes, data model, hook contracts, shared components, and folder layout; read it before working across features or touching shared code
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — index of the architecture docs in `docs/architecture/` (providers, data, UI, assistant, Worker, conventions); read the one for the area you're changing before working across features or touching shared code
 
 ## Universal Rules
 
@@ -88,7 +88,7 @@
 - Toasts via `useToast().showToast()` for mutation feedback
 - Detail pages handle both create and edit — `:id` param presence determines mode
 - Run `npm run build` after major changes to verify no build errors
-- After implementation of a feature or major refactor, update the `ARCHITECTURE.md` file to reflect the current state of the app
+- After implementation of a feature or major refactor, update the doc in `docs/architecture/` that covers it, and the date in `ARCHITECTURE.md`
 
 ### Versioning
 
