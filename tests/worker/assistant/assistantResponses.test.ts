@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toAssistantResponse } from '../../../worker/assistant/assistantResponses';
-import { SESSION_TOOLS } from '../../../worker/tools/sessionTools';
+import { SESSION_TOOLS } from '../../../worker/assistant/tools/sessionTools';
 
 const TOOLS = SESSION_TOOLS;
 

@@ -2,7 +2,7 @@ import type { AssistantArea, AssistantResponse } from '../../shared/assistant-ty
 import { assistantRequestSchema, type ErrorCode } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
-import { assistantGate } from '../gate/assistantGate';
+import { assistantGate } from './gate/assistantGate';
 import type { Env } from '../worker-types';
 import { AREAS } from './areaRegistry';
 import type { AssistantConfig } from './assistantConfig';
