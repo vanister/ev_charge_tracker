@@ -1,12 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
-import { useVehicles } from '../../hooks/useVehicles';
-import { useLocations } from '../../hooks/useLocations';
 import { useSettings } from '../../hooks/useSettings';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
-import type { VehicleRecord, LocationRecord as AppLocation } from '../../data/data-types';
 import { usePageConfig } from '../../hooks/usePageConfig';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useToast } from '../../hooks/useToast';
 import { Button } from '../../components/Button';
@@ -56,64 +54,20 @@ export function SessionDetails() {
   const { getSession, createSession, updateSession } = useSessions();
   const { getSettings } = useSettings();
   const { showToast } = useToast();
-  const { getVehicleList } = useVehicles();
-  const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
-  const { getLocationList } = useLocations();
-  const [locations, setLocations] = useState<AppLocation[]>([]);
+  const { activeVehicles: vehicles, locations } = useVehiclesAndLocations();
   const { preferences, updatePreferences } = useUserPreferences();
-  const [formState, setFormState] = useImmerState<SessionPageState>({
+  // A new session starts on the last used vehicle and location, unless that vehicle was deleted since
+  const [formState, setFormState] = useImmerState<SessionPageState>(() => ({
     ...NEW_SESSION,
+    vehicleId: isEditMode
+      ? ''
+      : (vehicles.find((v) => v.id === preferences.lastVehicleId)?.id ?? ''),
+    locationId: isEditMode
+      ? ''
+      : (locations.find((l) => l.id === preferences.lastLocationId)?.id ?? ''),
     chargedAt: getDefaultDateTime(),
     isInitialized: !isEditMode
-  });
-
-  useEffect(() => {
-    const loadVehicles = async () => {
-      const result = await getVehicleList();
-
-      if (result.success) {
-        setVehicles(result.data);
-      }
-    };
-
-    loadVehicles();
-  }, [getVehicleList]);
-
-  useEffect(() => {
-    const loadLocations = async () => {
-      const result = await getLocationList(true);
-
-      if (result.success) {
-        setLocations(result.data);
-      }
-    };
-
-    loadLocations();
-  }, [getLocationList]);
-
-  useEffect(() => {
-    if (isEditMode || vehicles.length === 0) {
-      return;
-    }
-
-    setFormState((draft) => {
-      draft.vehicleId = vehicles.find((v) => v.id === preferences.lastVehicleId)?.id ?? '';
-    });
-    // Only run once after the vehicle list first loads; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditMode, vehicles]);
-
-  useEffect(() => {
-    if (isEditMode || locations.length === 0) {
-      return;
-    }
-
-    setFormState((draft) => {
-      draft.locationId = locations.find((l) => l.id === preferences.lastLocationId)?.id ?? '';
-    });
-    // Only run once after the location list first loads; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditMode, locations]);
+  }));
 
   useEffect(() => {
     if (isEditMode) {
@@ -204,7 +158,13 @@ export function SessionDetails() {
         draft.ratePerKwh = location.defaultRate.toFixed(2);
       });
     }
-  }, [formState.locationId, formState.hasManualRate, formState.isInitialized, locations, setFormState]);
+  }, [
+    formState.locationId,
+    formState.hasManualRate,
+    formState.isInitialized,
+    locations,
+    setFormState
+  ]);
 
   const handleChange = (field: keyof SessionFormData, value: string) => {
     setFormState((draft) => {
@@ -273,7 +233,8 @@ export function SessionDetails() {
     navigate('/sessions');
   };
 
-  const showEmptyState = (isEditMode && formState.sessionNotFound) || vehicles.length === 0 || locations.length === 0;
+  const showEmptyState =
+    (isEditMode && formState.sessionNotFound) || vehicles.length === 0 || locations.length === 0;
 
   if (showEmptyState) {
     return (
@@ -305,10 +266,22 @@ export function SessionDetails() {
 
       <FormFooter>
         <div className="flex gap-3">
-          <Button type="button" variant="secondary" fullWidth onClick={handleCancel} disabled={formState.isLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={handleCancel}
+            disabled={formState.isLoading}
+          >
             Cancel
           </Button>
-          <Button form="session-form" type="submit" variant="primary" fullWidth disabled={formState.isLoading}>
+          <Button
+            form="session-form"
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={formState.isLoading}
+          >
             {formState.isLoading ? 'Saving...' : isEditMode ? 'Update Session' : 'Add Session'}
           </Button>
         </div>

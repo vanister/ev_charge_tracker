@@ -4,28 +4,13 @@ import type { VehicleRecord } from '../data/data-types';
 import { generateId } from '../utilities/dataUtils';
 import { success, failure } from '../../shared/resultUtils';
 import type { Result } from '../../shared/result-types';
-import type { CreateVehicleInput, UpdateVehicleInput } from '../pages/settings/vehicles/vehicle-types';
+import type {
+  CreateVehicleInput,
+  UpdateVehicleInput
+} from '../pages/settings/vehicles/vehicle-types';
 
 export function useVehicles() {
   const { db } = useDatabase();
-
-  const getVehicleList = useCallback(
-    async (activeOnly = true): Promise<Result<VehicleRecord[]>> => {
-      try {
-        if (activeOnly) {
-          const vehicles = await db.vehicles.where('isActive').equals(1).sortBy('createdAt');
-          return success(vehicles);
-        }
-
-        const vehicles = await db.vehicles.orderBy('createdAt').toArray();
-        return success(vehicles);
-      } catch (err) {
-        console.error('Failed to get vehicle list:', err);
-        return failure('Failed to load vehicles');
-      }
-    },
-    [db]
-  );
 
   const getVehicle = useCallback(
     async (id: string): Promise<Result<VehicleRecord | undefined>> => {
@@ -107,7 +92,6 @@ export function useVehicles() {
   );
 
   return {
-    getVehicleList,
     getVehicle,
     createVehicle,
     updateVehicle,

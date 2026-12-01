@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../../hooks/useSessions';
-import { useVehicles } from '../../hooks/useVehicles';
-import type {
-  ChargingSessionRecord,
-  VehicleRecord,
-  LocationRecord as AppLocation
-} from '../../data/data-types';
-import { useLocations } from '../../hooks/useLocations';
+import type { ChargingSessionRecord } from '../../data/data-types';
 import { usePageConfig } from '../../hooks/usePageConfig';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
@@ -32,10 +27,8 @@ type SessionsListState = {
   selectedVehicleId: string | undefined;
   selectedLocationId: string | undefined;
   selectedTimeRange: TimeFilterValue;
-  vehicles: VehicleRecord[];
   isLoading: boolean;
   sessions: ChargingSessionRecord[];
-  locations: AppLocation[];
   hasAnySessions: boolean;
 };
 
@@ -43,10 +36,8 @@ const DEFAULT_STATE: SessionsListState = {
   selectedVehicleId: undefined,
   selectedLocationId: undefined,
   selectedTimeRange: '7d',
-  vehicles: [],
   isLoading: true,
   sessions: [],
-  locations: [],
   hasAnySessions: false
 };
 
@@ -56,19 +47,22 @@ export function SessionsList() {
   const navigate = useNavigate();
   const { preferences, updatePreferences } = useUserPreferences();
   const { prefs: dateTimePrefs } = useDateTimeFormat();
-  const [state, setState] = useImmerState<SessionsListState>({
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
+  // A saved filter whose vehicle or location was deleted falls back to all
+  const [state, setState] = useImmerState<SessionsListState>(() => ({
     ...DEFAULT_STATE,
+    selectedVehicleId: activeVehicles.find((v) => v.id === preferences.sessionsFilterVehicleId)?.id,
+    selectedLocationId: activeLocations.find((l) => l.id === preferences.sessionsFilterLocationId)
+      ?.id,
     selectedTimeRange: (preferences.sessionsFilterTimeRange as TimeFilterValue) ?? '7d'
-  });
+  }));
   const [filtersIsOpen, setFiltersIsOpen] = useState(preferences.sessionsFilterIsOpen ?? true);
-  const { getLocationList } = useLocations();
-  const { getVehicleList } = useVehicles();
   const { showToast } = useToast();
   const { getSessionList, deleteSession, hasAnySessions } = useSessions();
   // Changes after the assistant saves an approved session, so the list below reloads
   const { approvedCount } = useAssistantContext();
-  const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
-  const locationMap = useMemo(() => createLocationMap(state.locations), [state.locations]);
+  const vehicleMap = useMemo(() => createVehicleMap(activeVehicles), [activeVehicles]);
+  const locationMap = useMemo(() => createLocationMap(activeLocations), [activeLocations]);
   const sessionsByDate = useMemo(
     () => groupSessionsByDate(state.sessions, vehicleMap, locationMap),
     [state.sessions, vehicleMap, locationMap]
@@ -76,65 +70,6 @@ export function SessionsList() {
 
   const hasActiveFilters = Boolean(state.selectedVehicleId || state.selectedLocationId);
   const hasTimeRangeFilter = state.selectedTimeRange !== 'all';
-  // todo - locations and vehicles rarely change but they're fetched at the list and details page.
-  //        move this into a provider at a higher level so that they only load once when the app starts
-  useEffect(() => {
-    const loadLocations = async () => {
-      const result = await getLocationList();
-
-      if (result.success) {
-        setState((draft) => {
-          draft.locations = result.data;
-        });
-      }
-    };
-
-    loadLocations();
-  }, [getLocationList, setState]);
-
-  useEffect(() => {
-    const loadVehicles = async () => {
-      const result = await getVehicleList();
-
-      if (result.success) {
-        setState((draft) => {
-          draft.vehicles = result.data;
-        });
-      }
-    };
-
-    loadVehicles();
-  }, [getVehicleList, setState]);
-
-  // Pre-fill vehicle filter from preferences once the vehicle list is loaded
-  useEffect(() => {
-    if (state.vehicles.length === 0) {
-      return;
-    }
-
-    setState((draft) => {
-      draft.selectedVehicleId = draft.vehicles.find(
-        (v) => v.id === preferences.sessionsFilterVehicleId
-      )?.id;
-    });
-    // Only run once after the vehicle list first loads; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.vehicles]);
-
-  // Pre-fill location filter from preferences once the location list is loaded
-  useEffect(() => {
-    if (state.locations.length === 0) {
-      return;
-    }
-
-    setState((draft) => {
-      draft.selectedLocationId = draft.locations.find(
-        (l) => l.id === preferences.sessionsFilterLocationId
-      )?.id;
-    });
-    // Only run once after the location list first loads; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.locations]);
 
   useEffect(() => {
     const loadSessions = async () => {
@@ -262,8 +197,8 @@ export function SessionsList() {
     <div className="bg-background px-4 py-6">
       <div className="mx-auto max-w-2xl">
         <FilterPanel
-          vehicles={state.vehicles}
-          locations={state.locations}
+          vehicles={activeVehicles}
+          locations={activeLocations}
           selectedVehicleId={state.selectedVehicleId}
           selectedLocationId={state.selectedLocationId}
           selectedTimeRange={state.selectedTimeRange}

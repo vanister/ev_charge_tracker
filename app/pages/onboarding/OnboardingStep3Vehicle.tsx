@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useVehicles } from '../../hooks/useVehicles';
-import type { VehicleRecord } from '../../data/data-types';
 import { useImmerState } from '../../hooks/useImmerState';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { OnboardingHeader } from './OnboardingHeader';
 import { FormFooter } from '../../components/FormFooter';
 import { OnboardingNavigationButtons } from './OnboardingNavigationButtons';
 import { VehicleForm } from '../settings/vehicles/VehicleForm';
-import { DEFAULT_VEHICLE_FORM_DATA, type VehicleFormData } from '../settings/vehicles/vehicleHelpers';
+import {
+  DEFAULT_VEHICLE_FORM_DATA,
+  type VehicleFormData
+} from '../settings/vehicles/vehicleHelpers';
 
 type OnboardingStep3VehicleProps = {
   onBack: () => void;
@@ -25,20 +28,10 @@ const DEFAULT_STATE: Step3State = {
 };
 
 export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
-  const { createVehicle, getVehicleList } = useVehicles();
-  const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
-
-  useEffect(() => {
-    const loadVehicles = async () => {
-      const result = await getVehicleList();
-
-      if (result.success) {
-        setVehicles(result.data);
-      }
-    };
-
-    loadVehicles();
-  }, [getVehicleList]);
+  const { createVehicle } = useVehicles();
+  const { activeVehicles } = useVehiclesAndLocations();
+  // Taken once, so saving a vehicle here doesn't swap the form for the "ready" view before moving on
+  const [vehicles] = useState(activeVehicles);
   const [formState, setFormState] = useImmerState<Step3State>(DEFAULT_STATE);
 
   const hasVehicles = vehicles && vehicles.length > 0;
@@ -89,7 +82,10 @@ export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
 
         <div className="mb-6 space-y-3">
           {vehicles.map((vehicle) => (
-            <div key={vehicle.id} className="bg-surface border-default flex items-center gap-3 rounded-lg border p-4">
+            <div
+              key={vehicle.id}
+              className="bg-surface border-default flex items-center gap-3 rounded-lg border p-4"
+            >
               <div className="flex-1">
                 <div className="text-body font-medium">
                   {vehicle.name || `${vehicle.year} ${vehicle.make} ${vehicle.model}`}

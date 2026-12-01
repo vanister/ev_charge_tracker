@@ -63,16 +63,6 @@ npm run preview   # local preview of the production build (requires `wrangler lo
 npm run deploy    # deploy to Cloudflare Workers
 ```
 
-## Documentation
-
-See the [docs/](docs/) directory for detailed design and architecture information:
-
-- [Design Outline](docs/design-outline.md) -- high-level design, data model, and app flow
-- [Technical Architecture](docs/technical-design.md) -- detailed technical specifications
-- [Architecture Contracts](ARCHITECTURE.md) -- shared contracts, patterns, and hook APIs
-- [Color Palette](COLOR_PALETTE.md) -- theme colors and design tokens
-- [Gas Comparison Design](docs/gas-comparison-design.md) -- gas cost comparison feature
-
 ## Contributing
 
 This is a personal project, but suggestions and feedback are welcome. Feel free to open an issue or submit a pull request.

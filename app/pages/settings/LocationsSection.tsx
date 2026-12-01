@@ -1,24 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { LocationRecord } from '../../data/data-types';
-import { useLocations } from '../../hooks/useLocations';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { EmptyState } from '../../components/EmptyState';
 import { LocationItem } from './LocationItem';
 
 export function LocationsSectionBody() {
-  const { getLocationList } = useLocations();
-  const [locations, setLocations] = useState<LocationRecord[]>([]);
-
-  useEffect(() => {
-    const loadLocations = async () => {
-      const result = await getLocationList();
-
-      if (result.success) {
-        setLocations(result.data);
-      }
-    };
-
-    loadLocations();
-  }, [getLocationList]);
+  const { activeLocations: locations } = useVehiclesAndLocations();
 
   return locations.length === 0 ? (
     <EmptyState icon="map-pin" title="No locations yet" message="No locations have been added." />

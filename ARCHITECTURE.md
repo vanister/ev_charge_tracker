@@ -2,11 +2,10 @@
 
 Living document of shared contracts, patterns, and structure for the EV Charge Tracker codebase. Agents and contributors use this to understand what exists and how to integrate with it.
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 <!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
 <!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
-<!-- todo - follow up PR: one provider for vehicles and locations, loaded once with Dexie's liveQuery -->
 <!-- todo - follow up PR: give SessionsList.tsx some TLC, it has grown too large -->
 
 ---
@@ -17,15 +16,18 @@ Providers wrap the app in a specific order. New providers must slot into this hi
 
 ```
 ErrorBoundary
-└── DatabaseProvider                           Dexie db instance
-    └── ThemeProvider                          light, dark or system theme
-        └── AppInitializationProvider          seeds defaults, loads config
+└── DatabaseProvider                                      Dexie db instance
+    └── ThemeProvider                                     light, dark or system theme
+        └── AppInitializationProvider                     seeds defaults, loads config
             └── RouterProvider
                 └── App
-                    └── ToastProvider          toast notifications
-                        └── AssistantProvider  assistant state for every route, above Layout
-                            └── Outlet
+                    └── ToastProvider                     toast notifications
+                        └── VehiclesAndLocationsProvider  vehicles and locations, live
+                            └── AssistantProvider         assistant state for every route, above Layout
+                                └── Outlet
 ```
+
+`VehiclesAndLocationsProvider` subscribes once to a Dexie `liveQuery` over vehicles and locations (`observeVehiclesAndLocations` in `app/data/repositories.ts`) and renders `FullscreenLoader` until the first read, so pages can build their initial state straight from the lists. Saves anywhere show up on every page without a reload. It sits above `AssistantProvider`, which reads from it.
 
 `AssistantProvider` sits above every route so the conversation is not tied to one page; it lasts until the user starts a new one. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
 
@@ -132,7 +134,6 @@ All data hooks follow the same pattern: call `useDatabase()` internally, return 
 
 ```ts
 function useVehicles(): {
-  getVehicleList(activeOnly?: boolean): Promise<Result<Vehicle[]>>;
   getVehicle(id: string): Promise<Result<Vehicle | undefined>>;
   createVehicle(input: CreateVehicleInput): Promise<Result<Vehicle>>;
   updateVehicle(id: string, input: UpdateVehicleInput): Promise<Result<Vehicle>>;
@@ -164,7 +165,6 @@ function useSessions(): {
 
 ```ts
 function useLocations(): {
-  getLocationList(all?: boolean): Promise<Result<Location[]>>;
   getLocation(id: string): Promise<Result<Location | undefined>>;
   createLocation(loc: NewLocation): Promise<Result<Location>>;
   updateLocation(id: string, loc: UpdateLocation): Promise<Result<Location>>;
@@ -230,6 +230,19 @@ type UserPreferences = {
 };
 ```
 
+### useVehiclesAndLocations
+
+```ts
+function useVehiclesAndLocations(): {
+  vehicles: VehicleRecord[];         // all, soft-deleted included, oldest first
+  activeVehicles: VehicleRecord[];
+  locations: LocationRecord[];       // all, soft-deleted included, by order
+  activeLocations: LocationRecord[];
+}
+```
+
+Read vehicle and location lists only from here; `useVehicles` and `useLocations` keep the single-record reads and the writes. Pick `vehicles` or `locations` when records of deleted ones still need a name (maintenance list, an edited record's vehicle), the active lists otherwise.
+
 ### UI Hooks
 
 ```ts
@@ -263,7 +276,7 @@ function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>
 function useOnlineStatus(): { isOnline: boolean };
 ```
 
-**One round trip per message.** `send` loads vehicles, locations, user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so each user turn is followed by the assistant's turns and a failed send leaves nothing behind. A card is sent as three turns: an assistant tool call holding the arguments the model called `proposeSession` with (its id is the card message's id), a `tool` result with the card's outcome and the fields the app filled in (last, so the `MAX_TOOL_RESULT_CHARS` clamp only trims those), then the card's text as an assistant turn, which keeps turns alternating for chat templates that expect a reply after a tool result. The model needs these to revise or refer to a proposal, and seeing its own calls in the standard tool shape keeps it from copying a text description instead of calling the tool. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+**One round trip per message.** `send` takes the active vehicles and locations from `useVehiclesAndLocations`, reads user preferences and the date format fresh (the provider outlives the pages that change them), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. A reply is shown as text. A proposal is resolved against local data into an approval card (Approve, Discard) or a short question. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so each user turn is followed by the assistant's turns and a failed send leaves nothing behind. A card is sent as three turns: an assistant tool call holding the arguments the model called `proposeSession` with (its id is the card message's id), a `tool` result with the card's outcome and the fields the app filled in (last, so the `MAX_TOOL_RESULT_CHARS` clamp only trims those), then the card's text as an assistant turn, which keeps turns alternating for chat templates that expect a reply after a tool result. The model needs these to revise or refer to a proposal, and seeing its own calls in the standard tool shape keeps it from copying a text description instead of calling the tool. Replaying the raw arguments means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
 
 ---
 

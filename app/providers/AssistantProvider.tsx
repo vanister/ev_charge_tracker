@@ -14,10 +14,9 @@ import {
 import { readPreferences } from '../helpers/preferenceHelpers';
 import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
 import { useImmerState } from '../hooks/useImmerState';
-import { useLocations } from '../hooks/useLocations';
+import { useVehiclesAndLocations } from '../hooks/useVehiclesAndLocations';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
 import { useSettings } from '../hooks/useSettings';
-import { useVehicles } from '../hooks/useVehicles';
 import type {
   AssistantData,
   AssistantMessage,
@@ -56,25 +55,18 @@ export function AssistantProvider(props: AssistantProviderProps) {
   const conversationRef = useRef(0);
   // Guards a double send in the same render, before isSending reaches the closure
   const isSendingRef = useRef(false);
-  const { getVehicleList } = useVehicles();
-  const { getLocationList } = useLocations();
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
   const { getSettings } = useSettings();
   const saveSession = useSaveAssistantSession();
 
-  // todo - vehicles and locations are loaded on many screens. Follow up with a provider that loads them
-  //        once with Dexie's liveQuery, then drop this loader
-  // Everything is read on each send, since this provider outlives the pages that change preferences and settings
+  // Preferences and settings are read on each send, since this provider outlives the pages that change them
   const loadData = useCallback(
     async (sessions: ChargingSessionRecord[]): Promise<AssistantData> => {
-      const [vehicles, locations, settings] = await Promise.all([
-        getVehicleList(),
-        getLocationList(),
-        getSettings()
-      ]);
+      const settings = await getSettings();
 
       return {
-        vehicles: vehicles.success ? vehicles.data : [],
-        locations: locations.success ? locations.data : [],
+        vehicles: activeVehicles,
+        locations: activeLocations,
         sessions,
         preferences: readPreferences(),
         // == null because a gas price of 0 is a real value
@@ -87,7 +79,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
           : undefined
       };
     },
-    [getVehicleList, getLocationList, getSettings]
+    [activeVehicles, activeLocations, getSettings]
   );
 
   const requestReply = useCallback(

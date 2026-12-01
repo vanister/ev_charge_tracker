@@ -3,13 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useMaintenanceRecords } from '../../hooks/useMaintenanceRecords';
-import { useVehicles } from '../../hooks/useVehicles';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { ItemListButton } from '../../components/ItemListButton';
 import {
   filterRecordsByVehicle,
-  getActiveVehicles,
   groupRecordsByDate,
   resolveVehicleFilter,
   withVehicleQuery
@@ -18,17 +17,15 @@ import { createVehicleMap, getVehicleDisplayName } from '../../helpers/sessionHe
 import { MaintenanceItem } from './MaintenanceItem';
 import { MaintenanceEmptyState } from './MaintenanceEmptyState';
 import { MaintenanceVehicleFilter } from './MaintenanceVehicleFilter';
-import type { MaintenanceRecord, VehicleRecord } from '../../data/data-types';
+import type { MaintenanceRecord } from '../../data/data-types';
 
 type MaintenanceListState = {
   records: MaintenanceRecord[];
-  vehicles: VehicleRecord[];
   isLoading: boolean;
 };
 
 const DEFAULT_STATE: MaintenanceListState = {
   records: [],
-  vehicles: [],
   isLoading: true
 };
 
@@ -40,11 +37,11 @@ export function MaintenanceList() {
   const { preferences, updatePreferences } = useUserPreferences();
   const { getMaintenanceRecordList, deleteMaintenanceRecord } = useMaintenanceRecords();
   const { prefs: dateTimePrefs } = useDateTimeFormat();
-  const { getVehicleList } = useVehicles();
+  // Every vehicle for the map, so records of soft-deleted vehicles still show a name
+  const { vehicles, activeVehicles } = useVehiclesAndLocations();
   const [state, setState] = useImmerState<MaintenanceListState>(DEFAULT_STATE);
 
-  const activeVehicles = useMemo(() => getActiveVehicles(state.vehicles), [state.vehicles]);
-  const vehicleMap = useMemo(() => createVehicleMap(state.vehicles), [state.vehicles]);
+  const vehicleMap = useMemo(() => createVehicleMap(vehicles), [vehicles]);
   // The query param wins so deep links from a vehicle open on that vehicle; a stale one falls back to the saved filter
   const selectedVehicleId =
     resolveVehicleFilter(activeVehicles, searchParams.get('vehicleId')) ??
@@ -60,17 +57,9 @@ export function MaintenanceList() {
 
   useEffect(() => {
     const load = async () => {
-      // Include inactive vehicles so records of soft-deleted vehicles still show a name
-      const [vehiclesResult, recordsResult] = await Promise.all([
-        getVehicleList(false),
-        getMaintenanceRecordList()
-      ]);
+      const recordsResult = await getMaintenanceRecordList();
 
       setState((draft) => {
-        if (vehiclesResult.success) {
-          draft.vehicles = vehiclesResult.data;
-        }
-
         if (recordsResult.success) {
           draft.records = recordsResult.data;
         }
@@ -80,7 +69,7 @@ export function MaintenanceList() {
     };
 
     load();
-  }, [getVehicleList, getMaintenanceRecordList, setState]);
+  }, [getMaintenanceRecordList, setState]);
 
   const handleVehicleChange = (vehicleId: string | undefined) => {
     updatePreferences({ maintenanceFilterVehicleId: vehicleId });

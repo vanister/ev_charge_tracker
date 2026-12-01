@@ -11,22 +11,6 @@ type UpdateLocation = Partial<Omit<LocationRecord, 'id' | 'createdAt'>>;
 export function useLocations() {
   const { db } = useDatabase();
 
-  const getLocationList = useCallback(
-    async (all = false): Promise<Result<LocationRecord[]>> => {
-      try {
-        const locations = all
-          ? await db.locations.orderBy('order').toArray()
-          : await db.locations.where('isActive').equals(1).sortBy('order');
-
-        return success(locations);
-      } catch (err) {
-        console.error('Failed to get location list:', err);
-        return failure('Failed to load locations');
-      }
-    },
-    [db]
-  );
-
   const getLocation = useCallback(
     async (id: string): Promise<Result<LocationRecord | undefined>> => {
       try {
@@ -106,7 +90,6 @@ export function useLocations() {
   );
 
   return {
-    getLocationList,
     getLocation,
     createLocation,
     updateLocation,
