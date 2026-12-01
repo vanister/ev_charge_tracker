@@ -103,7 +103,6 @@
 ## Key Conventions
 
 - **ALWAYS run `evs-review` after every code change before considering it complete — no exceptions**
-- Use `evs-component` to scaffold a React component
 
 ## Task Rules
 
