@@ -1,0 +1,43 @@
+import type { Failure, Success } from '../../shared/result-types';
+
+// Arguments are a JSON string, as the model's input schema requires
+export type LlmMessageToolCall = {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+};
+
+export type LlmMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; tool_calls?: LlmMessageToolCall[] }
+  | { role: 'tool'; content: string; tool_call_id: string };
+
+export type LlmTool = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+};
+
+export type LlmInput = {
+  messages: LlmMessage[];
+  tools: LlmTool[];
+  maxTokens: number;
+};
+
+export type LlmToolCall = {
+  name: string;
+  rawArgs: string;
+};
+
+export type LlmOutput = {
+  text: string;
+  toolCalls: LlmToolCall[];
+};
+
+export type LlmErrorKind = 'quota' | 'capacity' | 'model';
+
+export type LlmResult = Success<LlmOutput> | (Failure & { error: LlmErrorKind });
+
+export interface LlmClient {
+  run(input: LlmInput): Promise<LlmResult>;
+}

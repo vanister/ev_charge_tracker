@@ -14,6 +14,7 @@
 - Guard clauses, early returns, avoid deep nesting
 - `if` statements must have bodies
 - Comment the _why_ not the _how_
+  - Comments should follow the same prettier print width of 100 chars
 - No JSDocs or XML comments unless explicitly asked
 - Simple, concise, single-purpose code
 - KISS and DRY principles

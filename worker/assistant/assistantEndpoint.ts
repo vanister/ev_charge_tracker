@@ -5,13 +5,23 @@ import { failure, success } from '../../shared/resultUtils';
 import { assistantGate } from '../gate/assistantGate';
 import type { Env } from '../worker-types';
 import { AREAS } from './areaRegistry';
-import { readAssistantConfig, type AssistantConfig } from './assistantConfig';
+import type { AssistantConfig } from './assistantConfig';
 import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
 import { parseJson } from './jsonUtils';
-import { toModelTools, type ModelClient, type ModelErrorKind } from './modelClient';
+import type { LlmClient, LlmErrorKind } from './llm-types';
+import { toLlmTools } from './llmClient';
 
-type AssistantDeps = { model: ModelClient };
+const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
+
+const LLM_ERROR_CODES: Record<LlmErrorKind, ErrorCode> = {
+  quota: 'quota_exhausted',
+  capacity: 'unavailable',
+  model: 'model_error'
+};
+
+// The config is read once by the caller and shared with the LLM client built from it
+export type AssistantDeps = { llm: LlmClient; config: AssistantConfig };
 
 type Handled = {
   response: AssistantResponse;
@@ -20,15 +30,8 @@ type Handled = {
   promptVersion?: number;
 };
 
-const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
-
-const MODEL_ERROR_CODES: Record<ModelErrorKind, ErrorCode> = {
-  quota: 'quota_exhausted',
-  capacity: 'unavailable',
-  model: 'model_error'
-};
-
-// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape to handle
+// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape to
+// handle
 export async function handleAssistantRequest(
   request: Request,
   env: Env,
@@ -41,20 +44,15 @@ export async function handleAssistantRequest(
     );
   }
 
-  const config = readAssistantConfig(env);
-  const handled = await handleRequest(request, env, config, deps);
+  const handled = await handleRequest(request, env, deps);
 
-  logRequest(handled, config.model);
+  logRequest(handled, deps.config.model);
 
   return Response.json(handled.response, { headers: RESPONSE_HEADERS });
 }
 
-async function handleRequest(
-  request: Request,
-  env: Env,
-  config: AssistantConfig,
-  deps: AssistantDeps
-): Promise<Handled> {
+async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
+  const { llm, config } = deps;
   const gate = await assistantGate(request, env);
 
   if (!gate.pass) {
@@ -70,9 +68,9 @@ async function handleRequest(
   }
 
   const area = AREAS[parsed.data.area];
-  const result = await deps.model.complete({
+  const result = await llm.run({
     messages: buildPrompt(parsed.data),
-    tools: toModelTools(area.tools),
+    tools: toLlmTools(area.tools),
     maxTokens: config.maxOutputTokens
   });
 
@@ -81,7 +79,7 @@ async function handleRequest(
     promptVersion: area.prompt.version,
     response: result.success
       ? toAssistantResponse(result.data, area.tools)
-      : createErrorResponse(MODEL_ERROR_CODES[result.error])
+      : createErrorResponse(LLM_ERROR_CODES[result.error])
   };
 }
 

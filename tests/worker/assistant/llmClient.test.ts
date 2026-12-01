@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyAiError,
   createWorkersAiClient,
-  parseWorkersAiResponse,
-  type ModelInput
-} from '../../../worker/assistant/modelClient';
+  parseWorkersAiResponse
+} from '../../../worker/assistant/llmClient';
+import type { LlmInput } from '../../../worker/assistant/llm-types';
 
-const INPUT: ModelInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
+const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
 
 describe('parseWorkersAiResponse', () => {
   it('reads the documented response and tool_calls shape', () => {
@@ -74,7 +74,7 @@ describe('createWorkersAiClient', () => {
       }
     } as unknown as Ai;
 
-    const result = await createWorkersAiClient(ai, 'model-x').complete(INPUT);
+    const result = await createWorkersAiClient(ai, 'model-x').run(INPUT);
 
     expect(result).toEqual({ success: true, data: { text: 'ok', toolCalls: [] } });
     expect(sent.model).toBe('model-x');
@@ -93,11 +93,11 @@ describe('createWorkersAiClient', () => {
     } as unknown as Ai;
     const unreadable = { run: async () => 'not an object' } as unknown as Ai;
 
-    expect(await createWorkersAiClient(throwing, 'm').complete(INPUT)).toMatchObject({
+    expect(await createWorkersAiClient(throwing, 'm').run(INPUT)).toMatchObject({
       success: false,
       error: 'quota'
     });
-    expect(await createWorkersAiClient(unreadable, 'm').complete(INPUT)).toMatchObject({
+    expect(await createWorkersAiClient(unreadable, 'm').run(INPUT)).toMatchObject({
       success: false,
       error: 'model'
     });
