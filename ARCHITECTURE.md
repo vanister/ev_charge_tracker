@@ -6,7 +6,6 @@ Last updated: 2026-11-30
 
 <!-- todo - break this file up into smaller docs (providers, data, worker, assistant, conventions) linked from here -->
 <!-- todo - follow up PR: group long Tailwind class strings with clsx across the app, as the assistant components do -->
-<!-- todo - follow up PR: give SessionsList.tsx some TLC, it has grown too large -->
 
 ---
 
@@ -525,7 +524,7 @@ app/
 ├── pages/
 │   ├── layout/       ← app shell (header, bottom tab bar, page transition)
 │   ├── dashboard/    ← stats, charts, recent sessions, gas comparison, maintenance summary
-│   ├── sessions/     ← session list, details/form, date grouping
+│   ├── sessions/     ← session list (state in useSessionsList), details/form, date grouping
 │   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
 │   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications, assistant opt-out
 │   │   └── vehicles/ ← vehicles settings section, details/form
