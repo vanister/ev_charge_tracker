@@ -51,7 +51,7 @@ export function AssistantInput(props: AssistantInputProps) {
       onSubmit={handleSubmit}
       className={clsx(
         'assistant-input',
-        'space-y-1 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+        'space-y-1 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]',
         'border-default border-t'
       )}
     >
