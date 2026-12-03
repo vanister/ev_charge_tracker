@@ -1,0 +1,241 @@
+import type { ErrorCode } from '../shared/assistant-tools';
+import type { AssistantResponse } from '../shared/assistant-types';
+import type { Result } from '../shared/result-types';
+import { failure, success } from '../shared/resultUtils';
+import { AREAS } from '../worker/assistant/areaRegistry';
+import { createErrorResponse } from '../worker/assistant/assistantResponses';
+import type { AssistantConfig } from '../worker/assistant/assistantConfig';
+import { buildPrompt } from '../worker/assistant/buildPrompt';
+import type { LlmUsage } from '../worker/assistant/llm-types';
+import { toLlmTools } from '../worker/assistant/llmClient';
+import type { AssistantDeps, AssistantRun } from '../worker/assistant/run-assistant-types';
+import { runAssistant } from '../worker/assistant/runAssistant';
+import type {
+  EvalCase,
+  EvalCaseResult,
+  EvalEstimate,
+  EvalOptions,
+  EvalReport,
+  EvalTrial,
+  EvalUsage
+} from './eval-types';
+
+// A case passes when this share of its trials are fully right
+const PASS_RATE = 0.8;
+// A rough average for English and JSON, which is close enough for a budget guard
+const CHARS_PER_TOKEN = 4;
+// Gemma 4 26B prices in neurons per million tokens; update them if ASSISTANT_MODEL changes
+const NEURONS_PER_INPUT_TOKEN = 9_091 / 1_000_000;
+const NEURONS_PER_OUTPUT_TOKEN = 27_273 / 1_000_000;
+const NO_USAGE: EvalUsage = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+
+type ReportHeader = Pick<EvalReport, 'model' | 'promptVersion' | 'k' | 'startedAt'>;
+
+// Worst case: every trial writes maxOutputTokens. Retries are not counted
+export function estimateRun(
+  cases: EvalCase[],
+  config: AssistantConfig,
+  options: EvalOptions
+): EvalEstimate {
+  const selected = selectCases(cases, options.cases);
+  const neuronsPerCase = selected.map(
+    (evalCase) => options.k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
+  );
+
+  return {
+    caseIds: selected.map(({ id }) => id),
+    calls: selected.length * options.k,
+    neurons: Math.ceil(sum(neuronsPerCase))
+  };
+}
+
+export async function runEvals(
+  cases: EvalCase[],
+  deps: AssistantDeps,
+  options: EvalOptions
+): Promise<Result<EvalReport>> {
+  const selected = selectCases(cases, options.cases);
+
+  if (!selected.length) {
+    return failure(`No cases match: ${options.cases?.join(', ') || 'no cases given'}`);
+  }
+
+  // Options may come from user input, such as an MCP tool call
+  if (!Number.isInteger(options.k) || options.k < 1) {
+    return failure(`k must be a whole number of at least 1, got ${options.k}`);
+  }
+
+  const estimate = estimateRun(cases, deps.config, options);
+
+  // Written as not-within so a NaN cap refuses instead of passing
+  if (!(estimate.neurons <= options.maxNeurons) && !options.force) {
+    return failure(
+      `The estimate of ${estimate.neurons} neurons is over the ${options.maxNeurons} cap; ` +
+        'force the run to go over it'
+    );
+  }
+
+  const header: ReportHeader = {
+    model: deps.config.model,
+    // Every case in a suite is in the same area
+    promptVersion: AREAS[selected[0].request.area].prompt.version,
+    k: options.k,
+    startedAt: new Date().toISOString()
+  };
+  const results: EvalCaseResult[] = [];
+
+  // One case at a time, so the daily allowance running out stops the cases after it
+  for (const evalCase of selected) {
+    const trials = await runTrials(evalCase, deps, options.k);
+
+    // The case is left out since its scores are cut short, but what it spent still counts
+    if (trials.some(({ response }) => isError(response, 'quota_exhausted'))) {
+      return success(toReport(header, results, sumTrialUsage(trials), 'quota_exhausted'));
+    }
+
+    results.push(toCaseResult(evalCase.id, trials));
+    options.onProgress?.({
+      caseId: evalCase.id,
+      completed: results.length,
+      total: selected.length
+    });
+  }
+
+  return success(toReport(header, results, NO_USAGE));
+}
+
+function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
+  if (!filters.length) {
+    return cases;
+  }
+
+  return cases.filter(({ id }) => filters.some((filter) => id.includes(filter)));
+}
+
+// The same messages and tools the model receives, measured in characters
+function estimateInputTokens({ request }: EvalCase): number {
+  const tools = toLlmTools(AREAS[request.area].tools);
+  const chars = JSON.stringify(buildPrompt(request)).length + JSON.stringify(tools).length;
+
+  return chars / CHARS_PER_TOKEN;
+}
+
+function runTrials(evalCase: EvalCase, deps: AssistantDeps, k: number): Promise<EvalTrial[]> {
+  return Promise.all(
+    Array.from({ length: k }, () => runTrial(evalCase, deps).catch(toFailedTrial))
+  );
+}
+
+async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTrial> {
+  const run = await runWithRetry(evalCase, deps);
+  const scores = evalCase.evaluators.map((evaluator) => ({
+    evaluator: evaluator.name,
+    ...evaluator.evaluate(run)
+  }));
+
+  return {
+    response: run.response,
+    usage: run.usage,
+    score: mean(scores.map(({ score }) => score)),
+    // Partial credit is for trends; one wrong field is still a wrong card to the user
+    passed: scores.every(({ score }) => score === 1),
+    scores
+  };
+}
+
+// A throw is a bug in a client or an evaluator; scoring it keeps the finished cases and the Result
+function toFailedTrial(error: unknown): EvalTrial {
+  const reason = error instanceof Error ? error.message : `${error}`;
+
+  return {
+    response: createErrorResponse('model_error'),
+    score: 0,
+    passed: false,
+    scores: [{ evaluator: 'runTrial', score: 0, reason: `threw ${reason}` }]
+  };
+}
+
+// A busy model is a capacity blip rather than the prompt's fault, so it gets one more try
+async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRun> {
+  const run = await runAssistant(request, deps);
+
+  return isError(run.response, 'unavailable') ? runAssistant(request, deps) : run;
+}
+
+function toCaseResult(id: string, trials: EvalTrial[]): EvalCaseResult {
+  const passedTrials = trials.filter((trial) => trial.passed).length;
+
+  return {
+    id,
+    score: mean(trials.map((trial) => trial.score)),
+    passed: passedTrials / trials.length >= PASS_RATE,
+    usage: sumTrialUsage(trials),
+    trials
+  };
+}
+
+function toReport(
+  header: ReportHeader,
+  cases: EvalCaseResult[],
+  unscoredUsage: EvalUsage,
+  stopped?: EvalReport['stopped']
+): EvalReport {
+  const passed = cases.filter((evalCase) => evalCase.passed).length;
+
+  return {
+    ...header,
+    stopped,
+    cases,
+    totals: {
+      score: mean(cases.map(({ score }) => score)),
+      passed,
+      failed: cases.length - passed,
+      ...sumUsage([...cases.map(({ usage }) => usage), unscoredUsage])
+    }
+  };
+}
+
+// Workers AI does not always report neurons, so they are worked out from the tokens instead
+function toEvalUsage(usage?: LlmUsage): EvalUsage {
+  if (!usage) {
+    return NO_USAGE;
+  }
+
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    neurons: usage.neurons ?? toNeurons(usage.inputTokens, usage.outputTokens)
+  };
+}
+
+function sumTrialUsage(trials: EvalTrial[]): EvalUsage {
+  return sumUsage(trials.map((trial) => toEvalUsage(trial.usage)));
+}
+
+function sumUsage(usages: EvalUsage[]): EvalUsage {
+  return usages.reduce(
+    (total, usage) => ({
+      inputTokens: total.inputTokens + usage.inputTokens,
+      outputTokens: total.outputTokens + usage.outputTokens,
+      neurons: total.neurons + usage.neurons
+    }),
+    NO_USAGE
+  );
+}
+
+function toNeurons(inputTokens: number, outputTokens: number): number {
+  return inputTokens * NEURONS_PER_INPUT_TOKEN + outputTokens * NEURONS_PER_OUTPUT_TOKEN;
+}
+
+function isError(response: AssistantResponse, code: ErrorCode): boolean {
+  return response.type === 'error' && response.code === code;
+}
+
+// Rounded so a score that is 0.8 on paper is not 0.7999999999999999 and marked a fail
+function mean(values: number[]): number {
+  return values.length ? Math.round((sum(values) / values.length) * 1000) / 1000 : 0;
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
