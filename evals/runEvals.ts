@@ -170,8 +170,7 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
     score: mean(trials.map((trial) => trial.score)),
     passed: passedTrials / trials.length >= PASS_RATE,
     usage: sumTrialUsage(trials),
-    // Built the same way runAssistant builds it, and fixed for every trial of the case
-    messages: buildPrompt(request),
+    message: request.message,
     trials
   };
 }
