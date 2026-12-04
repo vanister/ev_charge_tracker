@@ -58,6 +58,6 @@ The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) ta
 
 ## Results and baselines
 
-Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds the user `message` it sent, and each trial holds the model's `response`, so a report reads as a transcript without the system prompt or the context. Fixture data only, never user data. A baseline is one of those files committed to `evals/baselines/`, run at k = 5. Compare runs only at the same k and on the same fixtures.
+Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds its `conversation`, the back and forth a user would see (earlier user turns and assistant replies, then the case's message), and each trial holds the model's `response`. Tool calls, tool results, the system prompt and the context are left out; the cases files have the full requests. Fixture data only, never user data. A baseline is one of those files committed to `evals/baselines/`, run at k = 5. Compare runs only at the same k and on the same fixtures.
 
 The sessions baseline on prompt v3 (`2026-12-04T0510-sessions-p3-gemma-4-26b-a4b-it.json`) passes 3 of 5 cases at a mean score of 0.97 for 252 neurons. create-clear and rate-cents fail in every trial for one reason: the model adds `vehicleId` whenever it picks a location, which the prompt says to leave out. Trials within a case were identical, so the model is near-deterministic on these cases.

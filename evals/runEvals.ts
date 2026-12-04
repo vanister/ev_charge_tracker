@@ -1,5 +1,5 @@
 import type { ErrorCode } from '../shared/assistant-tools';
-import type { AssistantResponse } from '../shared/assistant-types';
+import type { AssistantRequest, AssistantResponse, Turn } from '../shared/assistant-types';
 import type { Result } from '../shared/result-types';
 import { failure, success } from '../shared/resultUtils';
 import { AREAS } from '../worker/assistant/areaRegistry';
@@ -17,6 +17,7 @@ import type {
   EvalOptions,
   EvalReport,
   EvalTrial,
+  EvalTurn,
   EvalUsage
 } from './eval-types';
 
@@ -170,9 +171,20 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
     score: mean(trials.map((trial) => trial.score)),
     passed: passedTrials / trials.length >= PASS_RATE,
     usage: sumTrialUsage(trials),
-    message: request.message,
+    conversation: toConversation(request),
     trials
   };
+}
+
+function toConversation(request: AssistantRequest): EvalTurn[] {
+  const shown = request.history.filter(isShownTurn).map(({ role, text }) => ({ role, text }));
+
+  return [...shown, { role: 'user', text: request.message }];
+}
+
+// Tool calls and their results stay behind the card, so the user never sees them as messages
+function isShownTurn(turn: Turn): turn is Extract<Turn, { text: string }> & EvalTurn {
+  return turn.role !== 'tool' && 'text' in turn;
 }
 
 function toReport(

@@ -44,13 +44,16 @@ export type EvalTrial = {
   scores: (EvalScore & { evaluator: string })[];
 };
 
+export type EvalTurn = { role: 'user' | 'assistant'; text: string };
+
 export type EvalCaseResult = {
   id: string;
   score: number;
   passed: boolean;
   usage: EvalUsage;
-  // What the user said in this case, so each trial's response reads against it
-  message: string;
+  // The back and forth the user would see, ending with this case's message. Tool calls, tool
+  // results, the system prompt and the context are left out
+  conversation: EvalTurn[];
   trials: EvalTrial[];
 };
 
