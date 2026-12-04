@@ -29,7 +29,8 @@ export const SESSION_CASES: EvalCase[] = [
     buildRequest('add 30 kWh at work at 45 cents'),
     [
       isToolCall('proposeSession', 'create'),
-      argsMatch({ energyKwh: 30, locationId: SHORT_IDS.work, ratePerKwh: 0.45 })
+      argsMatch({ energyKwh: 30, locationId: SHORT_IDS.work, ratePerKwh: 0.45 }),
+      argsOmit(['vehicleId', 'chargedAt', 'notes'])
     ]
   ),
   sessionCase(
@@ -55,7 +56,12 @@ export const SESSION_CASES: EvalCase[] = [
     'revise-pending',
     'A change to a pending card resends the same create with every argument plus the change',
     buildRequest('make it 40 kWh', withCard(CREATE_CLEAR_MESSAGE, CREATE_CLEAR_ARGS, 'pending')),
-    [isToolCall('proposeSession', 'create'), argsMatch({ ...CREATE_CLEAR_ARGS, energyKwh: 40 })]
+    [
+      isToolCall('proposeSession', 'create'),
+      argsMatch({ ...CREATE_CLEAR_ARGS, energyKwh: 40 }),
+      // The app filled these in on the card; copying them back would stop them showing as defaults
+      argsOmit(['vehicleId', 'ratePerKwh', 'gasPricePerGallon'])
+    ]
   )
 ];
 
