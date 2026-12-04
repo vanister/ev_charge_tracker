@@ -1,0 +1,63 @@
+# Evals (assistant)
+
+[← Architecture index](../../ARCHITECTURE.md)
+
+`evals/` is a manual harness that runs the assistant's real turn (`runAssistant`) against the real model on Workers AI, scores what comes back, and reports tokens and neurons. It is not part of `npm test` or CI: every run spends the Workers AI daily allowance that production shares (10,000 neurons on the free plan), so it runs by hand only.
+
+```mermaid
+flowchart LR
+  npm["npm run eval<br/>(tsx evals/index.ts)"] --> index["index.ts<br/>reads evals/.env and env,<br/>picks suites"]
+  index --> runSuite["evalRunner.ts runSuite<br/>connects, prints, saves JSON"]
+  runSuite --> deps["evalDeps.ts<br/>getPlatformProxy → remote env.AI"]
+  runSuite --> core["runEvals.ts<br/>budget guard, k trials per case"]
+  core --> run["runAssistant<br/>(the Worker's own turn)"]
+  core --> evaluators["evaluators.ts<br/>scores each trial"]
+  runSuite --> report["formatReport.ts → console<br/>evals/results/*.json"]
+```
+
+## Running
+
+`npm run eval` needs `wrangler login` once; no token or account id lives in the repo. Options come from the shell or `evals/.env` (gitignored; copy `evals/.env.example`), and a variable set in the shell wins over the file:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `EVAL_SUITES` | all | Suite names, comma separated |
+| `EVAL_CASES` | all | Case ids or parts of them, comma separated; `create` runs every create case |
+| `EVAL_K` | 3 | Trials per case |
+| `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
+
+Before calling the model, each suite prints its cases and a worst-case neuron estimate: each case's built prompt at 4 characters per token, plus `maxOutputTokens` of output, at Gemma 4 26B rates. A suite over **1,000 neurons** is refused unless forced. Real runs cost about half the estimate (about 10 neurons per call), since Workers AI reports the actual neurons. The process exits 1 when a run can't finish (over budget, no cases matched, quota ran out, Wrangler failed); low scores never fail it.
+
+**Debugging.** `.zed/debug.json` has three Zed scenarios, each running `node --import tsx` in one process: "Eval: smoke" (create-clear at k = 1, about 11 neurons), "Eval: run" (options from `evals/.env`) and "Eval: current file" (a scratch script, such as one with a fake LLM, which spends nothing).
+
+## Scoring
+
+- Each evaluator scores a trial from 0 to 1, with a reason when it's below 1. A trial's score is the mean of its evaluators.
+- A trial **passes** only when every evaluator scores 1, since one wrong field is still a wrong card to the user.
+- A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass.
+- `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
+- Every trial's `passed` is in the report, so pass@k and pass^k can be worked out later.
+
+Evaluators (`evaluators.ts`) are small factories: `isToolCall(tool, action?)`, `isReply()`, `argsMatch(expected)` (the fraction of expected fields that match), `argsOmit(keys)` (the fraction of fields correctly left out), `replyMentions(pattern)` and `cleanReply(context)`, which every case gets and which fails a reply that shows a short id or writes a tool call as text.
+
+## Adding a case or a suite
+
+- **Case:** add an entry to the suite's cases file, such as `evals/sessions/sessionCases.ts`. Build the request with the suite's fixtures, never by hand, so it matches what the app sends.
+- **Suite:** add `evals/<area>/` with fixtures and a cases file, and one entry in `evals/suites.ts`.
+- **Fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30), and build requests and card history with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+
+## The core stays wrappable
+
+The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) takes options and an LLM and returns `Result<EvalReport>`, so an MCP stdio server can wrap it later:
+
+- it never prints, since a stdio server owns stdout; progress goes through `onProgress`
+- it never reads env; only `index.ts` does
+- it validates its own options (k a whole number of at least 1, a cap that isn't `NaN`), since an MCP caller passes user input
+- `suites.ts` has no side effects, so a wrapper can import the suite list; `runSuite` always returns a `Result`, even when Wrangler fails
+- `getPlatformProxy` logs to stdout, so a wrapper needs to quiet Wrangler's logging
+
+## Results and baselines
+
+Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). A baseline is one of those files committed to `evals/baselines/`, run at k = 5. Compare runs only at the same k and on the same fixtures.
+
+The sessions baseline on prompt v3 (`2026-12-04T0510-sessions-p3-gemma-4-26b-a4b-it.json`) passes 3 of 5 cases at a mean score of 0.97 for 252 neurons. create-clear and rate-cents fail in every trial for one reason: the model adds `vehicleId` whenever it picks a location, which the prompt says to leave out. Trials within a case were identical, so the model is near-deterministic on these cases.
