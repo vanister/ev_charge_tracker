@@ -36,10 +36,9 @@ export function BottomTabBar(props: BottomTabBarProps) {
       className={clsx(
         'bottom-tab-bar',
         'pointer-events-none fixed inset-x-0 bottom-0 z-10',
-        'flex justify-center px-4',
+        'flex justify-center px-4 pb-[calc(var(--safe-bottom)+1rem)]',
         { hidden }
       )}
-      style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
     >
       <nav
         className={clsx(

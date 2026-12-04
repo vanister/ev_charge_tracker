@@ -146,7 +146,7 @@ export function LocationDetails() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-8 pb-20">
+    <div className="mx-auto max-w-2xl px-4 pt-8 pb-[calc(5rem+var(--safe-bottom))]">
       <LocationForm
         id="location-form"
         formData={formState}

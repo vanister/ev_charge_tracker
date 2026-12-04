@@ -157,8 +157,9 @@ export const ASSISTANT_THINKING_WORDS = [
   'Doing the math'
 ] as const;
 
-// dvh follows the software keyboard when the viewport is set to resize with it; full height stops under the app header
+// dvh follows the software keyboard when the viewport is set to resize with it; full height stops under the app header,
+// which grows by the top safe area
 export const ASSISTANT_PANEL_HEIGHT_CLASS = {
   half: 'h-[50dvh]',
-  full: 'h-[calc(100dvh-3.5rem)]'
+  full: 'h-[calc(100dvh-3.5rem-var(--safe-top))]'
 } as const;
