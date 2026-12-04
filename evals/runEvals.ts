@@ -177,14 +177,20 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
 }
 
 function toConversation(request: AssistantRequest): EvalTurn[] {
-  const shown = request.history.filter(isShownTurn).map(({ role, text }) => ({ role, text }));
-
-  return [...shown, { role: 'user', text: request.message }];
+  return [...request.history.flatMap(toEvalTurns), { role: 'user', message: request.message }];
 }
 
-// Tool calls and their results stay behind the card, so the user never sees them as messages
-function isShownTurn(turn: Turn): turn is Extract<Turn, { text: string }> & EvalTurn {
-  return turn.role !== 'tool' && 'text' in turn;
+// Tool results are the app's notes to the model, so only the call itself is kept
+function toEvalTurns(turn: Turn): EvalTurn[] {
+  if (turn.role === 'tool') {
+    return [];
+  }
+
+  if ('call' in turn) {
+    return [{ role: 'tool', name: turn.call.tool, args: turn.call.args }];
+  }
+
+  return [{ role: turn.role, message: turn.text }];
 }
 
 function toReport(

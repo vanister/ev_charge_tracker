@@ -44,14 +44,16 @@ export type EvalTrial = {
   scores: (EvalScore & { evaluator: string })[];
 };
 
-export type EvalTurn = { role: 'user' | 'assistant'; text: string };
+export type EvalTurn =
+  | { role: 'user' | 'assistant'; message: string }
+  | { role: 'tool'; name: string; args: Record<string, unknown> };
 
 export type EvalCaseResult = {
   id: string;
   score: number;
   passed: boolean;
   usage: EvalUsage;
-  // The back and forth the user would see, ending with this case's message. Tool calls, tool
+  // The back and forth, with tool calls as a name and args, ending with this case's message. Tool
   // results, the system prompt and the context are left out
   conversation: EvalTurn[];
   trials: EvalTrial[];
