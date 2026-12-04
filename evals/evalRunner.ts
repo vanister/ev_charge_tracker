@@ -17,7 +17,7 @@ export async function runSuite(
   options: EvalOptions
 ): Promise<Result<EvalReport>> {
   try {
-    // A throw, such as no `wrangler login` or an unwritable results folder, keeps the Result contract
+    // A throw, such as no `wrangler login` or an unwritable results dir, still becomes a Result
     const deps = await createEvalDeps();
 
     return await runWithDeps(suite, cases, options, deps);

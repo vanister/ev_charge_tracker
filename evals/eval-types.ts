@@ -1,5 +1,5 @@
 import type { AssistantRequest, AssistantResponse } from '../shared/assistant-types';
-import type { LlmUsage } from '../worker/assistant/llm-types';
+import type { LlmMessage, LlmUsage } from '../worker/assistant/llm-types';
 import type { AssistantRun } from '../worker/assistant/run-assistant-types';
 
 // Reason explains anything below 1, so a report shows why a trial lost points
@@ -49,6 +49,8 @@ export type EvalCaseResult = {
   score: number;
   passed: boolean;
   usage: EvalUsage;
+  // The exact messages every trial sent, so the report holds a full transcript with each response
+  messages: LlmMessage[];
   trials: EvalTrial[];
 };
 

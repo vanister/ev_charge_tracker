@@ -93,7 +93,7 @@ export async function runEvals(
       return success(toReport(header, results, sumTrialUsage(trials), 'quota_exhausted'));
     }
 
-    results.push(toCaseResult(evalCase.id, trials));
+    results.push(toCaseResult(evalCase, trials));
     options.onProgress?.({
       caseId: evalCase.id,
       completed: results.length,
@@ -162,7 +162,7 @@ async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise
   return isError(run.response, 'unavailable') ? runAssistant(request, deps) : run;
 }
 
-function toCaseResult(id: string, trials: EvalTrial[]): EvalCaseResult {
+function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseResult {
   const passedTrials = trials.filter((trial) => trial.passed).length;
 
   return {
@@ -170,6 +170,8 @@ function toCaseResult(id: string, trials: EvalTrial[]): EvalCaseResult {
     score: mean(trials.map((trial) => trial.score)),
     passed: passedTrials / trials.length >= PASS_RATE,
     usage: sumTrialUsage(trials),
+    // Built the same way runAssistant builds it, and fixed for every trial of the case
+    messages: buildPrompt(request),
     trials
   };
 }
