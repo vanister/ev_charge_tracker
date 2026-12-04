@@ -233,7 +233,7 @@ function isError(response: AssistantResponse, code: ErrorCode): boolean {
   return response.type === 'error' && response.code === code;
 }
 
-// Rounded so a score that is 0.8 on paper is not 0.7999999999999999 and marked a fail
+// Rounded so stored and printed scores read 0.8, not 0.7999999999999999
 function mean(values: number[]): number {
   return values.length ? Math.round((sum(values) / values.length) * 1000) / 1000 : 0;
 }

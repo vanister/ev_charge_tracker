@@ -203,7 +203,8 @@ describe('handleAssistantRequest', () => {
         text: '',
         toolCalls: [
           { name: 'proposeSession', rawArgs: '{"action":"create","notes":"private note"}' }
-        ]
+        ],
+        usage: { inputTokens: 1234, outputTokens: 56, neurons: 7.89 }
       }
     });
 
@@ -221,5 +222,7 @@ describe('handleAssistantRequest', () => {
     expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);
     expect(line).not.toContain('secret message text');
     expect(line).not.toContain('private note');
+    expect(JSON.parse(line)).not.toHaveProperty('usage');
+    expect(line).not.toContain('1234');
   });
 });

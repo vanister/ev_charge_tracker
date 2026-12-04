@@ -18,8 +18,7 @@ type Handled = {
   promptVersion?: number;
 };
 
-// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape to
-// handle
+// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape
 export async function handleAssistantRequest(
   request: Request,
   env: Env,
@@ -60,7 +59,8 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
   return { area, promptVersion, response };
 }
 
-// Only the outcome and versions are logged, never message text, history, context or tool arguments
+// Only the outcome and versions are logged, never message text, history, context, tool arguments
+// or usage
 function logRequest(handled: Handled, model: string): void {
   const { response } = handled;
 

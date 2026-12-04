@@ -22,7 +22,7 @@ flowchart LR
 | Option | Default | Meaning |
 |---|---|---|
 | `EVAL_SUITES` | all | Suite names, comma separated |
-| `EVAL_CASES` | all | Case ids or parts of them, comma separated; `create` runs every create case |
+| `EVAL_CASES` | all | Case ids or parts of them, comma separated; `revise` runs revise-pending |
 | `EVAL_K` | 3 | Trials per case |
 | `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
 
@@ -34,7 +34,7 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 
 - Each evaluator scores a trial from 0 to 1, with a reason when it's below 1. A trial's score is the mean of its evaluators.
 - A trial **passes** only when every evaluator scores 1, since one wrong field is still a wrong card to the user.
-- A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass.
+- A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass. At the default k = 3 that means all 3; at k = 5, 4 of 5.
 - `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
 - Every trial's `passed` is in the report, so pass@k and pass^k can be worked out later.
 
@@ -53,7 +53,7 @@ The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) ta
 - it never prints, since a stdio server owns stdout; progress goes through `onProgress`
 - it never reads env; only `index.ts` does
 - it validates its own options (k a whole number of at least 1, a cap that isn't `NaN`), since an MCP caller passes user input
-- `suites.ts` has no side effects, so a wrapper can import the suite list; `runSuite` always returns a `Result`, even when Wrangler fails
+- importing `suites.ts` only builds the cases and pins `TZ`, so a wrapper can import the suite list; `runSuite` always returns a `Result`, even when Wrangler fails
 - `getPlatformProxy` logs to stdout, so a wrapper needs to quiet Wrangler's logging
 
 ## Results and baselines
