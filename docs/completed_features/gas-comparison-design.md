@@ -1,5 +1,7 @@
 # Gas Price Comparison & MPGe Feature
 
+**Status:** Built. Historical plan; the current code is described in [Data](../architecture/data.md) and [UI](../architecture/ui.md).
+
 ## Context
 
 The app tracks EV charging sessions with energy (kWh), rate ($/kWh), and cost. Vehicles optionally store `batteryCapacity` (kWh) and `range` (miles), but these are never used in calculations today. Users want to see how their EV charging costs compare to gas, including MPGe and cost-per-mile comparisons.

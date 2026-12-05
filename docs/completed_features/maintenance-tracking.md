@@ -1,6 +1,6 @@
 # Feature Design: Maintenance & Service Tracking
 
-**Status: Draft** — See [maintenance-tracking-tasks.md](./maintenance-tracking-tasks.md) for implementation tracking.
+**Status:** Built in v1.5.0. Its navigation (under `/vehicles`) was superseded by [maintenance-tab-design.md](./maintenance-tab-design.md). Historical plan; the current code is described in [Data](../architecture/data.md) and [UI](../architecture/ui.md).
 
 ## Objective
 

@@ -1,5 +1,7 @@
 # Bottom Tab Bar — Liquid Glass
 
+**Status:** Built. Historical plan; the current code is described in [UI](../architecture/ui.md).
+
 Restyle the bottom tab bar (`src/pages/layout/BottomTabBar.tsx`) as a floating, translucent glass capsule in the style of Apple's Liquid Glass. Visual-only: same destinations, routes, icons, props, active-tab logic, and `hideTabBar` behavior.
 
 ## Approach
