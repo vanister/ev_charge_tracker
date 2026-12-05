@@ -2,7 +2,7 @@
 
 Living map of the EV Charge Tracker codebase. Agents and contributors use it to learn what exists and how to fit in. Read the doc for the area you are changing before working across features or touching shared code.
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 An offline-first React PWA. All user data stays on the device in IndexedDB (Dexie), read and written only through hooks. The only server code is a stateless Cloudflare Worker behind the optional assistant, and it never sees the database.
 

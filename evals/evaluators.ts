@@ -66,8 +66,11 @@ export function argsOmit(keys: string[]): Evaluator {
       }
 
       const present = keys.filter((key) => Object.hasOwn(args, key));
+      const reason = present
+        .map((key) => `${key} ${JSON.stringify(args[key])}, expected it left out`)
+        .join('; ');
 
-      return score(1 - present.length / keys.length, `guessed ${present.join(', ')}`);
+      return score(1 - present.length / keys.length, reason);
     }
   };
 }

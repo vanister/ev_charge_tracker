@@ -1,7 +1,7 @@
 {
   "name": "ev_charge_tracker",
   "private": true,
-  "version": "1.15.10",
+  "version": "1.15.11",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "tsx evals/index.ts",
+    "eval:report": "tsx evals/report.ts",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "start": "npm run dev"

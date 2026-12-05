@@ -2,25 +2,24 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import type { Result } from '../shared/result-types';
 import { failure, success } from '../shared/resultUtils';
 import type { EvalCase, EvalOptions, EvalReport } from './eval-types';
+import { RESULTS_DIR } from './evalCli';
 import { createEvalDeps, type EvalDeps } from './evalDeps';
-import { formatReport } from './formatReport';
+import { formatReport, type FormatOptions } from './formatReport';
 import { estimateRun, runEvals } from './runEvals';
-
-// From this file, not the working directory, so a wrapper started elsewhere writes here too
-const RESULTS_DIR = `${import.meta.dirname}/results`;
 
 // The console side of a suite. Low scores are findings in the report, not failures; only a run
 // that could not finish fails
 export async function runSuite(
   suite: string,
   cases: EvalCase[],
-  options: EvalOptions
+  options: EvalOptions,
+  format: FormatOptions
 ): Promise<Result<EvalReport>> {
   try {
     // A throw, such as no `wrangler login` or an unwritable results dir, still becomes a Result
     const deps = await createEvalDeps();
 
-    return await runWithDeps(suite, cases, options, deps);
+    return await runWithDeps(suite, cases, options, format, deps);
   } catch (error) {
     return failure(toMessage(error));
   }
@@ -30,6 +29,7 @@ async function runWithDeps(
   suite: string,
   cases: EvalCase[],
   options: EvalOptions,
+  format: FormatOptions,
   deps: EvalDeps
 ): Promise<Result<EvalReport>> {
   try {
@@ -52,7 +52,7 @@ async function runWithDeps(
 
     const path = await writeReport(suite, result.data);
 
-    console.log(`\n${formatReport(result.data)}\n\nSaved ${path}\n`);
+    console.log(`\n${formatReport(result.data, format)}\n\nSaved ${path}\n`);
 
     return result.data.stopped
       ? failure(`The run stopped early: ${result.data.stopped}`)
