@@ -18,7 +18,7 @@
     "autoAttachChildProcesses": false
   },
   {
-    "label": "Eval: run (options from evals/.env, defaults to every case at k = 3)",
+    "label": "Eval: run (options from evals/.env, defaults to every case at k = 5)",
     "adapter": "JavaScript",
     "type": "node",
     "request": "launch",

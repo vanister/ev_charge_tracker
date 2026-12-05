@@ -25,7 +25,7 @@ flowchart LR
 |---|---|---|
 | `EVAL_SUITES` | all | Suite names, comma separated |
 | `EVAL_CASES` | all | Case ids or parts of them, comma separated; `revise` runs revise-pending |
-| `EVAL_K` | 3 | Trials per case |
+| `EVAL_K` | 5 | Trials per case |
 | `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
 | `EVAL_VERBOSE` | off | `1` shows each failing case's conversation and what the model sent back |
 
@@ -39,7 +39,7 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 
 - Each evaluator scores a trial from 0 to 1, with a reason when it's below 1. A trial's score is the mean of its evaluators.
 - A trial **passes** only when every evaluator scores 1, since one wrong field is still a wrong card to the user.
-- A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass. At the default k = 3 that means all 3; at k = 5, 4 of 5.
+- A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass. At the default k = 5 that means 4 of 5; at k = 3, all 3.
 - `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
 - Every trial's `passed` is in the report, so pass@k and pass^k can be worked out later.
 
@@ -64,4 +64,4 @@ The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) ta
 
 ## Results and baselines
 
-Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds its `conversation`: `{ role, message }` for user and assistant turns, `{ role: 'tool', name, args }` for a tool call, ending with the case's message. Each trial holds the model's `response`. Tool results, the system prompt and the context are left out; the cases files have the full requests. Fixture data only, never user data. A baseline is one of those files, run at k = 5, copied to `evals/baselines/`, which is gitignored too, so results and baselines stay local and out of the public repo. Compare runs only at the same k and on the same fixtures.
+Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds its `conversation`: `{ role, message }` for user and assistant turns, `{ role: 'tool', name, args }` for a tool call, ending with the case's message. Each trial holds the model's `response`. Tool results, the system prompt and the context are left out; the cases files have the full requests. Fixture data only, never user data. A baseline is one of those files, run at the default k = 5, copied to `evals/baselines/`, which is gitignored too, so results and baselines stay local and out of the public repo. Compare runs only at the same k and on the same fixtures.
