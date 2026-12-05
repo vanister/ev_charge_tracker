@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "tsx evals/index.ts",
+    "eval:report": "tsx evals/report.ts",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "start": "npm run dev"

@@ -1,32 +1,57 @@
-import type { EvalCaseResult, EvalReport, EvalUsage } from './eval-types';
+import { styleText } from 'node:util';
+import type { AssistantResponse } from '../shared/assistant-types';
+import type { EvalCaseResult, EvalReport, EvalTurn, EvalUsage } from './eval-types';
 
 const MAX_REASONS = 5;
+const MAX_MESSAGE_CHARS = 100;
+const DETAIL_INDENT = '      ';
+const LABEL_WIDTH = 11;
 
-export function formatReport(report: EvalReport): string {
+// Both off by default, so a caller such as an MCP server gets plain text
+export type FormatOptions = { color?: boolean; verbose?: boolean };
+
+export function formatReport(report: EvalReport, options: FormatOptions = {}): string {
+  const paint = toPaint(options.color);
   const width = Math.max(...report.cases.map(({ id }) => id.length), 4);
   const { totals } = report;
 
   return [
-    `Model ${report.model}  prompt v${report.promptVersion}  k=${report.k}  ${report.startedAt}`,
+    paint(
+      'dim',
+      `Model ${report.model}  prompt v${report.promptVersion}  k=${report.k}  ${report.startedAt}`
+    ),
     '',
-    ...report.cases.flatMap((evalCase) => formatCase(evalCase, width)),
+    ...report.cases.flatMap((evalCase) => formatCase(evalCase, width, paint, !!options.verbose)),
     '',
-    ...(report.stopped ? [`Stopped early: ${report.stopped}`] : []),
-    `${totals.passed}/${totals.passed + totals.failed} passed  score ${totals.score.toFixed(2)}` +
-      `  ${formatUsage(totals)}`
+    ...(report.stopped ? [paint('red', `Stopped early: ${report.stopped}`)] : []),
+    `${totals.passed}/${totals.passed + totals.failed} passed  ` +
+      `score ${formatScore(totals.score, paint)}  ${formatUsage(totals)}`
   ].join('\n');
 }
 
-function formatCase(evalCase: EvalCaseResult, width: number): string[] {
+type Paint = (format: Parameters<typeof styleText>[0], text: string) => string;
+
+function formatCase(
+  evalCase: EvalCaseResult,
+  width: number,
+  paint: Paint,
+  verbose: boolean
+): string[] {
   const row = [
-    evalCase.passed ? 'PASS' : 'FAIL',
+    evalCase.passed ? paint('green', 'PASS') : paint('red', 'FAIL'),
     `${evalCase.trials.filter((trial) => trial.passed).length}/${evalCase.trials.length}`,
-    evalCase.score.toFixed(2),
+    formatScore(evalCase.score, paint),
     evalCase.id.padEnd(width),
     formatUsage(evalCase.usage)
   ].join('  ');
 
-  return [row, ...topReasons(evalCase).map((reason) => `      ${reason}`)];
+  const details = verbose && !evalCase.passed ? formatTranscript(evalCase, paint) : [];
+
+  return [
+    row,
+    ...topReasons(evalCase).map((reason) => paint('dim', `${DETAIL_INDENT}${reason}`)),
+    ...details.map((line) => `${DETAIL_INDENT}${line}`)
+  ];
 }
 
 // The same reason across trials is shown once with its count, worst first
@@ -48,10 +73,71 @@ function topReasons(evalCase: EvalCaseResult): string[] {
     .map(({ text, count }) => `${text} (${count}/${evalCase.trials.length})`);
 }
 
+// What the user said, then what the model sent back; identical responses across trials are shown
+// once with their count, most common first
+function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
+  const responses = evalCase.trials
+    .map((trial) => formatResponse(trial.response))
+    .reduce(
+      (counts, text) => counts.set(text, (counts.get(text) ?? 0) + 1),
+      new Map<string, number>()
+    );
+
+  // Reports saved before the conversation was kept have none
+  const conversation = evalCase.conversation ?? [];
+
+  return [
+    ...conversation.map(
+      (turn) => `${paint('cyan', turn.role.padEnd(LABEL_WIDTH))}${formatTurn(turn)}`
+    ),
+    ...[...responses]
+      .sort(([, a], [, b]) => b - a)
+      .map(([text, count]) => `${paint('yellow', `sent ×${count}`.padEnd(LABEL_WIDTH))}${text}`)
+  ];
+}
+
+function formatTurn(turn: EvalTurn): string {
+  if (turn.role === 'tool') {
+    return `${turn.name} ${JSON.stringify(turn.args)}`;
+  }
+
+  return shorten(turn.message);
+}
+
+// Tool args are shown in full, since a wrong or extra field is usually why a case failed
+function formatResponse(response: AssistantResponse): string {
+  if (response.type === 'tool_call') {
+    return `tool ${response.call.tool} ${JSON.stringify(response.call.args)}`;
+  }
+
+  if (response.type === 'error') {
+    return `error ${response.code}`;
+  }
+
+  return `reply ${shorten(response.text)}`;
+}
+
+function shorten(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+
+  return line.length > MAX_MESSAGE_CHARS ? `${line.slice(0, MAX_MESSAGE_CHARS - 1)}…` : line;
+}
+
+function formatScore(score: number, paint: Paint): string {
+  const color = score === 1 ? 'green' : score >= 0.8 ? 'yellow' : 'red';
+
+  return paint(color, score.toFixed(2));
+}
+
 function formatUsage(usage: EvalUsage): string {
   return [
     `in ${usage.inputTokens.toLocaleString('en-US')}`,
     `out ${usage.outputTokens.toLocaleString('en-US')}`,
     `${Math.round(usage.neurons).toLocaleString('en-US')} neurons`
   ].join('  ');
+}
+
+// The caller decides on color, so styleText is told not to check the stream itself
+function toPaint(color = false): Paint {
+  return (format, text) => (color ? styleText(format, text, { validateStream: false }) : text);
 }

@@ -13,6 +13,8 @@ flowchart LR
   core --> run["runAssistant<br/>(the Worker's own turn)"]
   core --> evaluators["evaluators.ts<br/>scores each trial"]
   runSuite --> report["formatReport.ts → console<br/>evals/results/*.json"]
+  replay["npm run eval:report [file]<br/>(tsx evals/report.ts)"] --> saved["reads a saved report,<br/>the newest by default"]
+  saved --> report
 ```
 
 ## Running
@@ -25,8 +27,11 @@ flowchart LR
 | `EVAL_CASES` | all | Case ids or parts of them, comma separated; `revise` runs revise-pending |
 | `EVAL_K` | 3 | Trials per case |
 | `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
+| `EVAL_VERBOSE` | off | `1` shows each failing case's conversation and what the model sent back |
 
 Before calling the model, each suite prints its cases and a worst-case neuron estimate: each case's built prompt at 4 characters per token, plus `maxOutputTokens` of output, at Gemma 4 26B rates. A suite over **1,000 neurons** is refused unless forced. Real runs cost about half the estimate (about 10 neurons per call), since Workers AI reports the actual neurons. The process exits 1 when a run can't finish (over budget, no cases matched, quota ran out, Wrangler failed); low scores never fail it.
+
+**Reports.** The console report is colored on a terminal (not when piped or with `NO_COLOR` set). With `EVAL_VERBOSE=1`, each failing case also lists its conversation and the model's responses, with identical responses across trials shown once with a count. `npm run eval:report [file]` prints a saved report again, the newest in `evals/results/` by default, without calling Wrangler or the model.
 
 **Debugging.** `.zed/debug.json` has three Zed scenarios, each running `node --import tsx` in one process: "Eval: smoke" (create-clear at k = 1, about 11 neurons), "Eval: run" (options from `evals/.env`) and "Eval: current file" (a scratch script, such as one with a fake LLM, which spends nothing).
 
@@ -51,8 +56,9 @@ Evaluators (`evaluators.ts`) are small factories: `isToolCall(tool, action?)`, `
 The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) takes options and an LLM and returns `Result<EvalReport>`, so an MCP stdio server can wrap it later:
 
 - it never prints, since a stdio server owns stdout; progress goes through `onProgress`
-- it never reads env; only `index.ts` does
+- it never reads env; only the entry points (`index.ts`, `report.ts`) do, through `evalCli.ts`
 - it validates its own options (k a whole number of at least 1, a cap that isn't `NaN`), since an MCP caller passes user input
+- `formatReport` is plain text unless asked for color or verbose output, so an MCP tool gets no escape codes
 - importing `suites.ts` only builds the cases and pins `TZ`, so a wrapper can import the suite list; `runSuite` always returns a `Result`, even when Wrangler fails
 - `getPlatformProxy` logs to stdout, so a wrapper needs to quiet Wrangler's logging
 
