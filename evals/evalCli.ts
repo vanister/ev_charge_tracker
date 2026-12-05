@@ -14,10 +14,11 @@ export function loadEvalEnv(): void {
   }
 }
 
-// Color only on a terminal, so a piped or saved report has no escape codes
-export function readFormatOptions(env: NodeJS.ProcessEnv): FormatOptions {
+// Color only on a terminal, so a piped or saved report has no escape codes. FORCE_COLOR is left
+// out on purpose, since nothing reads these reports through a pager yet
+export function readFormatOptions(env: NodeJS.ProcessEnv, isTerminal: boolean): FormatOptions {
   return {
-    color: !!process.stdout.isTTY && !env.NO_COLOR,
+    color: isTerminal && !env.NO_COLOR,
     verbose: env.EVAL_VERBOSE === '1'
   };
 }

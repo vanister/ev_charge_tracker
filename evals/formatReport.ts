@@ -49,7 +49,7 @@ function formatCase(
 
   return [
     row,
-    ...topReasons(evalCase).map((reason) => paint('dim', `${DETAIL_INDENT}${reason}`)),
+    ...topReasons(evalCase).map((reason) => `${DETAIL_INDENT}${reason}`),
     ...details.map((line) => `${DETAIL_INDENT}${line}`)
   ];
 }
@@ -83,11 +83,8 @@ function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
       new Map<string, number>()
     );
 
-  // Reports saved before the conversation was kept have none
-  const conversation = evalCase.conversation ?? [];
-
   return [
-    ...conversation.map(
+    ...evalCase.conversation.map(
       (turn) => `${paint('cyan', turn.role.padEnd(LABEL_WIDTH))}${formatTurn(turn)}`
     ),
     ...[...responses]
@@ -124,9 +121,15 @@ function shorten(text: string): string {
 }
 
 function formatScore(score: number, paint: Paint): string {
-  const color = score === 1 ? 'green' : score >= 0.8 ? 'yellow' : 'red';
+  if (score === 1) {
+    return paint('green', score.toFixed(2));
+  }
 
-  return paint(color, score.toFixed(2));
+  if (score >= 0.8) {
+    return paint('yellow', score.toFixed(2));
+  }
+
+  return paint('red', score.toFixed(2));
 }
 
 function formatUsage(usage: EvalUsage): string {

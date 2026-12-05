@@ -11,7 +11,7 @@ import { formatReport } from './formatReport';
 loadEvalEnv();
 
 // npm runs scripts from the repo root, so a relative path is resolved from where npm was run
-const result = await readReport(
+const result = await printReport(
   process.argv[2] && resolve(process.env.INIT_CWD ?? process.cwd(), process.argv[2])
 );
 
@@ -20,11 +20,11 @@ if (!result.success) {
   process.exit(1);
 }
 
-const { path, report } = result.data;
+console.log(result.data);
 
-console.log(`${path}\n\n${formatReport(report, readFormatOptions(process.env))}\n`);
-
-async function readReport(path?: string): Promise<Result<{ path: string; report: EvalReport }>> {
+// Formatting is inside the Result too, so a file that only looks like a report still fails with a
+// one-line message instead of a stack trace
+async function printReport(path?: string): Promise<Result<string>> {
   try {
     const file = path ?? (await findLatest());
 
@@ -39,10 +39,23 @@ async function readReport(path?: string): Promise<Result<{ path: string; report:
       return failure(`${file} is not an eval report`);
     }
 
-    return success({ path: file, report });
+    const format = readFormatOptions(process.env, !!process.stdout.isTTY);
+
+    return success(`${file}\n\n${formatReport(withConversations(report), format)}\n`);
   } catch (error) {
     return failure(`Could not read the report: ${error instanceof Error ? error.message : error}`);
   }
+}
+
+// Reports saved before the conversation was kept have none
+function withConversations(report: EvalReport): EvalReport {
+  return {
+    ...report,
+    cases: report.cases.map((evalCase) => ({
+      ...evalCase,
+      conversation: evalCase.conversation ?? []
+    }))
+  };
 }
 
 // Report names start with their UTC start time, so the last one by name is the newest

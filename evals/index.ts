@@ -16,7 +16,7 @@ if (unknown.length) {
 }
 
 const options = readOptions(process.env);
-const format = readFormatOptions(process.env);
+const format = readFormatOptions(process.env, !!process.stdout.isTTY);
 
 // One suite at a time, so their spending and output never interleave
 for (const name of names.length ? names : Object.keys(SUITES)) {
