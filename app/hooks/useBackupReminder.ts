@@ -70,6 +70,8 @@ export function useBackupReminder(dontShow = false) {
       return;
     }
 
+    // The check only sets state after awaiting settings, so it can't cause a cascading render
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     doBackupReminderCheck();
     // doBackupReminderCheck intentionally omitted — we only want this to fire once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
