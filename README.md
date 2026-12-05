@@ -34,8 +34,7 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 
 The assistant is optional and lives on the Sessions list. Type a sentence such as "charged 32 kWh at home last night" and it proposes a card to add or change a session, which you confirm before anything is saved. Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles, locations and the sessions in view), and the Worker calls Workers AI and returns the proposal. It can be turned off in Settings.
 
-- How it was built: [session-assistant-as-built.md](./docs/completed_features/session-assistant-as-built.md)
-- How it works now: [assistant.md](./docs/architecture/assistant.md) and [worker.md](./docs/architecture/worker.md)
+Details are in [assistant.md](./docs/architecture/assistant.md) and [worker.md](./docs/architecture/worker.md).
 
 ## Getting Started
 
