@@ -1,7 +1,7 @@
 {
   "name": "ev_charge_tracker",
   "private": true,
-  "version": "1.15.17",
+  "version": "1.15.18",
   "type": "module",
   "license": "MIT",
   "engines": {
