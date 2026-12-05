@@ -24,7 +24,7 @@ export function AssistantButton() {
           'bg-primary text-white shadow-lg'
         )}
       >
-        <Icon name="message-circle" size="lg" />
+        <Icon name="sparkles" size="lg" />
       </button>
     </div>
   );

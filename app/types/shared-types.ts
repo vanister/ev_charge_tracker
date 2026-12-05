@@ -33,7 +33,7 @@ export const ALL_ICONS = [
   'info',
   'bell',
   'wrench',
-  'message-circle',
+  'sparkles',
   'send',
   'maximize-2',
   'minimize-2'
