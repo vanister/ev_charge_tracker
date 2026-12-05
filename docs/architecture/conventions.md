@@ -9,7 +9,7 @@
 ```
 shared/               ← assistant types, tool schemas and Result, imported by both the Worker and the client
 worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts (Env only), assistant/ (endpoint, runAssistant, config, area registry and types, prompts, LLM client, gate/, tools/ with one file per area)
-evals/                ← manual assistant evals against the real model (npm run eval): core, sessions/ suite, baselines/
+evals/                ← manual assistant evals against the real model (npm run eval): core, sessions/ suite (results/ and baselines/ are local only)
 tests/                ← Vitest tests, mirroring app/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
 app/
 ├── components/       ← shared, reusable UI components

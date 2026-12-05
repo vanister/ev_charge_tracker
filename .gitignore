@@ -27,6 +27,7 @@ dist-ssr
 docs/temp/*
 docs/bugs/*
 evals/results/
+evals/baselines/
 
 # wrangler files
 .wrangler
