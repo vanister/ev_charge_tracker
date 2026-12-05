@@ -28,7 +28,14 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 - [Zod](https://zod.dev/) (schema validation)
 - [Tailwind CSS v4](https://tailwindcss.com/)
 - [Cloudflare Workers](https://developers.cloudflare.com/workers/) (deployment and the assistant API)
-- [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) (the assistant's model)
+- [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) (the assistant's model, Google Gemma)
+
+## Assistant
+
+The assistant is optional and lives on the Sessions list. Type a sentence such as "charged 32 kWh at home last night" and it proposes a card to add or change a session, which you confirm before anything is saved. Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles, locations and the sessions in view), and the Worker calls Workers AI and returns the proposal. It can be turned off in Settings.
+
+- How it was built: [session-assistant-as-built.md](./docs/completed_features/session-assistant-as-built.md)
+- How it works now: [assistant.md](./docs/architecture/assistant.md) and [worker.md](./docs/architecture/worker.md)
 
 ## Getting Started
 
@@ -55,6 +62,25 @@ npm run dev:remote
 
 `.dev.vars` is gitignored. It holds the kill switch (`ASSISTANT_ENABLED`) and the optional assistant settings, which fall back to defaults when unset. Never commit real values.
 
+### Tests
+
+```bash
+npm test
+npm run lint
+```
+
+### Evals
+
+`evals/` is a manual harness that runs the assistant against the real model and scores its answers. It is not part of `npm test` or CI, because every run spends the Workers AI free daily allowance that the live app shares.
+
+```bash
+npx wrangler login
+npm run eval           # run all suites (options in evals/.env, see evals/.env.example)
+npm run eval:report    # print the newest saved report again, without calling the model
+```
+
+Results are saved to `evals/results/` (gitignored). Options, suites, scoring and how to add cases are in [evals.md](./docs/architecture/evals.md).
+
 ### Build and Deploy
 
 ```bash
@@ -62,6 +88,10 @@ npm run build
 npm run preview   # local preview of the production build (requires `wrangler login` for the assistant)
 npm run deploy    # deploy to Cloudflare Workers
 ```
+
+## Documentation
+
+[ARCHITECTURE.md](./ARCHITECTURE.md) indexes the architecture docs in `docs/architecture/`.
 
 ## Contributing
 

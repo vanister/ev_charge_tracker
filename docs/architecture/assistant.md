@@ -2,7 +2,7 @@
 
 [← Architecture index](../../ARCHITECTURE.md)
 
-The Worker side is in [worker.md](./worker.md). [session-assistant-as-built.md](../session-assistant-as-built.md) records how v1 shipped and why.
+The Worker side is in [worker.md](./worker.md). [session-assistant-as-built.md](../completed_features/session-assistant-as-built.md) records how v1 shipped and why.
 
 ## Hooks and state
 
