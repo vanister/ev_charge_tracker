@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantRequest } from '../../../shared/assistant-types';
+import {
+  readAssistantConfig,
+  type AssistantConfig
+} from '../../../worker/assistant/assistantConfig';
 import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
-import type { ModelClient, ModelInput, ModelResult } from '../../../worker/assistant/modelClient';
+import type { LlmClient, LlmInput, LlmResult } from '../../../worker/assistant/llm-types';
 import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
+import type { AssistantDeps } from '../../../worker/assistant/run-assistant-types';
 import type { Env } from '../../../worker/worker-types';
 
 const REQUEST: AssistantRequest = {
@@ -27,16 +32,20 @@ function fakeEnv(vars: Partial<Env> = {}): Env {
   } as unknown as Env;
 }
 
-function fakeModel(result: ModelResult, onInput?: (input: ModelInput) => void): ModelClient {
+function fakeLlm(result: LlmResult, onInput?: (input: LlmInput) => void): LlmClient {
   return {
-    complete: async (input) => {
+    run: async (input) => {
       onInput?.(input);
       return result;
     }
   };
 }
 
-const OK_MODEL = fakeModel({ success: true, data: { text: 'Hello', toolCalls: [] } });
+const OK_LLM = fakeLlm({ success: true, data: { text: 'Hello', toolCalls: [] } });
+
+function deps(llm: LlmClient = OK_LLM, config: Partial<AssistantConfig> = {}): AssistantDeps {
+  return { llm, config: { ...readAssistantConfig(fakeEnv()), ...config } };
+}
 
 function post(body: unknown, init: RequestInit = {}): Request {
   return new Request('https://example.test/api/assistant', {
@@ -58,8 +67,8 @@ describe('handleAssistantRequest', () => {
   });
 
   it('returns one JSON response with no caching for a tool call', async () => {
-    let modelInput: ModelInput | undefined;
-    const model = fakeModel(
+    let llmInput: LlmInput | undefined;
+    const llm = fakeLlm(
       {
         success: true,
         data: {
@@ -67,10 +76,10 @@ describe('handleAssistantRequest', () => {
           toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
         }
       },
-      (input) => (modelInput = input)
+      (input) => (llmInput = input)
     );
 
-    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), deps(llm));
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toContain('application/json');
@@ -79,34 +88,32 @@ describe('handleAssistantRequest', () => {
       type: 'tool_call',
       call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
     });
-    expect(modelInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
-    expect(modelInput?.maxTokens).toBe(512);
+    expect(llmInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
+    expect(llmInput?.maxTokens).toBe(512);
   });
 
-  it('uses the optional env values when set', async () => {
-    let modelInput: ModelInput | undefined;
-    const model = fakeModel(
+  it('uses the max output tokens from the config', async () => {
+    let llmInput: LlmInput | undefined;
+    const llm = fakeLlm(
       { success: true, data: { text: 'ok', toolCalls: [] } },
-      (input) => (modelInput = input)
+      (input) => (llmInput = input)
     );
 
-    await handleAssistantRequest(post(REQUEST), fakeEnv({ ASSISTANT_MAX_OUTPUT_TOKENS: '128' }), {
-      model
-    });
+    await handleAssistantRequest(post(REQUEST), fakeEnv(), deps(llm, { maxOutputTokens: 128 }));
 
-    expect(modelInput?.maxTokens).toBe(128);
+    expect(llmInput?.maxTokens).toBe(128);
   });
 
   it('returns disabled without calling the model', async () => {
     let called = false;
-    const model = fakeModel(
+    const llm = fakeLlm(
       { success: true, data: { text: 'x', toolCalls: [] } },
       () => (called = true)
     );
     const response = await handleAssistantRequest(
       post(REQUEST),
       fakeEnv({ ASSISTANT_ENABLED: 'false' }),
-      { model }
+      deps(llm)
     );
 
     expect(await response.json()).toMatchObject({ type: 'error', code: 'disabled' });
@@ -114,12 +121,15 @@ describe('handleAssistantRequest', () => {
   });
 
   it('rejects an oversize body by declared length and by actual size', async () => {
-    const env = fakeEnv({ ASSISTANT_MAX_REQUEST_BYTES: '1000' });
     const declared = post(REQUEST, { headers: { 'Content-Length': '1001' } });
     const actual = post(`${' '.repeat(1001)}{}`);
 
     for (const request of [declared, actual]) {
-      const response = await handleAssistantRequest(request, env, { model: OK_MODEL });
+      const response = await handleAssistantRequest(
+        request,
+        fakeEnv(),
+        deps(OK_LLM, { maxRequestBytes: 1000 })
+      );
 
       expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
     }
@@ -148,7 +158,7 @@ describe('handleAssistantRequest', () => {
         sessions: Array(30).fill(session)
       }
     };
-    const response = await handleAssistantRequest(post(body), fakeEnv(), { model: OK_MODEL });
+    const response = await handleAssistantRequest(post(body), fakeEnv(), deps());
 
     expect(await response.json()).toEqual({ type: 'reply', text: 'Hello' });
   });
@@ -163,15 +173,15 @@ describe('handleAssistantRequest', () => {
     ];
 
     for (const body of bodies) {
-      const response = await handleAssistantRequest(post(body), fakeEnv(), { model: OK_MODEL });
+      const response = await handleAssistantRequest(post(body), fakeEnv(), deps());
 
       expect(await response.json()).toMatchObject({ type: 'error', code: 'invalid_request' });
     }
   });
 
   it('maps a model failure to its error code', async () => {
-    const model = fakeModel({ success: false, error: 'quota' });
-    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+    const llm = fakeLlm({ success: false, error: 'quota' });
+    const response = await handleAssistantRequest(post(REQUEST), fakeEnv(), deps(llm));
 
     expect(await response.json()).toMatchObject({ type: 'error', code: 'quota_exhausted' });
   });
@@ -180,26 +190,25 @@ describe('handleAssistantRequest', () => {
     const response = await handleAssistantRequest(
       new Request('https://example.test/api/assistant'),
       fakeEnv(),
-      {
-        model: OK_MODEL
-      }
+      deps()
     );
 
     expect(response.status).toBe(405);
   });
 
   it('logs the outcome and versions once and never the message content', async () => {
-    const model = fakeModel({
+    const llm = fakeLlm({
       success: true,
       data: {
         text: '',
         toolCalls: [
           { name: 'proposeSession', rawArgs: '{"action":"create","notes":"private note"}' }
-        ]
+        ],
+        usage: { inputTokens: 1234, outputTokens: 56, neurons: 7.89 }
       }
     });
 
-    await handleAssistantRequest(post(REQUEST), fakeEnv(), { model });
+    await handleAssistantRequest(post(REQUEST), fakeEnv(), deps(llm));
 
     expect(logSpy).toHaveBeenCalledTimes(1);
 
@@ -213,5 +222,7 @@ describe('handleAssistantRequest', () => {
     expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);
     expect(line).not.toContain('secret message text');
     expect(line).not.toContain('private note');
+    expect(JSON.parse(line)).not.toHaveProperty('usage');
+    expect(line).not.toContain('1234');
   });
 });

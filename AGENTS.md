@@ -14,6 +14,8 @@
 - Guard clauses, early returns, avoid deep nesting
 - `if` statements must have bodies
 - Comment the _why_ not the _how_
+  - Comments should follow the same prettier print width of 100 chars
+  - Put comments on their own line above the code, not trailing at the end of a line
 - No JSDocs or XML comments unless explicitly asked
 - Simple, concise, single-purpose code
 - KISS and DRY principles
@@ -21,6 +23,10 @@
 - Write loops as functional pipelines
 - Favor immutability and determinism over pure performance
 - Organize each file in this order: constants and static values, then public (exported) members, then private (non-exported) members
+- Comments in appearance of `q[0-9]* -` format are meant for the agent to review and address
+  - `q - a single line comment`
+  - `q4 - a comment spanning up to 4 lines`
+  - Remove them after you address them
 
 ## Project Rules
 
@@ -113,6 +119,7 @@
 
 - Keep the plan concise: a sentence or two of description, bullet points for details
 - Designs are high-level with pseudocode only — no implementation details (no concrete class names, CSS, or full code)
+- Draw diagrams (flows, sequences, structures) in Mermaid, not ASCII, in chat, docs and PRs
 - Do not include a lengthy "Context" section or reasons why the plan was created
 - Plans and designs must be written so a Sonnet-level model can implement them cleanly
 - While planning, show only the design — do not write the task checklist yet

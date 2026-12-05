@@ -1,4 +1,4 @@
-import { proposeSessionArgsSchema, type ToolDefinition } from '../../shared/assistant-tools';
+import { proposeSessionArgsSchema, type ToolDefinition } from '../../../shared/assistant-tools';
 
 export const SESSION_TOOLS: ToolDefinition[] = [
   {

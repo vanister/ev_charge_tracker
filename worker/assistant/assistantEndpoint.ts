@@ -1,17 +1,15 @@
 import type { AssistantArea, AssistantResponse } from '../../shared/assistant-types';
-import { assistantRequestSchema, type ErrorCode } from '../../shared/assistant-tools';
+import { assistantRequestSchema } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
-import { assistantGate } from '../gate/assistantGate';
 import type { Env } from '../worker-types';
-import { AREAS } from './areaRegistry';
-import { readAssistantConfig, type AssistantConfig } from './assistantConfig';
-import { createErrorResponse, toAssistantResponse } from './assistantResponses';
-import { buildPrompt } from './buildPrompt';
+import { createErrorResponse } from './assistantResponses';
+import { assistantGate } from './gate/assistantGate';
 import { parseJson } from './jsonUtils';
-import { toModelTools, type ModelClient, type ModelErrorKind } from './modelClient';
+import type { AssistantDeps } from './run-assistant-types';
+import { runAssistant } from './runAssistant';
 
-type AssistantDeps = { model: ModelClient };
+const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
 
 type Handled = {
   response: AssistantResponse;
@@ -20,15 +18,7 @@ type Handled = {
   promptVersion?: number;
 };
 
-const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
-
-const MODEL_ERROR_CODES: Record<ModelErrorKind, ErrorCode> = {
-  quota: 'quota_exhausted',
-  capacity: 'unavailable',
-  model: 'model_error'
-};
-
-// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape to handle
+// Every outcome except a wrong method is a 200 with a typed body, so the client has one shape
 export async function handleAssistantRequest(
   request: Request,
   env: Env,
@@ -41,27 +31,21 @@ export async function handleAssistantRequest(
     );
   }
 
-  const config = readAssistantConfig(env);
-  const handled = await handleRequest(request, env, config, deps);
+  const handled = await handleRequest(request, env, deps);
 
-  logRequest(handled, config.model);
+  logRequest(handled, deps.config.model);
 
   return Response.json(handled.response, { headers: RESPONSE_HEADERS });
 }
 
-async function handleRequest(
-  request: Request,
-  env: Env,
-  config: AssistantConfig,
-  deps: AssistantDeps
-): Promise<Handled> {
+async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
   const gate = await assistantGate(request, env);
 
   if (!gate.pass) {
     return { response: createErrorResponse(gate.code) };
   }
 
-  const body = await readBodyWithLimit(request, config.maxRequestBytes);
+  const body = await readBodyWithLimit(request, deps.config.maxRequestBytes);
   const json = body.success ? parseJson(body.data) : body;
   const parsed = json.success ? assistantRequestSchema.safeParse(json.data) : undefined;
 
@@ -69,23 +53,14 @@ async function handleRequest(
     return { response: createErrorResponse('invalid_request') };
   }
 
-  const area = AREAS[parsed.data.area];
-  const result = await deps.model.complete({
-    messages: buildPrompt(parsed.data),
-    tools: toModelTools(area.tools),
-    maxTokens: config.maxOutputTokens
-  });
+  const { area, promptVersion, response } = await runAssistant(parsed.data, deps);
 
-  return {
-    area: parsed.data.area,
-    promptVersion: area.prompt.version,
-    response: result.success
-      ? toAssistantResponse(result.data, area.tools)
-      : createErrorResponse(MODEL_ERROR_CODES[result.error])
-  };
+  // Only the logged fields are kept, so usage can never reach the log
+  return { area, promptVersion, response };
 }
 
-// Only the outcome and versions are logged, never message text, history, context or tool arguments
+// Only the outcome and versions are logged, never message text, history, context, tool arguments
+// or usage
 function logRequest(handled: Handled, model: string): void {
   const { response } = handled;
 

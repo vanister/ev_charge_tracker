@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyAiError,
   createWorkersAiClient,
-  parseWorkersAiResponse,
-  type ModelInput
-} from '../../../worker/assistant/modelClient';
+  parseWorkersAiResponse
+} from '../../../worker/assistant/llmClient';
+import type { LlmInput } from '../../../worker/assistant/llm-types';
 
-const INPUT: ModelInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
+const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
 
 describe('parseWorkersAiResponse', () => {
   it('reads the documented response and tool_calls shape', () => {
@@ -45,6 +45,25 @@ describe('parseWorkersAiResponse', () => {
     });
   });
 
+  it('reads token and neuron usage when the response reports it', () => {
+    const raw = {
+      choices: [{ message: { content: 'Hi' } }],
+      usage: { prompt_tokens: 28, completion_tokens: 4, total_tokens: 32, neurons: 0.36 }
+    };
+
+    expect(parseWorkersAiResponse(raw)?.usage).toEqual({
+      inputTokens: 28,
+      outputTokens: 4,
+      neurons: 0.36
+    });
+  });
+
+  it('drops a malformed usage block and keeps the rest of the response', () => {
+    const raw = { response: 'Hi', usage: { prompt_tokens: 'many' } };
+
+    expect(parseWorkersAiResponse(raw)).toEqual({ text: 'Hi', toolCalls: [], usage: undefined });
+  });
+
   it('drops tool calls without a name and returns undefined for unknown shapes', () => {
     expect(parseWorkersAiResponse({ response: 'hi', tool_calls: [{ arguments: '{}' }] })).toEqual({
       text: 'hi',
@@ -74,7 +93,7 @@ describe('createWorkersAiClient', () => {
       }
     } as unknown as Ai;
 
-    const result = await createWorkersAiClient(ai, 'model-x').complete(INPUT);
+    const result = await createWorkersAiClient(ai, 'model-x').run(INPUT);
 
     expect(result).toEqual({ success: true, data: { text: 'ok', toolCalls: [] } });
     expect(sent.model).toBe('model-x');
@@ -93,11 +112,11 @@ describe('createWorkersAiClient', () => {
     } as unknown as Ai;
     const unreadable = { run: async () => 'not an object' } as unknown as Ai;
 
-    expect(await createWorkersAiClient(throwing, 'm').complete(INPUT)).toMatchObject({
+    expect(await createWorkersAiClient(throwing, 'm').run(INPUT)).toMatchObject({
       success: false,
       error: 'quota'
     });
-    expect(await createWorkersAiClient(unreadable, 'm').complete(INPUT)).toMatchObject({
+    expect(await createWorkersAiClient(unreadable, 'm').run(INPUT)).toMatchObject({
       success: false,
       error: 'model'
     });

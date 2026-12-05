@@ -2,9 +2,9 @@
 
 [← Architecture index](../../ARCHITECTURE.md)
 
-`worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`. Under `worker/assistant/`, `assistantEndpoint.ts` runs the request path below, `buildPrompt.ts` builds the model messages, `assistantResponses.ts` turns model output into an `AssistantResponse`, and `jsonUtils.ts` parses JSON into a `Result`. `worker/gate/assistantGate.ts` holds the kill switch and rate limit.
+`worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`. Under `worker/assistant/`, `assistantEndpoint.ts` is the HTTP edge of the request path below, `runAssistant.ts` runs the assistant's turn, `buildPrompt.ts` builds the model messages, `assistantResponses.ts` turns model output into an `AssistantResponse`, and `jsonUtils.ts` parses JSON into a `Result`. `worker/assistant/gate/assistantGate.ts` holds the kill switch and rate limit.
 
-**Entry (`worker/index.ts`).** `POST /api/assistant` goes to the endpoint, any other `/api/*` returns a JSON 404, everything else falls through to `env.ASSETS.fetch`. `assets.run_worker_first` is `["/api/*"]` so static requests never wake the Worker.
+**Entry (`worker/index.ts`).** The Worker's entry, not the PWA's. `POST /api/assistant` reads the config once, builds the LLM client from it and passes both to the endpoint as `{ llm, config }`, any other `/api/*` returns a JSON 404, everything else falls through to `env.ASSETS.fetch`. `assets.run_worker_first` is `["/api/*"]` so static requests never wake the Worker.
 
 **Bindings and vars** (no account id or secret is in the repo):
 
@@ -22,28 +22,29 @@ The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) 
 
 **Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
 
-**Request path** (`handleAssistantRequest(request, env, { model })`):
+**Request path** (`handleAssistantRequest(request, env, { llm, config })`):
 
 ```
 method check (405)
   → assistantGate          kill switch, then per-IP limit, before the body is read
   → size cap               Content-Length and the bytes actually read
   → assistantRequestSchema (zod, strict)
-  → buildPrompt            system prompt + history as sent (text escaped, tool call turns as assistant tool_calls with JSON-string arguments, tool turns as role tool) + newest user turn with escaped <context>
-  → ModelClient.complete   one call, no streaming, tools for the request's area only (AREAS[area])
-  → toAssistantResponse    reply | tool_call ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
+  → runAssistant           the assistant's turn, with no HTTP in it (shared with the evals):
+      → buildPrompt         system prompt + history as sent (text escaped, tool call turns as assistant tool_calls with JSON-string arguments, tool turns as role tool) + newest user turn with escaped <context>
+      → LlmClient.run       one call, no streaming, tools for the request's area only (AREAS[area])
+      → toAssistantResponse reply | tool_call ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
   → JSON response
 ```
 
 Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` and `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
 
 **Seams.**
-- `ModelClient` (`modelClient.ts`): `complete(input): Promise<ModelResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). `createWorkersAiClient(ai, modelName)` is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape and tolerates the OpenAI-style `choices` shape. Tests swap in a fake.
-- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toModelTools(tools)` (`modelClient.ts`) turns the zod schemas into the model's tool format. A tool call is accepted only when its name is one of the area's tools, then its arguments are parsed with the shared `toolCallSchema`, a union keyed by `tool`, so a proposal's arguments are typed by the tool that made it.
+- `LlmClient` (`llm-types.ts`, with the other `Llm*` types): `run(input): Promise<LlmResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). The output also carries `usage` (input and output tokens, and neurons) when the response reports it; the endpoint ignores it and evals report it. `createWorkersAiClient(ai, modelName)` (`llmClient.ts`) is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape with the zod schemas in `llmSchema.ts` and tolerates the OpenAI-style `choices` shape. Tests pass a fake client and config in the endpoint's deps.
+- Areas (`assistant/areaRegistry.ts`): `AREAS: Record<AssistantArea, AreaDefinition>`, where an `AreaDefinition` is `{ prompt, tools }` (`assistant/area-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<area>.ts`; the tools are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `assistant/tools/<area>Tools.ts`. v1 has one area, `sessions`, with one tool, `proposeSession`. `toLlmTools(tools)` (`llmClient.ts`) turns the zod schemas into the model's tool format. A tool call is accepted only when its name is one of the area's tools, then its arguments are parsed with the shared `toolCallSchema`, a union keyed by `tool`, so a proposal's arguments are typed by the tool that made it.
 - Adding an area: a prompt file, a tools file, one `AREAS` entry, the area in `AssistantArea` and the request schema, each new tool in `toolCallSchema`, and a client resolver for its tool calls.
 - Versions: each prompt carries its own `version`. Bump it when the prompt text or its area's tools change.
 
-**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `tool_call` or an error code), `promptVersion` and `model`. Message text, history, context and tool arguments are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
+**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `tool_call` or an error code), `promptVersion` and `model`. Message text, history, context, tool arguments and token or neuron usage are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
 
 **Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
 

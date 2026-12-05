@@ -1,0 +1,141 @@
+import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import type { AssistantRequest } from '../../shared/assistant-types';
+import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
+import { DEFAULT_LOCATIONS } from '../../app/data/constants';
+import type {
+  ChargingSessionRecord,
+  LocationRecord,
+  VehicleRecord
+} from '../../app/data/data-types';
+import {
+  buildAssistantRequest,
+  createMessage,
+  toHistory
+} from '../../app/helpers/assistantHelpers';
+import {
+  buildSessionContext,
+  resolveProposal,
+  toShortId
+} from '../../app/helpers/sessionAssistantHelpers';
+import type { AssistantData, AssistantMessage, CardState } from '../../app/types/assistant-types';
+import { EVAL_TIME_ZONE } from '../evalTimeZone';
+
+// Saturday 2026-11-28 09:30 in Los Angeles; case dates are relative to it
+const NOW = Date.parse('2026-11-28T09:30:00-08:00');
+
+const CREATED_AT = Date.parse('2026-01-10T12:00:00-08:00');
+
+// Fixed ids keep the prompt the same on every run. Their first 5 characters, the short ids the
+// model sees, are distinct and spell nothing
+const VEHICLE_ID = '7c1e9a42-5b3d-4f8e-9a61-0d2c8b4e7f13';
+const LOCATION_IDS: Record<string, string> = {
+  Home: 'a94f2c17-6e0b-4d3a-8c52-e1b7f9d04a68',
+  'DC Fast Charger': '3b8e6d51-9f2a-4c7e-b0d3-5a1c8e6f2b97',
+  Other: 'e2d07f9c-4b1a-4e6d-a3f8-7c0b2d5e9a14',
+  Work: '58c1b3a6-0d7e-4f29-9b4c-6e3a1f8d2c05'
+};
+
+const VEHICLES: VehicleRecord[] = [
+  {
+    id: VEHICLE_ID,
+    name: 'Daily Driver',
+    make: 'Tesla',
+    model: 'Model 3',
+    year: 2023,
+    trim: 'Long Range',
+    batteryCapacity: 82,
+    range: 341,
+    notes: 'Bought used in 2025',
+    icon: '🚗',
+    createdAt: CREATED_AT,
+    isActive: 1
+  }
+];
+
+// Built from the app's defaults, so the suite follows them if they change
+const LOCATIONS: LocationRecord[] = DEFAULT_LOCATIONS.map((location) => ({
+  ...location,
+  id: LOCATION_IDS[location.name],
+  createdAt: CREATED_AT,
+  isActive: 1
+}));
+
+// By name, so reordered defaults cannot point a case at the wrong location
+const HOME = findLocation('Home');
+const DC_FAST = findLocation('DC Fast Charger');
+const OTHER = findLocation('Other');
+const WORK = findLocation('Work');
+
+// Newest first, as the sessions list shows them
+const SESSIONS: ChargingSessionRecord[] = [
+  createSession('f61a8e2d-3c7b-4a19-8e05-b2d4f6a9c381', HOME, 42.5, '2026-11-26T19:15'),
+  createSession('0d9c4b73-8a2e-4f61-b5d0-9e7c3a1f6b28', WORK, 18, '2026-11-24T12:40'),
+  createSession('b47e1f08-2d6c-4b9a-a7e3-0f5d8c2b4e96', DC_FAST, 35.2, '2026-11-21T08:05'),
+  createSession('92a3d6c5-7f0e-4c8b-9d21-4b6e0a3f7c58', HOME, 40, '2026-11-18T20:30'),
+  createSession('4e8b0a1f-5c9d-4e3b-8f76-1a2c7d9e0b43', OTHER, 22.4, '2026-11-15T13:10')
+];
+
+const DATA: AssistantData = {
+  vehicles: VEHICLES,
+  locations: LOCATIONS,
+  sessions: SESSIONS,
+  preferences: DEFAULT_PREFERENCES,
+  defaultGasPriceCents: DEFAULT_GAS_PRICE_CENTS
+};
+
+// The short ids the model sees, for expected arguments
+export const SHORT_IDS = {
+  home: toShortId(HOME.id),
+  work: toShortId(WORK.id),
+  workSession: toShortId(SESSIONS[1].id)
+};
+
+export function buildRequest(message: string, history: AssistantMessage[] = []): AssistantRequest {
+  return buildAssistantRequest(
+    message,
+    toHistory(history),
+    buildSessionContext(DATA, NOW, EVAL_TIME_ZONE)
+  );
+}
+
+// A user message and the card the app made from the model's call, as the panel holds them
+export function withCard(
+  userText: string,
+  args: ProposeSessionArgs,
+  cardState: CardState
+): AssistantMessage[] {
+  const card = resolveProposal(args, DATA, NOW);
+
+  // A fixed id, since it becomes the tool call id in the prompt
+  return [createMessage('user', userText), { ...card, id: 'card-1', cardState }];
+}
+
+// Fails the run at load, since every case built on a missing location would be scored wrong
+function findLocation(name: string): LocationRecord {
+  const location = LOCATIONS.find((candidate) => candidate.name === name);
+
+  if (!location?.id) {
+    throw new Error(`The app's default locations no longer include ${name}; update the fixtures`);
+  }
+
+  return location;
+}
+
+function createSession(
+  id: string,
+  location: LocationRecord,
+  energyKwh: number,
+  chargedAt: string
+): ChargingSessionRecord {
+  const ratePerKwh = location.defaultRate;
+
+  return {
+    id,
+    vehicleId: VEHICLE_ID,
+    locationId: location.id,
+    energyKwh,
+    ratePerKwh,
+    costCents: Math.round(energyKwh * ratePerKwh * 100),
+    chargedAt: Date.parse(`${chargedAt}:00-08:00`)
+  };
+}

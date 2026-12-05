@@ -1,4 +1,4 @@
-import type { Env } from '../worker-types';
+import type { Env } from '../../worker-types';
 
 export type GateOutcome = { pass: true } | { pass: false; code: 'disabled' | 'rate_limited' };
 

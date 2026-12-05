@@ -1,0 +1,46 @@
+[
+  {
+    "label": "Eval: smoke (create-clear, k = 1, about 11 neurons)",
+    "adapter": "JavaScript",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "node",
+    "runtimeArgs": ["--import", "tsx"],
+    "program": "$ZED_WORKTREE_ROOT/evals/index.ts",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "env": {
+      "EVAL_SUITES": "sessions",
+      "EVAL_CASES": "create-clear",
+      "EVAL_K": "1"
+    },
+    "console": "internalConsole",
+    "skipFiles": ["<node_internals>/**", "$ZED_WORKTREE_ROOT/node_modules/**"],
+    "autoAttachChildProcesses": false
+  },
+  {
+    "label": "Eval: run (options from evals/.env, defaults to every case at k = 3)",
+    "adapter": "JavaScript",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "node",
+    "runtimeArgs": ["--import", "tsx"],
+    "program": "$ZED_WORKTREE_ROOT/evals/index.ts",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "console": "internalConsole",
+    "skipFiles": ["<node_internals>/**", "$ZED_WORKTREE_ROOT/node_modules/**"],
+    "autoAttachChildProcesses": false
+  },
+  {
+    "label": "Eval: current file (scratch scripts, such as one with a fake LLM)",
+    "adapter": "JavaScript",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "node",
+    "runtimeArgs": ["--import", "tsx"],
+    "program": "$ZED_FILE",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "console": "internalConsole",
+    "skipFiles": ["<node_internals>/**", "$ZED_WORKTREE_ROOT/node_modules/**"],
+    "autoAttachChildProcesses": false
+  }
+]

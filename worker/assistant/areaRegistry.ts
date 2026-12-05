@@ -1,5 +1,5 @@
 import type { AssistantArea } from '../../shared/assistant-types';
-import { SESSION_TOOLS } from '../tools/sessionTools';
+import { SESSION_TOOLS } from './tools/sessionTools';
 import type { AreaDefinition } from './area-types';
 import { SESSIONS_PROMPT } from './prompts/sessions';
 

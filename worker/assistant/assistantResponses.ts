@@ -1,7 +1,7 @@
 import type { AssistantResponse } from '../../shared/assistant-types';
 import { toolCallSchema, type ErrorCode, type ToolDefinition } from '../../shared/assistant-tools';
 import { parseJson } from './jsonUtils';
-import type { ModelOutput } from './modelClient';
+import type { LlmOutput } from './llm-types';
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
@@ -10,10 +10,7 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
 
 // One tool call per reply keeps v1 single turn, so any extra calls are ignored. The panel shows its
 // own text for a tool call's outcome, so the model's text alongside it is not needed
-export function toAssistantResponse(
-  output: ModelOutput,
-  tools: ToolDefinition[]
-): AssistantResponse {
+export function toAssistantResponse(output: LlmOutput, tools: ToolDefinition[]): AssistantResponse {
   const text = output.text.trim();
   const [call] = output.toolCalls;
 
@@ -37,7 +34,8 @@ export function toAssistantResponse(
   return { type: 'tool_call', call: parsed.data };
 }
 
-// Models often send null for a field they mean to leave out, which an optional schema field would reject
+// Models often send null for a field they mean to leave out,
+// which an optional schema field would reject
 function dropNulls(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return value;
