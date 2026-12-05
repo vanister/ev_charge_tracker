@@ -40,7 +40,7 @@ Details are in [assistant.md](./docs/architecture/assistant.md) and [worker.md](
 
 ### Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 26 (see `.nvmrc`) and npm 11
 
 ### Development
 
