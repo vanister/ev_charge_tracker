@@ -31,6 +31,7 @@
   --animate-toast-in: toast-in 300ms ease-out both;
   --animate-toast-out: toast-out 300ms ease-in both;
   --animate-panel-up: panel-up 200ms ease-out both;
+  --animate-panel-down: panel-down 200ms ease-in both;
 }
 
 .dark {
@@ -140,6 +141,15 @@
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes panel-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
   }
 }
 
