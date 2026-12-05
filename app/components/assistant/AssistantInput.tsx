@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { useState, type KeyboardEvent } from 'react';
 import { MAX_MESSAGE_CHARS } from '../../../shared/assistant-tools';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { useAssistantInputFocus } from '../../hooks/useAssistantInputFocus';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { Icon } from '../Icon';
 
@@ -19,6 +20,7 @@ export function AssistantInput(props: AssistantInputProps) {
   const { isOnline } = useOnlineStatus();
   const [msg, setMsg] = useState('');
   const isDisabled = isSending || !isOnline;
+  const inputRef = useAssistantInputFocus(isDisabled);
 
   const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -65,6 +67,7 @@ export function AssistantInput(props: AssistantInputProps) {
 
       <div className="flex items-end gap-2">
         <textarea
+          ref={inputRef}
           rows={1}
           value={msg}
           maxLength={MAX_MESSAGE_CHARS}
