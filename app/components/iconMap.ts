@@ -26,7 +26,7 @@ import {
   Info,
   Bell,
   Wrench,
-  MessageCircle,
+  Sparkles,
   Send,
   Maximize2,
   Minimize2,
@@ -62,7 +62,7 @@ export const iconMap: Record<IconName, React.FC<LucideProps>> = {
   info: Info,
   bell: Bell,
   wrench: Wrench,
-  'message-circle': MessageCircle,
+  sparkles: Sparkles,
   send: Send,
   'maximize-2': Maximize2,
   'minimize-2': Minimize2
