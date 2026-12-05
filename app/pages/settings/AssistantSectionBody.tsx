@@ -13,9 +13,10 @@ export function AssistantSectionBody() {
   return (
     <div className="assistant-section-body flex flex-col gap-2">
       <p className="text-body-secondary text-xs">
-        Adds and edits sessions from a sentence on the Sessions list. Your message, your vehicle and
-        location names and the sessions in view are sent to a cloud AI model. Off hides it
-        completely.
+        Adds and edits sessions using natural language on the Sessions list. Conversations are never
+        saved and only last until you start a new one or reload the app. Only your messages, your
+        vehicle and location names and the sessions in view are sent to a cloud AI model for
+        processing. Off hides it completely.
       </p>
       <ButtonRow
         options={ASSISTANT_OPTIONS}
