@@ -34,7 +34,7 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 
 ### Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 26 (see `.nvmrc`) and npm 11
 
 ### Development
 
