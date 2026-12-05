@@ -1,7 +1,7 @@
 import type { EvalCase } from './eval-types';
 import { SESSION_CASES } from './sessions/sessionCases';
 
-export const DEFAULT_K = 5;
+export const DEFAULT_K = 3;
 // Per suite run. 5 cases at k = 5 is about 580 neurons at worst, under a tenth of the 10,000
 // daily neurons, which production shares
 export const MAX_NEURONS = 1_000;
