@@ -33,12 +33,6 @@
   --animate-panel-up: panel-up 200ms ease-out both;
 }
 
-/* viewport-fit=cover draws the page under the status bar and home indicator, so edge-pinned elements pad by these */
-:root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
 .dark {
   /* Clean Eco - Dark Mode Colors */
   --color-primary: oklch(0.36 0.08 270.19); /* deep blue #2C3968 */

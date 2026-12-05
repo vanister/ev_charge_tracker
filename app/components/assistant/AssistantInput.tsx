@@ -51,7 +51,9 @@ export function AssistantInput(props: AssistantInputProps) {
       onSubmit={handleSubmit}
       className={clsx(
         'assistant-input',
-        'space-y-1 px-4 pt-3 pb-[calc(var(--safe-bottom)+0.75rem)]',
+        // Without viewport-fit=cover the safe area inset reads 0, so touch screens get a fixed space to clear the
+        // home indicator
+        'space-y-1 px-4 pt-3 pb-3 pointer-coarse:pb-8',
         'border-default border-t',
         // A focused field on a touch screen means the keyboard is up and already covers the home indicator
         'pointer-coarse:focus-within:pb-2'

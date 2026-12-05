@@ -11,7 +11,7 @@ export function AssistantButton() {
     <div
       className={clsx(
         'assistant-button',
-        'pointer-events-none fixed inset-x-4 bottom-[calc(var(--safe-bottom)+5.5rem)] z-30',
+        'pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30',
         'mx-auto flex max-w-2xl justify-end'
       )}
     >

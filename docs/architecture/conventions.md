@@ -53,4 +53,3 @@ app/
 8. **Cost fields:** Store as `costCents` (integer). Display with `formatCost()`.
 9. **Date fields:** Store as epoch ms (`number`). Display with `formatDate()` / `formatDateTime()`.
 10. **Toasts:** Use `useToast().showToast({ message, variant })` for user feedback after mutations.
-11. **Safe areas:** The viewport uses `viewport-fit=cover`, so the page draws under the status bar and home indicator. Anything pinned to the top or bottom edge pads by `var(--safe-top)` or `var(--safe-bottom)` from `app/index.css`, for example `pb-[calc(var(--safe-bottom)+1rem)]`. A page under `FormFooter` adds `var(--safe-bottom)` to its bottom spacer.

@@ -203,7 +203,7 @@ export function MaintenanceDetails() {
   }
 
   return (
-    <div className="maintenance-details mx-auto max-w-2xl px-4 pt-8 pb-[calc(5rem+var(--safe-bottom))]">
+    <div className="maintenance-details mx-auto max-w-2xl px-4 pt-8 pb-20">
       <MaintenanceForm
         id="maintenance-form"
         formData={formState}

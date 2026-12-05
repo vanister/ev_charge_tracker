@@ -157,7 +157,7 @@ export function VehicleDetails() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-8 pb-[calc(5rem+var(--safe-bottom))]">
+    <div className="mx-auto max-w-2xl px-4 pt-8 pb-20">
       <VehicleForm
         id="vehicle-form"
         formData={formState}

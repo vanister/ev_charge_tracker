@@ -21,7 +21,7 @@ export function Layout() {
     <div className="bg-background flex min-h-screen flex-col">
       <AppHeader title={title} />
 
-      <main className="flex-1 pt-[calc(3.5rem+var(--safe-top))] pb-[calc(7rem+var(--safe-bottom))]">
+      <main className="flex-1 pt-14 pb-28">
         <LayoutConfigProvider value={{ title, setTitle, hideTabBar, setHideTabBar }}>
           <PageTransition>
             <Outlet />
