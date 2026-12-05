@@ -1,10 +1,10 @@
 # Session Assistant: As Built
 
-*STATUS: SHIPPED in v1.14.0*
+**Status:** Built in v1.14.0. Snapshot of v1; the current code is described in [Assistant](../architecture/assistant.md) and [Worker](../architecture/worker.md).
 
 Nov 30, 2026. Merged in [vanister/ev_charge_tracker#126](https://github.com/vanister/ev_charge_tracker/pull/126).
 
-What actually shipped, how it differs from [session-assistant-design.md](./session-assistant-design.md), and what was learned along the way. [ARCHITECTURE.md](../ARCHITECTURE.md) stays the reference for the current code; this doc records the v1 snapshot and the reasons behind it.
+What actually shipped, how it differs from [session-assistant-design.md](./session-assistant-design.md), and what was learned along the way. [ARCHITECTURE.md](../../ARCHITECTURE.md) stays the reference for the current code; this doc records the v1 snapshot and the reasons behind it.
 
 ## Summary
 

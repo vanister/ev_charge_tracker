@@ -1,5 +1,7 @@
 # Maintenance Tab + Vehicles in Settings
 
+**Status:** Built. Historical plan; the current code is described in [UI](../architecture/ui.md) and [Data](../architecture/data.md).
+
 Promote maintenance to its own bottom tab with a cross-vehicle list, and move vehicle management into a Settings section. The tab bar stays at four tabs. No database or data-hook changes.
 
 ## Navigation
