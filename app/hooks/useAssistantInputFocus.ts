@@ -5,23 +5,16 @@ const FINE_POINTER_QUERY = '(pointer: fine)';
 
 export function useAssistantInputFocus(isDisabled: boolean) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const hasFocusedRef = useRef(false);
 
-  // A disabled field can't take focus, so this waits for the first enable after the panel opens and
-  // for each reply to finish
+  // A disabled field can't take focus, so this waits for the panel to open and each reply to finish
   useEffect(() => {
-    if (isDisabled) {
+    // On touch screens the keyboard would rise with the panel and cover it, since iOS ignores the
+    // interactive-widget viewport setting, and after a reply it would hide a new card
+    if (isDisabled || !matchMedia(FINE_POINTER_QUERY).matches) {
       return;
     }
 
-    // After a reply on touch screens the keyboard stays down so a new card isn't hidden behind it
-    if (hasFocusedRef.current && !matchMedia(FINE_POINTER_QUERY).matches) {
-      return;
-    }
-
-    hasFocusedRef.current = true;
-    // Keeps iOS from scrolling the page under the panel while it slides up
-    inputRef.current?.focus({ preventScroll: true });
+    inputRef.current?.focus();
   }, [isDisabled]);
 
   return inputRef;

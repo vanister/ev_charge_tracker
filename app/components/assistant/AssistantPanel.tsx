@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { ASSISTANT_PANEL_HEIGHT_CLASS } from '../../constants';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { AssistantInput } from './AssistantInput';
@@ -18,6 +19,9 @@ type AssistantPanelProps = {
 export function AssistantPanel(props: AssistantPanelProps) {
   const { panelSize, close, togglePanelSize, newConversation } = useAssistantContext();
   const isFull = panelSize === 'full';
+
+  // A closing panel is already on its way out
+  useEscapeKey(close, !props.isExiting);
 
   // Only the panel's own exit counts, since child animations bubble their end events up here
   const handleAnimationEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
