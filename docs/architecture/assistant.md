@@ -6,11 +6,11 @@ The Worker side is in [worker.md](./worker.md). [session-assistant-as-built.md](
 
 ## Hooks and state
 
-The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): messages, open state, panel size, sending, disabled, and an `approvedCount` the list watches to reload. The history sent to the model is derived from `messages` on each send. The thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
+The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): messages, open state, panel size, sending, disabled. Lists update through the live sessions query, so approving a card needs no counter. The history sent to the model is derived from `messages` on each send. The thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
 
 ```ts
 function useAssistantContext(): AssistantContextValue;
-// messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled, approvedCount,
+// messages, isOpen, panelSize ('half' | 'full'), isSending, isDisabled,
 // open(), close(), togglePanelSize(), newConversation(),
 // send(msg, sessionsInView), approve(messageId), discard(messageId)
 

@@ -8,8 +8,6 @@ export type AssistantContextValue = {
   panelSize: AssistantPanelSize;
   isSending: boolean;
   isDisabled: boolean;
-  // Bumped after each approved card is saved, so the sessions list knows to reload
-  approvedCount: number;
   open: () => void;
   close: () => void;
   togglePanelSize: () => void;

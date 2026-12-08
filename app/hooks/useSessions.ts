@@ -6,61 +6,10 @@ import { success, failure } from '../../shared/resultUtils';
 import type { Result } from '../../shared/result-types';
 import { generateId } from '../utilities/dataUtils';
 
-export type SessionFilters = {
-  vehicleId?: string;
-  locationId?: string;
-  dateRange?: {
-    start: number;
-    end: number;
-  };
-};
-
 type UpdateSessionInput = Partial<Omit<ChargingSessionRecord, 'id'>>;
 
 export function useSessions() {
   const { db } = useDatabase();
-
-  const getSessionList = useCallback(
-    async (filters?: SessionFilters): Promise<Result<ChargingSessionRecord[]>> => {
-      try {
-        let query = db.sessions.orderBy('chargedAt');
-
-        if (filters?.vehicleId && filters?.locationId) {
-          const allSessions = await query.reverse().toArray();
-          const { dateRange } = filters;
-
-          return success(
-            allSessions.filter(
-              (s) =>
-                s.vehicleId === filters.vehicleId &&
-                s.locationId === filters.locationId &&
-                (!dateRange || (s.chargedAt >= dateRange.start && s.chargedAt <= dateRange.end))
-            )
-          );
-        }
-
-        if (filters?.vehicleId) {
-          query = db.sessions.where('vehicleId').equals(filters.vehicleId);
-        } else if (filters?.locationId) {
-          query = db.sessions.where('locationId').equals(filters.locationId);
-        }
-
-        let results = await query.reverse().toArray();
-
-        if (filters?.dateRange) {
-          results = results.filter(
-            (s) => s.chargedAt >= filters.dateRange!.start && s.chargedAt <= filters.dateRange!.end
-          );
-        }
-
-        return success(results);
-      } catch (err) {
-        console.error('Failed to get session list:', err);
-        return failure('Failed to load sessions');
-      }
-    },
-    [db]
-  );
 
   const getSession = useCallback(
     async (id: string): Promise<Result<ChargingSessionRecord | undefined>> => {
@@ -141,22 +90,10 @@ export function useSessions() {
     [db]
   );
 
-  const hasAnySessions = useCallback(async (): Promise<Result<boolean>> => {
-    try {
-      const session = await db.sessions.limit(1).first();
-      return success(!!session);
-    } catch (err) {
-      console.error('Failed to check for sessions:', err);
-      return failure('Failed to check for sessions');
-    }
-  }, [db]);
-
   return {
-    getSessionList,
     getSession,
     createSession,
     updateSession,
-    deleteSession,
-    hasAnySessions
+    deleteSession
   };
 }

@@ -102,7 +102,7 @@ type SystemConfigRecord = {
 type ActiveState = 0 | 1; // soft delete pattern
 ```
 
-`db.ts` holds the Dexie schema and its upgrades (v5 backfills `gasPriceCents` on sessions, v6 moves the legacy teal location color to blue). `backup-schema.ts` defines `BackupFileSchema`, the Zod schema for the JSON backup format (the `BackupFile` type is in `app/pages/settings/settings-types.ts`). `repositories.ts` holds the reads that run outside `DatabaseProvider` or before the app is ready: `seedDefaultLocations`, `loadSettings`, `loadSystemConfig`, and `observeVehiclesAndLocations`, the live query behind `VehiclesAndLocationsProvider`.
+`db.ts` holds the Dexie schema and its upgrades (v5 backfills `gasPriceCents` on sessions, v6 moves the legacy teal location color to blue). `backup-schema.ts` defines `BackupFileSchema`, the Zod schema for the JSON backup format (the `BackupFile` type is in `app/pages/settings/settings-types.ts`). `repositories.ts` holds the reads that run outside `DatabaseProvider` or before the app is ready: `seedDefaultLocations`, `loadSettings` and `loadSystemConfig`. `liveQueries.ts` holds the Dexie `liveQuery` observers: `observeVehiclesAndLocations`, behind `VehiclesAndLocationsProvider`, and `observeSessions`, over all sessions (newest first), behind `useLiveSessions`. Pages read sessions only through `useLiveSessions()`, which returns `{ sessions, isLoading, loadedAt }` (`loadedAt` is when the data last arrived and is the `now` pages filter time ranges against, keeping render pure), shows a persistent error toast if the query fails, and updates after any write (forms, assistant, backup restore, other tabs).
 
 ## ID Generation
 
@@ -146,14 +146,11 @@ function useVehicles(): {
 
 ```ts
 function useSessions(): {
-  getSessionList(filters?: SessionFilters): Promise<Result<ChargingSessionRecord[]>>;
   getSession(id: string): Promise<Result<ChargingSessionRecord | undefined>>;
   createSession(input: CreateSessionInput): Promise<Result<ChargingSessionRecord>>;
   updateSession(id: string, input: UpdateSessionInput): Promise<Result<ChargingSessionRecord>>;
   deleteSession(id: string): Promise<Result<void>>;
-  hasAnySessions(): Promise<Result<boolean>>;
 }
-// SessionFilters = { vehicleId?: string; locationId?: string; dateRange?: { start: number; end: number } }
 // CreateSessionInput = Omit<ChargingSessionRecord, 'id' | 'costCents'>  (cost auto-calculated)
 // UpdateSessionInput = Partial<Omit<ChargingSessionRecord, 'id'>>
 // CreateSessionInput is defined in app/pages/sessions/session-types.ts, UpdateSessionInput locally in the hook file

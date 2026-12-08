@@ -1,144 +1,69 @@
-import { useState, useEffect } from 'react';
-import { useSessions } from '../../hooks/useSessions';
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveSessions } from '../../hooks/useLiveSessions';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useSettings } from '../../hooks/useSettings';
-import { createVehicleMap, createLocationMap } from '../../helpers/sessionHelpers';
+import { buildDashboardData } from '../../helpers/dashboardHelpers';
 import type { SessionWithMetadata } from '../../helpers/sessionHelpers';
-import type { VehicleRecord, LocationRecord } from '../../data/data-types';
-import type { SessionStats, DashboardFilter, GasComparisonStats } from './dashboard-types';
-import { computeStats, buildRecentSessions } from '../../helpers/statsHelpers';
-import {
-  buildChartData,
-  buildMonthlyChartData,
-  getChartNumDays,
-  getChartNumMonths
-} from '../../helpers/chartHelpers';
-import { getDateRangeForTimeFilter } from '../../utilities/dateUtils';
-import { computeGasComparison } from '../../helpers/gasComparisonHelpers';
+import type {
+  ChargingSessionRecord,
+  VehicleRecord,
+  LocationRecord,
+  SettingsRecord
+} from '../../data/data-types';
+import type { SessionStats, GasComparisonStats } from './dashboard-types';
+import type { SessionFilter } from '../../types/shared-types';
 import type { ChartData } from './chart-types';
 
 type UseDashboardDataResult = {
-  stats: SessionStats | null;
+  stats: SessionStats;
   recentSessions: SessionWithMetadata[];
-  chartData: ChartData | null;
+  chartData: ChartData;
   vehicles: VehicleRecord[];
   locations: LocationRecord[];
   hasAnySessions: boolean;
   gasComparison: GasComparisonStats | null;
+  // Not read by the Dashboard yet; the Dashboard assistant will answer questions from it
+  filteredSessions: ChargingSessionRecord[];
   isLoading: boolean;
-  error: string | null;
 };
 
-const MONTHLY_TIME_RANGES = new Set(['3m', '6m', '12m', 'all']);
-
-export function useDashboardData(filter: DashboardFilter): UseDashboardDataResult {
-  const [stats, setStats] = useState<SessionStats | null>(null);
-  const [recentSessions, setRecentSessions] = useState<SessionWithMetadata[]>([]);
-  const [chartData, setChartData] = useState<ChartData | null>(null);
-  const [hasAnySessions, setHasAnySessions] = useState(false);
-  const [gasComparison, setGasComparison] = useState<GasComparisonStats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const { getSessionList } = useSessions();
-  const { activeVehicles: vehicles, locations } = useVehiclesAndLocations();
+export function useDashboardData(filter: SessionFilter): UseDashboardDataResult {
+  const { sessions, isLoading: isLoadingSessions, loadedAt: now } = useLiveSessions();
+  const { activeVehicles: vehicles, activeLocations: locations } = useVehiclesAndLocations();
   const { preferences } = useUserPreferences();
   const { getSettings } = useSettings();
+  // Undefined until the first read; null when the read failed or no settings record exists
+  const [settings, setSettings] = useState<SettingsRecord | null>();
 
   useEffect(() => {
-    const loadData = async () => {
-      const [sessionResult, settingsResult] = await Promise.all([getSessionList(), getSettings()]);
-
-      if (!sessionResult.success) {
-        setError('Failed to load dashboard data');
-        setIsLoading(false);
-        return;
-      }
-
-      const allSessions = sessionResult.data;
-      setHasAnySessions(allSessions.length > 0);
-      const vehicleMap = createVehicleMap(vehicles);
-      const locationMap = createLocationMap(locations);
-
-      // Capture once so filter and chart use the same reference instant
-      const now = Date.now();
-
-      // Filter sessions in-memory so recentSessions can use the unfiltered list
-      const dateRange = getDateRangeForTimeFilter(filter.timeRange, now);
-      const filtered = allSessions.filter((s) => {
-        if (filter.vehicleId && s.vehicleId !== filter.vehicleId) {
-          return false;
-        }
-        if (filter.locationId && s.locationId !== filter.locationId) {
-          return false;
-        }
-        if (dateRange && (s.chargedAt < dateRange.start || s.chargedAt > dateRange.end)) {
-          return false;
-        }
-        return true;
-      });
-
-      const settings = settingsResult.success ? (settingsResult.data ?? null) : null;
-      const computedStats = computeStats(filtered, locationMap, allSessions, vehicleMap, settings);
-
-      const selectedVehicle = filter.vehicleId
-        ? (vehicles.find((v) => v.id === filter.vehicleId) ?? null)
-        : null;
-      const computedGasComparison =
-        settingsResult.success && settingsResult.data
-          ? computeGasComparison(filtered, selectedVehicle, settingsResult.data)
-          : null;
-
-      // When filtering by location, only show that location in the chart
-      const locationsForChart = filter.locationId
-        ? locations.filter((l) => l.id === filter.locationId)
-        : locations;
-
-      const isMonthly = MONTHLY_TIME_RANGES.has(filter.timeRange);
-      const computedChartData = isMonthly
-        ? buildMonthlyChartData(
-            filtered,
-            locationsForChart,
-            getChartNumMonths(filter.timeRange, filtered)
-          )
-        : buildChartData(filtered, locationsForChart, getChartNumDays(filter.timeRange), now);
-
-      const computedRecentSessions = buildRecentSessions(
-        allSessions,
-        vehicleMap,
-        locationMap,
-        preferences.recentSessionsLimit
-      );
-
-      setStats(computedStats);
-      setChartData(computedChartData);
-      setRecentSessions(computedRecentSessions);
-      setGasComparison(computedGasComparison);
-      setIsLoading(false);
+    const loadSettings = async () => {
+      const result = await getSettings();
+      setSettings(result.success ? (result.data ?? null) : null);
     };
 
-    loadData();
-  }, [
-    getSessionList,
-    vehicles,
-    locations,
-    getSettings,
-    filter.timeRange,
-    filter.vehicleId,
-    filter.locationId,
-    preferences.recentSessionsLimit
-  ]);
+    loadSettings();
+  }, [getSettings]);
+
+  const derived = useMemo(
+    () =>
+      buildDashboardData({
+        sessions,
+        vehicles,
+        locations,
+        settings: settings ?? null,
+        filter,
+        recentSessionsLimit: preferences.recentSessionsLimit,
+        now
+      }),
+    [sessions, now, settings, filter, vehicles, locations, preferences.recentSessionsLimit]
+  );
 
   return {
-    stats,
-    recentSessions,
-    chartData,
+    ...derived,
     vehicles,
     locations,
-    hasAnySessions,
-    gasComparison,
-    isLoading,
-    error
+    hasAnySessions: sessions.length > 0,
+    isLoading: isLoadingSessions || settings === undefined
   };
 }

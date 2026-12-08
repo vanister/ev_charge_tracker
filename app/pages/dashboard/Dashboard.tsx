@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useImmerState } from '../../hooks/useImmerState';
 import { useDashboardData } from './useDashboardData';
@@ -12,8 +13,7 @@ import { ChargeStats } from './ChargeStats';
 import { ChargeSessionsCharts } from './charts/ChargeSessionsCharts';
 import { DashboardRecentSessions } from './DashboardRecentSessions';
 import { MaintenanceSummary } from './MaintenanceSummary';
-import type { DashboardFilter } from './dashboard-types';
-import type { TimeFilterValue } from '../../types/shared-types';
+import type { SessionFilter, TimeFilterValue } from '../../types/shared-types';
 
 export function Dashboard() {
   usePageConfig('Dashboard');
@@ -23,48 +23,28 @@ export function Dashboard() {
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   const [filtersIsOpen, setFiltersIsOpen] = useState(preferences.dashboardFilterIsOpen ?? true);
 
-  const [filter, setFilter] = useImmerState<DashboardFilter>({
-    timeRange: (preferences.dashboardFilterTimeRange as TimeFilterValue) ?? '31d',
-    vehicleId: undefined,
-    locationId: undefined
-  });
+  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
+  // A saved filter whose vehicle or location was deleted falls back to all
+  const [filter, setFilter] = useImmerState<SessionFilter>(() => ({
+    range: (preferences.dashboardFilterTimeRange as TimeFilterValue) ?? '31d',
+    vehicleId: activeVehicles.find((v) => v.id === preferences.dashboardFilterVehicleId)?.id,
+    locationId: activeLocations.find((l) => l.id === preferences.dashboardFilterLocationId)?.id
+  }));
 
-  const { stats, recentSessions, chartData, vehicles, locations, hasAnySessions, gasComparison, isLoading, error } =
-    useDashboardData(filter);
-
-  // Pre-fill vehicleId from preferences once vehicle list first loads
-  useEffect(() => {
-    if (vehicles.length === 0) {
-      return;
-    }
-    setFilter((draft) => {
-      draft.vehicleId = vehicles.find((v) => v.id === preferences.dashboardFilterVehicleId)?.id;
-    });
-    // Only run once after vehicles first load; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vehicles]);
-
-  // Pre-fill locationId from preferences once location list first loads
-  useEffect(() => {
-    if (locations.length === 0) {
-      return;
-    }
-    setFilter((draft) => {
-      draft.locationId = locations.find((l) => l.id === preferences.dashboardFilterLocationId)?.id;
-    });
-    // Only run once after locations first load; preferences are stable across this effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locations]);
-
-  useEffect(() => {
-    if (error) {
-      navigate('/error', { replace: true, state: { error } });
-    }
-  }, [error, navigate]);
+  const {
+    stats,
+    recentSessions,
+    chartData,
+    vehicles,
+    locations,
+    hasAnySessions,
+    gasComparison,
+    isLoading
+  } = useDashboardData(filter);
 
   const handleTimeRangeChange = (value: TimeFilterValue) => {
     setFilter((draft) => {
-      draft.timeRange = value;
+      draft.range = value;
     });
     updatePreferences({ dashboardFilterTimeRange: value });
   };
@@ -88,7 +68,10 @@ export function Dashboard() {
       draft.vehicleId = undefined;
       draft.locationId = undefined;
     });
-    updatePreferences({ dashboardFilterVehicleId: undefined, dashboardFilterLocationId: undefined });
+    updatePreferences({
+      dashboardFilterVehicleId: undefined,
+      dashboardFilterLocationId: undefined
+    });
   };
 
   const handleFilterToggle = () => {
@@ -96,7 +79,11 @@ export function Dashboard() {
     updatePreferences({ dashboardFilterIsOpen: !filtersIsOpen });
   };
 
-  if (!isLoading && !hasAnySessions) {
+  if (isLoading) {
+    return null;
+  }
+
+  if (!hasAnySessions) {
     return (
       <div className="bg-background flex flex-1 flex-col py-6">
         <EmptyState
@@ -108,10 +95,6 @@ export function Dashboard() {
         />
       </div>
     );
-  }
-
-  if (isLoading || !stats || !chartData) {
-    return null;
   }
 
   const activeVehicleId = filter.vehicleId ?? preferences.lastVehicleId ?? vehicles[0]?.id;
@@ -126,7 +109,7 @@ export function Dashboard() {
             locations={locations}
             selectedVehicleId={filter.vehicleId}
             selectedLocationId={filter.locationId}
-            selectedTimeRange={filter.timeRange}
+            selectedTimeRange={filter.range}
             onVehicleChange={handleVehicleChange}
             onLocationChange={handleLocationChange}
             onTimeRangeChange={handleTimeRangeChange}
@@ -165,7 +148,10 @@ export function Dashboard() {
             }
             noCard
           >
-            <DashboardRecentSessions sessions={recentSessions} dateTimeFormatPrefs={dateTimePrefs} />
+            <DashboardRecentSessions
+              sessions={recentSessions}
+              dateTimeFormatPrefs={dateTimePrefs}
+            />
           </Section>
         )}
       </div>

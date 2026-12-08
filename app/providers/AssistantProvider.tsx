@@ -36,7 +36,6 @@ type AssistantState = {
   isSending: boolean;
   // A disabled assistant stays hidden until the page reloads, so this is never stored
   isDisabled: boolean;
-  approvedCount: number;
 };
 
 const INITIAL_STATE: AssistantState = {
@@ -44,8 +43,7 @@ const INITIAL_STATE: AssistantState = {
   isOpen: false,
   panelSize: 'half',
   isSending: false,
-  isDisabled: false,
-  approvedCount: 0
+  isDisabled: false
 };
 
 // Owns the one conversation, which lasts across pages until the user starts a new one
@@ -172,8 +170,6 @@ export function AssistantProvider(props: AssistantProviderProps) {
         if (approved) {
           approved.cardState = 'approved';
         }
-
-        draft.approvedCount += 1;
       });
     },
     [state.messages, setState, saveSession]
@@ -228,7 +224,6 @@ export function AssistantProvider(props: AssistantProviderProps) {
       panelSize: state.panelSize,
       isSending: state.isSending,
       isDisabled: state.isDisabled,
-      approvedCount: state.approvedCount,
       open,
       close,
       togglePanelSize,
