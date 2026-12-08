@@ -82,8 +82,17 @@ function computeMilesTotals(
   const absorbedIds = buildAbsorbedSessionIds(filtered, priorOdometerById);
   const defaultMiPerKwh = settings?.defaultMiPerKwh;
 
-  const contributions = filtered.map((session) =>
+  const measured = filtered.map((session) =>
     attributeMiles(session, priorOdometerById, absorbedIds, vehicleMap, defaultMiPerKwh)
+  );
+  const backwardsVehicleIds = findBackwardsVehicleIds(filtered, measured);
+  // An odometer that ends lower than it started is a typo, so that vehicle's readings can't be
+  // trusted and its miles come from energy instead. Summing per vehicle lets a typo in the middle
+  // of the range cancel out, since only the readings at its edges decide the total.
+  const contributions = filtered.map((session, i) =>
+    backwardsVehicleIds.has(session.vehicleId) && !measured[i].estimated
+      ? estimateMiles(session, vehicleMap, defaultMiPerKwh)
+      : measured[i]
   );
 
   return {
@@ -113,11 +122,40 @@ function attributeMiles(
     return { miles: session.odometer - priorOdometer, estimated: false };
   }
 
+  return estimateMiles(session, vehicleMap, defaultMiPerKwh);
+}
+
+function estimateMiles(
+  session: ChargingSessionRecord,
+  vehicleMap: ReadonlyMap<string, VehicleRecord>,
+  defaultMiPerKwh: number | undefined
+): MilesContribution {
   const vehicle = vehicleMap.get(session.vehicleId) ?? null;
   return {
     miles: session.energyKwh * getMiPerKwh(vehicle, defaultMiPerKwh),
     estimated: true
   };
+}
+
+function findBackwardsVehicleIds(
+  sessions: readonly ChargingSessionRecord[],
+  contributions: readonly MilesContribution[]
+): ReadonlySet<string> {
+  const odometerMilesByVehicle = sessions.reduce<Map<string, number>>((acc, session, i) => {
+    const { miles, estimated } = contributions[i];
+
+    if (estimated) {
+      return acc;
+    }
+
+    acc.set(session.vehicleId, (acc.get(session.vehicleId) ?? 0) + miles);
+    return acc;
+  }, new Map());
+
+  const ids = Array.from(odometerMilesByVehicle.entries())
+    .filter(([, miles]) => miles < 0)
+    .map(([vehicleId]) => vehicleId);
+  return new Set(ids);
 }
 
 // Maps each session id to the most recent prior odometer reading for the same vehicle,
