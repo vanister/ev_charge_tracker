@@ -79,7 +79,11 @@ export function Dashboard() {
     updatePreferences({ dashboardFilterIsOpen: !filtersIsOpen });
   };
 
-  if (!isLoading && !hasAnySessions) {
+  if (isLoading) {
+    return null;
+  }
+
+  if (!hasAnySessions) {
     return (
       <div className="bg-background flex flex-1 flex-col py-6">
         <EmptyState
@@ -91,10 +95,6 @@ export function Dashboard() {
         />
       </div>
     );
-  }
-
-  if (isLoading) {
-    return null;
   }
 
   const activeVehicleId = filter.vehicleId ?? preferences.lastVehicleId ?? vehicles[0]?.id;

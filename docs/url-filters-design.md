@@ -62,7 +62,7 @@ sequenceDiagram
 **Live sessions**
 
 - `observeSessions` (data helper): a liveQuery over all sessions, newest first, next to `observeVehiclesAndLocations`.
-- `useLiveSessions` (hook): subscribes per page, returns all sessions and a loading flag; an error shows the persistent toast, like vehicles and locations.
+- `useLiveSessions` (hook): subscribes per page, returns all sessions, a loading flag and when they last arrived (`loadedAt`); an error shows the persistent toast, like vehicles and locations.
 - `filterSessions` (helper): the one filter for vehicle, location and time range, used by Sessions, Dashboard and later the assistant.
 - `approvedCount` (assistant state): removed; lists update from the live query.
 

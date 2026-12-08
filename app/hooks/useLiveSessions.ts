@@ -28,7 +28,8 @@ export function useLiveSessions(): UseLiveSessionsResult {
       next: (sessions) => setSnapshot({ sessions, loadedAt: Date.now() }),
       error: (err) => {
         console.error('Failed to load sessions:', err);
-        // Dexie ends the subscription on error, so without the toast the page would quietly look empty
+        // Dexie ends the subscription on error, so without the toast the page would quietly look
+        // empty
         showToast({ message: 'Failed to load sessions', variant: 'error', persistent: true });
         setSnapshot({ sessions: [], loadedAt: Date.now() });
       }

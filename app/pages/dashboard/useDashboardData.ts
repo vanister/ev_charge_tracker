@@ -31,6 +31,7 @@ type UseDashboardDataResult = {
   locations: LocationRecord[];
   hasAnySessions: boolean;
   gasComparison: GasComparisonStats | null;
+  // Not read by the Dashboard yet; the Dashboard assistant will answer questions from it
   filteredSessions: ChargingSessionRecord[];
   isLoading: boolean;
 };

@@ -65,6 +65,10 @@ describe('filterSessions', () => {
     expect(ids(filterSessions(sessions, { range: '7d' }, NOW))).toEqual(['a', 'b', 'c']);
   });
 
+  it('applies a month based range', () => {
+    expect(ids(filterSessions(sessions, { range: '3m' }, NOW))).toEqual(['a', 'b', 'c']);
+  });
+
   it('keeps a session at the start of day 6 days ago and drops one the day before', () => {
     const edge = makeSession('edge', 'v1', 'l1', startOfDaysAgo(6));
     const before = makeSession('before', 'v1', 'l1', startOfDaysAgo(6) - 1);
