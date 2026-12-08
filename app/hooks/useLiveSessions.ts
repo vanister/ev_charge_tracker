@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChargingSessionRecord } from '../data/data-types';
-import { observeSessions } from '../data/repositories';
+import { observeSessions } from '../data/liveQueries';
 import { useDatabase } from './useDatabase';
 import { useToast } from './useToast';
 

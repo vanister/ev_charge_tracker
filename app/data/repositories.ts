@@ -1,4 +1,3 @@
-import { liveQuery, type Observable } from 'dexie';
 import { generateId } from '../utilities/dataUtils';
 import {
   DEFAULT_LOCATIONS,
@@ -9,10 +8,8 @@ import {
 } from './constants';
 import type {
   ActiveState,
-  ChargingSessionRecord,
   EvChargTrackerDb,
   LocationRecord,
-  VehiclesAndLocations,
   SettingsRecord,
   SystemConfigRecord
 } from './data-types';
@@ -71,23 +68,4 @@ export async function loadSettings(db: EvChargTrackerDb): Promise<SettingsRecord
   await db.settings.add(defaultSettings);
 
   return defaultSettings;
-}
-
-// Emits on subscribe and again whenever either table changes
-export function observeVehiclesAndLocations(
-  db: EvChargTrackerDb
-): Observable<VehiclesAndLocations> {
-  return liveQuery(async () => {
-    const [vehicles, locations] = await Promise.all([
-      db.vehicles.orderBy('createdAt').toArray(),
-      db.locations.toCollection().sortBy('order')
-    ]);
-
-    return { vehicles, locations };
-  });
-}
-
-// Emits on subscribe and again whenever the sessions table changes
-export function observeSessions(db: EvChargTrackerDb): Observable<ChargingSessionRecord[]> {
-  return liveQuery(() => db.sessions.orderBy('chargedAt').reverse().toArray());
 }

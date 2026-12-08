@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FullscreenLoader } from '../components/FullscreenLoader';
 import { VehiclesAndLocationsContext } from '../contexts/VehiclesAndLocationsContext';
 import type { ActiveState, VehiclesAndLocations } from '../data/data-types';
-import { observeVehiclesAndLocations } from '../data/repositories';
+import { observeVehiclesAndLocations } from '../data/liveQueries';
 import { useDatabase } from '../hooks/useDatabase';
 import { useToast } from '../hooks/useToast';
 
