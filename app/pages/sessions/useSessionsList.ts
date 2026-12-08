@@ -62,23 +62,29 @@ export function useSessionsList() {
   const changeTimeRange = (range: TimeFilterValue) => setFilter({ range });
 
   return {
-    vehicles: activeVehicles,
-    locations: activeLocations,
     sessions,
     sessionsByDate,
-    selectedVehicleId: filter.vehicleId,
-    selectedLocationId: filter.locationId,
-    selectedTimeRange,
     hasActiveFilters: !!filter.vehicleId || !!filter.locationId,
     hasTimeRangeFilter: selectedTimeRange !== 'all',
     isLoading,
     hasAnySessions: allSessions.length > 0,
-    filtersIsOpen,
     removeSession,
-    toggleFilters,
-    changeVehicle,
-    changeLocation,
-    changeTimeRange,
-    clearFilters
+    clearFilters,
+    // Everything FilterPanel needs, so the page passes it along as one piece
+    filterPanel: {
+      vehicles: activeVehicles,
+      locations: activeLocations,
+      filter: {
+        vehicleId: filter.vehicleId,
+        locationId: filter.locationId,
+        range: selectedTimeRange
+      },
+      onVehicleChange: changeVehicle,
+      onLocationChange: changeLocation,
+      onTimeRangeChange: changeTimeRange,
+      onClearFilters: clearFilters,
+      isOpen: filtersIsOpen,
+      onToggle: toggleFilters
+    }
   };
 }

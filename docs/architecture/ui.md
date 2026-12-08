@@ -53,7 +53,7 @@ Reusable UI building blocks. Key contracts:
 | `ItemListButton` | `label`, `onClick`, `variant?: 'primary' \| 'secondary' \| 'accent'`, `className?` |
 | `FormFooter`         | `children` (fixed bottom container for form actions)          |
 | `FileSelect`         | `accept?`, `onChange` (forwardRef)                            |
-| `FilterPanel` | vehicles, locations, selected ids, time range, change callbacks, `isOpen?`, `onToggle` |
+| `FilterPanel` | vehicles, locations, `filter: SessionFilter`, change callbacks, `isOpen?`, `onToggle` |
 | `ExportBackupButton` | `onSuccess?`, `onError?`, `label?`, `disabled?`              |
 | `RestoreBackupButton`| `onSuccess`, `onError?`, `label?`, `skipConfirm?`            |
 | `FullscreenLoader`   | `header?`, `description?`                                     |
@@ -87,7 +87,7 @@ function useServiceWorkerMessages(): void; // follows a notification click's url
 
 ### Page hooks
 
-Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`; also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (URL filter via `usePageFilters`, live list via `filterSessions`, delete). `usePageFilters` in `app/hooks/` returns `{ filter, setFilter(partial), clearFilters() }` for a page config. `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
+Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`; also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (URL filter via `usePageFilters`, live list via `filterSessions`, delete; `filterPanel` holds the props for `FilterPanel`). `usePageFilters` in `app/hooks/` returns `{ filter, setFilter(partial), clearFilters() }` for a page config. `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
 
 ## Helpers (domain logic, `app/helpers/`)
 

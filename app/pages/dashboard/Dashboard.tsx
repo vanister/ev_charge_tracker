@@ -84,9 +84,7 @@ export function Dashboard() {
           <FilterPanel
             vehicles={vehicles}
             locations={locations}
-            selectedVehicleId={filter.vehicleId}
-            selectedLocationId={filter.locationId}
-            selectedTimeRange={filter.range}
+            filter={filter}
             onVehicleChange={handleVehicleChange}
             onLocationChange={handleLocationChange}
             onTimeRangeChange={handleTimeRangeChange}

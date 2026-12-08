@@ -5,14 +5,12 @@ import { Icon } from '../components/Icon';
 import { FormSelect } from '../components/FormSelect';
 import { getVehicleDisplayName } from '../helpers/sessionHelpers';
 import { TIME_FILTER_OPTIONS } from '../constants';
-import type { TimeFilterValue } from '../types/shared-types';
+import type { SessionFilter, TimeFilterValue } from '../types/shared-types';
 
 type FilterPanelProps = {
   vehicles: VehicleRecord[];
   locations: LocationRecord[];
-  selectedVehicleId: string | undefined;
-  selectedLocationId: string | undefined;
-  selectedTimeRange: TimeFilterValue;
+  filter: SessionFilter;
   onVehicleChange: (id: string | undefined) => void;
   onLocationChange: (id: string | undefined) => void;
   onTimeRangeChange: (value: TimeFilterValue) => void;
@@ -26,9 +24,7 @@ export function FilterPanel(props: FilterPanelProps) {
   const {
     vehicles,
     locations,
-    selectedVehicleId,
-    selectedLocationId,
-    selectedTimeRange,
+    filter,
     onVehicleChange,
     onLocationChange,
     onTimeRangeChange,
@@ -38,8 +34,8 @@ export function FilterPanel(props: FilterPanelProps) {
     className
   } = props;
 
-  const hasActiveFilters = !!(selectedVehicleId || selectedLocationId);
-  const timeRangeLabel = TIME_FILTER_OPTIONS.find((o) => o.value === selectedTimeRange)?.label ?? '';
+  const hasActiveFilters = !!(filter.vehicleId || filter.locationId);
+  const timeRangeLabel = TIME_FILTER_OPTIONS.find((o) => o.value === filter.range)?.label ?? '';
 
   const handleVehicleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const value = event.target.value;
@@ -65,7 +61,9 @@ export function FilterPanel(props: FilterPanelProps) {
         <Icon
           name="chevron-down"
           size="sm"
-          className={clsx('text-body-secondary transition-transform duration-200', { 'rotate-180': isOpen })}
+          className={clsx('text-body-secondary transition-transform duration-200', {
+            'rotate-180': isOpen
+          })}
         />
       </button>
 
@@ -82,7 +80,7 @@ export function FilterPanel(props: FilterPanelProps) {
                 id="time-range-filter"
                 label="Time Range"
                 labelClassName="text-body-secondary"
-                value={selectedTimeRange}
+                value={filter.range}
                 onChange={handleTimeRangeChange}
                 className="bg-background"
                 options={TIME_FILTER_OPTIONS.map(({ label, value }) => ({ value, text: label }))}
@@ -92,7 +90,7 @@ export function FilterPanel(props: FilterPanelProps) {
                 id="vehicle-filter"
                 label="Vehicle"
                 labelClassName="text-body-secondary"
-                value={selectedVehicleId || ''}
+                value={filter.vehicleId || ''}
                 onChange={handleVehicleChange}
                 className="bg-background"
                 options={[
@@ -108,7 +106,7 @@ export function FilterPanel(props: FilterPanelProps) {
                 id="location-filter"
                 label="Location"
                 labelClassName="text-body-secondary"
-                value={selectedLocationId || ''}
+                value={filter.locationId || ''}
                 onChange={handleLocationChange}
                 className="bg-background"
                 options={[
