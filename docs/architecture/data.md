@@ -200,7 +200,7 @@ function useSettings(): {
 ```ts
 function useUserPreferences(storage?: Storage): {
   preferences: UserPreferences;
-  updatePreferences(partial: Partial<UserPreferences>): void;
+  updatePreferences(partial: Partial<UserPreferences>): void; // merges into a fresh localStorage read (mergePreferences), so another page's saved keys survive
   resetPreferences(): void;
 }
 ```
