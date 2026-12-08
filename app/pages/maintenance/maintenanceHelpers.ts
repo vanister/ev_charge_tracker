@@ -69,18 +69,6 @@ export function getActiveVehicles(vehicles: VehicleRecord[]): VehicleRecord[] {
   return vehicles.filter((v) => v.isActive === 1);
 }
 
-// A stale or missing vehicle id falls back to showing all vehicles
-export function resolveVehicleFilter(
-  activeVehicles: VehicleRecord[],
-  candidateId?: string | null
-): string | undefined {
-  if (activeVehicles.length <= 1 || !candidateId) {
-    return undefined;
-  }
-
-  return activeVehicles.some((v) => v.id === candidateId) ? candidateId : undefined;
-}
-
 export function filterRecordsByVehicle(
   records: MaintenanceRecord[],
   vehicleId?: string

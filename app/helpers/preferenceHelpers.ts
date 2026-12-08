@@ -21,6 +21,18 @@ export function writePreferences(prefs: UserPreferences, storage: Storage = loca
   storage.setItem(USER_PREFERENCES_STORAGE_KEY, JSON.stringify(prefs));
 }
 
+// Merges into a fresh read so one page's stale copy can't overwrite keys another page saved
+export function mergePreferences(
+  partial: Partial<UserPreferences>,
+  storage: Storage = localStorage
+): UserPreferences {
+  const merged = { ...readPreferences(storage), ...partial };
+
+  writePreferences(merged, storage);
+
+  return merged;
+}
+
 export function clearPreferences(storage: Storage = localStorage): void {
   storage.removeItem(USER_PREFERENCES_STORAGE_KEY);
 }

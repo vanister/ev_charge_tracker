@@ -53,19 +53,7 @@ export function SessionsList() {
   return (
     <div className="sessions-list bg-background px-4 py-6">
       <div className="mx-auto max-w-2xl">
-        <FilterPanel
-          vehicles={list.vehicles}
-          locations={list.locations}
-          selectedVehicleId={list.selectedVehicleId}
-          selectedLocationId={list.selectedLocationId}
-          selectedTimeRange={list.selectedTimeRange}
-          onVehicleChange={list.changeVehicle}
-          onLocationChange={list.changeLocation}
-          onTimeRangeChange={list.changeTimeRange}
-          onClearFilters={list.clearFilters}
-          isOpen={list.filtersIsOpen}
-          onToggle={list.toggleFilters}
-        />
+        <FilterPanel {...list.filterPanel} />
 
         {list.sessionsByDate.length === 0 ? (
           <SessionsEmptyState

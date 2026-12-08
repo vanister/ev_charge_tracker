@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
-import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
-import { useImmerState } from '../../hooks/useImmerState';
+import { usePageFilters } from '../../hooks/usePageFilters';
 import { useDashboardData } from './useDashboardData';
 import { EmptyState } from '../../components/EmptyState';
 import { Section } from '../../components/Section';
@@ -13,6 +12,7 @@ import { ChargeStats } from './ChargeStats';
 import { ChargeSessionsCharts } from './charts/ChargeSessionsCharts';
 import { DashboardRecentSessions } from './DashboardRecentSessions';
 import { MaintenanceSummary } from './MaintenanceSummary';
+import { DASHBOARD_FILTER_CONFIG } from '../../constants';
 import type { SessionFilter, TimeFilterValue } from '../../types/shared-types';
 
 export function Dashboard() {
@@ -23,13 +23,16 @@ export function Dashboard() {
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   const [filtersIsOpen, setFiltersIsOpen] = useState(preferences.dashboardFilterIsOpen ?? true);
 
-  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
-  // A saved filter whose vehicle or location was deleted falls back to all
-  const [filter, setFilter] = useImmerState<SessionFilter>(() => ({
-    range: (preferences.dashboardFilterTimeRange as TimeFilterValue) ?? '31d',
-    vehicleId: activeVehicles.find((v) => v.id === preferences.dashboardFilterVehicleId)?.id,
-    locationId: activeLocations.find((l) => l.id === preferences.dashboardFilterLocationId)?.id
-  }));
+  const { filter: urlFilter, setFilter, clearFilters } = usePageFilters(DASHBOARD_FILTER_CONFIG);
+  // Stable between renders so the dashboard data only recomputes when the filter changes
+  const filter = useMemo<SessionFilter>(
+    () => ({
+      vehicleId: urlFilter.vehicleId,
+      locationId: urlFilter.locationId,
+      range: urlFilter.range ?? 'all'
+    }),
+    [urlFilter.vehicleId, urlFilter.locationId, urlFilter.range]
+  );
 
   const {
     stats,
@@ -42,37 +45,11 @@ export function Dashboard() {
     isLoading
   } = useDashboardData(filter);
 
-  const handleTimeRangeChange = (value: TimeFilterValue) => {
-    setFilter((draft) => {
-      draft.range = value;
-    });
-    updatePreferences({ dashboardFilterTimeRange: value });
-  };
+  const handleTimeRangeChange = (range: TimeFilterValue) => setFilter({ range });
 
-  const handleVehicleChange = (id: string | undefined) => {
-    setFilter((draft) => {
-      draft.vehicleId = id;
-    });
-    updatePreferences({ dashboardFilterVehicleId: id });
-  };
+  const handleVehicleChange = (vehicleId: string | undefined) => setFilter({ vehicleId });
 
-  const handleLocationChange = (id: string | undefined) => {
-    setFilter((draft) => {
-      draft.locationId = id;
-    });
-    updatePreferences({ dashboardFilterLocationId: id });
-  };
-
-  const handleClearFilters = () => {
-    setFilter((draft) => {
-      draft.vehicleId = undefined;
-      draft.locationId = undefined;
-    });
-    updatePreferences({
-      dashboardFilterVehicleId: undefined,
-      dashboardFilterLocationId: undefined
-    });
-  };
+  const handleLocationChange = (locationId: string | undefined) => setFilter({ locationId });
 
   const handleFilterToggle = () => {
     setFiltersIsOpen(!filtersIsOpen);
@@ -107,13 +84,11 @@ export function Dashboard() {
           <FilterPanel
             vehicles={vehicles}
             locations={locations}
-            selectedVehicleId={filter.vehicleId}
-            selectedLocationId={filter.locationId}
-            selectedTimeRange={filter.range}
+            filter={filter}
             onVehicleChange={handleVehicleChange}
             onLocationChange={handleLocationChange}
             onTimeRangeChange={handleTimeRangeChange}
-            onClearFilters={handleClearFilters}
+            onClearFilters={clearFilters}
             isOpen={filtersIsOpen}
             onToggle={handleFilterToggle}
             className="mb-4"

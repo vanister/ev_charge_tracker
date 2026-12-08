@@ -1,6 +1,6 @@
 # URL Filters and Live Sessions
 
-**Status:** Accepted
+**Status:** Built. Historical plan; the current code is described in [UI](../architecture/ui.md) and [Data](../architecture/data.md).
 
 Page filters live in the URL, so anything (the user, a link, later the assistant) can set them by navigating, and session lists update live after any save.
 
