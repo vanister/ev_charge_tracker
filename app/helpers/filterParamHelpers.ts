@@ -2,12 +2,12 @@ import { TIME_FILTER_OPTIONS } from '../constants';
 import type { UserPreferences } from '../types/preference-types';
 import type { FilterKey, FilterParams, PageFilterConfig } from '../types/shared-types';
 
+// The URL order is fixed so the same filter always produces the same string
+const FILTER_KEY_ORDER: FilterKey[] = ['vehicleId', 'locationId', 'range'];
+
 export type ValidFilterIds = { vehicleIds: string[]; locationIds: string[] };
 
 export type ResolvedPageFilter = { filter: FilterParams; shouldSeedUrl: boolean };
-
-// The URL order is fixed so the same filter always produces the same string
-const FILTER_KEY_ORDER: FilterKey[] = ['vehicleId', 'locationId', 'range'];
 
 export function hasFilterParams(search: URLSearchParams, keys: FilterKey[]): boolean {
   return keys.some((key) => search.has(key));

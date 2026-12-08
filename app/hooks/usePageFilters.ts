@@ -41,20 +41,24 @@ export function usePageFilters(config: PageFilterConfig) {
     setSearchParams(toFilterSearch(resolved.filter, config.keys), { replace: true });
   }, [resolved, config, setSearchParams]);
 
-  // Keyed on the resulting URL so a link, the assistant or a click all save the same way
+  // Keyed on the resulting URL so a link or the assistant saves the same way as a click
   useEffect(() => {
     updatePreferences(toPreferenceUpdate(resolved.filter, config));
     // The filter is fully described by filterSearch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterSearch, config, updatePreferences]);
 
-  // Replacing keeps Back leaving the page instead of stepping through every filter change
+  // Saved before the URL changes: a filter with nothing left in the URL (Service set back to all
+  // vehicles) would otherwise be seeded straight back from the stale preference.
+  // Replacing keeps Back leaving the page instead of stepping through every filter change.
   const setFilter = useCallback(
-    (partial: FilterParams) =>
-      setSearchParams(toFilterSearch({ ...resolved.filter, ...partial }, config.keys), {
-        replace: true
-      }),
-    [resolved, config, setSearchParams]
+    (partial: FilterParams) => {
+      const next = { ...resolved.filter, ...partial };
+
+      updatePreferences(toPreferenceUpdate(next, config));
+      setSearchParams(toFilterSearch(next, config.keys), { replace: true });
+    },
+    [resolved, config, updatePreferences, setSearchParams]
   );
 
   const clearFilters = useCallback(
