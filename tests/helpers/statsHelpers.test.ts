@@ -141,7 +141,7 @@ describe('computeStats — totalMiles attribution', () => {
     expect(stats.totalMiles).toBe(30 + 30 + 100 + 200 + 150);
   });
 
-  it('does not clamp negative deltas when an odometer reading regresses', () => {
+  it('falls back to estimated miles when a vehicle odometer ends lower than it started', () => {
     const allSessions = [
       makeSession({ id: 'old', chargedAt: 1, odometer: 1000 }),
       makeSession({ id: 'typo', chargedAt: 2, odometer: 950 })
@@ -156,10 +156,28 @@ describe('computeStats — totalMiles attribution', () => {
       makeSettings()
     );
 
-    // Pins the deliberate non-clamp behavior — a regressing odometer
-    // produces a negative delta rather than silently falling back to derived.
-    expect(stats.totalMiles).toBe(-50);
-    expect(stats.milesIncludeEstimates).toBe(false);
+    // 10 kWh at 3 mi/kWh, instead of -50 miles blanking out cost per mile
+    expect(stats.totalMiles).toBe(30);
+    expect(stats.milesIncludeEstimates).toBe(true);
+  });
+
+  it('keeps odometer miles when a typo in the middle of the range cancels out', () => {
+    const allSessions = [
+      makeSession({ id: 'a', chargedAt: 1, odometer: 1000 }),
+      makeSession({ id: 'typo', chargedAt: 2, odometer: 11100 }),
+      makeSession({ id: 'c', chargedAt: 3, odometer: 1200 })
+    ];
+
+    const stats = computeStats(
+      allSessions,
+      locationMap([makeLocation()]),
+      allSessions,
+      vehicleMap([VEHICLE_300_RANGE]),
+      makeSettings()
+    );
+
+    // a has no prior reading so it is estimated (30); the typo's +10100 and -9900 net to 200
+    expect(stats.totalMiles).toBe(30 + 200);
   });
 });
 
