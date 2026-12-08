@@ -9,6 +9,7 @@ import {
 } from './constants';
 import type {
   ActiveState,
+  ChargingSessionRecord,
   EvChargTrackerDb,
   LocationRecord,
   VehiclesAndLocations,
@@ -84,4 +85,9 @@ export function observeVehiclesAndLocations(
 
     return { vehicles, locations };
   });
+}
+
+// Emits on subscribe and again whenever the sessions table changes
+export function observeSessions(db: EvChargTrackerDb): Observable<ChargingSessionRecord[]> {
+  return liveQuery(() => db.sessions.orderBy('chargedAt').reverse().toArray());
 }

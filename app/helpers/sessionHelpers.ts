@@ -1,6 +1,6 @@
 import type { ChargingSessionRecord, VehicleRecord, LocationRecord } from '../data/data-types';
-import type { IconName } from '../types/shared-types';
-import { getDateGroupKey } from '../utilities/dateUtils';
+import type { IconName, SessionFilter } from '../types/shared-types';
+import { getDateGroupKey, getDateRangeForTimeFilter } from '../utilities/dateUtils';
 
 export type SessionWithMetadata = {
   session: ChargingSessionRecord;
@@ -11,6 +11,21 @@ export type SessionWithMetadata = {
 };
 
 export type SessionsByDate = [string, SessionWithMetadata[]][];
+
+export function filterSessions(
+  sessions: ChargingSessionRecord[],
+  filter: SessionFilter,
+  now: number
+): ChargingSessionRecord[] {
+  const dateRange = getDateRangeForTimeFilter(filter.range, now);
+
+  return sessions.filter(
+    (s) =>
+      (!filter.vehicleId || s.vehicleId === filter.vehicleId) &&
+      (!filter.locationId || s.locationId === filter.locationId) &&
+      (!dateRange || (s.chargedAt >= dateRange.start && s.chargedAt <= dateRange.end))
+  );
+}
 
 export function createVehicleMap(vehicles: VehicleRecord[]): Map<string, VehicleRecord> {
   return new Map<string, VehicleRecord>(vehicles.map((v) => [v.id, v]));

@@ -87,7 +87,7 @@ function useServiceWorkerMessages(): void; // follows a notification click's url
 
 ### Page hooks
 
-Pages with enough state keep it in a hook next to them: `useDashboardData(filter)` in `pages/dashboard/`, and `useSessionsList()` in `pages/sessions/` (filters and their saved preferences, loading, delete). `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
+Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (stats, chart and gas comparison derived with one `useMemo` from `useLiveSessions` and the filter, also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (filters and their saved preferences, live list via `filterSessions`, delete). `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
 
 ## Helpers (domain logic, `app/helpers/`)
 
@@ -97,6 +97,7 @@ createVehicleMap(vehicles: VehicleRecord[]): Map<string, VehicleRecord>
 createLocationMap(locations: LocationRecord[]): Map<string, LocationRecord>
 getVehicleDisplayName(vehicle: VehicleRecord): string
 groupSessionsByDate(sessions, vehicleMap, locationMap): SessionsByDate
+filterSessions(sessions, filter: SessionFilter, now): ChargingSessionRecord[]  // vehicle, location, range; keeps order
 
 // statsHelpers.ts
 computeStats(sessions, locationMap, allSessions, vehicleMap, settings): SessionStats
