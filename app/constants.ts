@@ -1,4 +1,4 @@
-import type { IconName, LocationColorOption } from './types/shared-types';
+import type { IconName, LocationColorOption, PageFilterConfig } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
 import type { ErrorCode } from '../shared/assistant-tools';
 
@@ -32,6 +32,32 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   sessionsFilterIsOpen: false,
   dashboardFilterTimeRange: '31d',
   dashboardFilterIsOpen: false
+};
+
+// One filter config per filtered page, kept as module constants so hooks see a stable value
+export const DASHBOARD_FILTER_CONFIG: PageFilterConfig = {
+  keys: ['vehicleId', 'locationId', 'range'],
+  defaultRange: '31d',
+  prefKeys: {
+    vehicleId: 'dashboardFilterVehicleId',
+    locationId: 'dashboardFilterLocationId',
+    range: 'dashboardFilterTimeRange'
+  }
+};
+
+export const SESSIONS_FILTER_CONFIG: PageFilterConfig = {
+  keys: ['vehicleId', 'locationId', 'range'],
+  defaultRange: '31d',
+  prefKeys: {
+    vehicleId: 'sessionsFilterVehicleId',
+    locationId: 'sessionsFilterLocationId',
+    range: 'sessionsFilterTimeRange'
+  }
+};
+
+export const MAINTENANCE_FILTER_CONFIG: PageFilterConfig = {
+  keys: ['vehicleId'],
+  prefKeys: { vehicleId: 'maintenanceFilterVehicleId' }
 };
 
 // Locations

@@ -1,18 +1,14 @@
 import { useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { usePageConfig } from '../../hooks/usePageConfig';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useMaintenanceRecords } from '../../hooks/useMaintenanceRecords';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useImmerState } from '../../hooks/useImmerState';
-import { useUserPreferences } from '../../hooks/useUserPreferences';
+import { usePageFilters } from '../../hooks/usePageFilters';
+import { MAINTENANCE_FILTER_CONFIG } from '../../constants';
 import { ItemListButton } from '../../components/ItemListButton';
-import {
-  filterRecordsByVehicle,
-  groupRecordsByDate,
-  resolveVehicleFilter,
-  withVehicleQuery
-} from './maintenanceHelpers';
+import { filterRecordsByVehicle, groupRecordsByDate, withVehicleQuery } from './maintenanceHelpers';
 import { createVehicleMap, getVehicleDisplayName } from '../../helpers/sessionHelpers';
 import { MaintenanceItem } from './MaintenanceItem';
 import { MaintenanceEmptyState } from './MaintenanceEmptyState';
@@ -33,8 +29,7 @@ export function MaintenanceList() {
   usePageConfig('Service');
 
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { preferences, updatePreferences } = useUserPreferences();
+  const { filter, setFilter } = usePageFilters(MAINTENANCE_FILTER_CONFIG);
   const { getMaintenanceRecordList, deleteMaintenanceRecord } = useMaintenanceRecords();
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   // Every vehicle for the map, so records of soft-deleted vehicles still show a name
@@ -42,11 +37,9 @@ export function MaintenanceList() {
   const [state, setState] = useImmerState<MaintenanceListState>(DEFAULT_STATE);
 
   const vehicleMap = useMemo(() => createVehicleMap(vehicles), [vehicles]);
-  // The query param wins so deep links from a vehicle open on that vehicle; a stale one falls back to the saved filter
-  const selectedVehicleId =
-    resolveVehicleFilter(activeVehicles, searchParams.get('vehicleId')) ??
-    resolveVehicleFilter(activeVehicles, preferences.maintenanceFilterVehicleId);
   const showVehicleFilter = activeVehicles.length > 1;
+  // With one vehicle there is nothing to filter, so a saved or linked vehicle is ignored
+  const selectedVehicleId = showVehicleFilter ? filter.vehicleId : undefined;
   const showVehicleNames = showVehicleFilter && !selectedVehicleId;
 
   const visibleRecords = useMemo(
@@ -72,8 +65,7 @@ export function MaintenanceList() {
   }, [getMaintenanceRecordList, setState]);
 
   const handleVehicleChange = (vehicleId: string | undefined) => {
-    updatePreferences({ maintenanceFilterVehicleId: vehicleId });
-    setSearchParams(vehicleId ? { vehicleId } : {}, { replace: true });
+    setFilter({ vehicleId });
   };
 
   const handleAdd = () => {

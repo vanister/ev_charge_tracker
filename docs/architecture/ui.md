@@ -12,11 +12,11 @@ React Router v7 with this route tree. Every route, `/error` and `/onboarding` in
 
 [RequireOnboarding guard]
   [Layout shell — header + tab bar]
-    /                                 → Dashboard
-    /sessions                         → SessionsList
+    /                                 → Dashboard (?vehicleId&locationId&range filter)
+    /sessions                         → SessionsList (?vehicleId&locationId&range filter)
     /sessions/add                     → SessionDetails (create mode)
     /sessions/:id/edit                → SessionDetails (edit mode)
-    /maintenance                      → MaintenanceList (optional ?vehicleId= filter)
+    /maintenance                      → MaintenanceList (?vehicleId filter)
     /maintenance/add                  → MaintenanceDetails (create, optional ?vehicleId= pre-select)
     /maintenance/:id/edit             → MaintenanceDetails (edit)
     /settings                         → Settings (includes Vehicles section, #vehicles)
@@ -31,7 +31,7 @@ React Router v7 with this route tree. Every route, `/error` and `/onboarding` in
 
 **Assistant:** the floating assistant is offered on the Sessions list only (`/sessions`), which renders `<Assistant sessionsInView={...} />`. It can add a session, or change one the list is showing.
 
-**Bottom tabs:** Dashboard (`/`), Sessions (`/sessions`), Service (`/maintenance`), Settings (`/settings`). Vehicles are managed in the Settings Vehicles section. The maintenance list filter is remembered in `maintenanceFilterVehicleId`; a `?vehicleId=` query param takes precedence (used by the wrench link on each vehicle).
+**Bottom tabs:** Dashboard (`/`), Sessions (`/sessions`), Service (`/maintenance`), Settings (`/settings`). Vehicles are managed in the Settings Vehicles section. **Page filters:** the URL holds the whole filter of the Dashboard, Sessions and Service pages, through `usePageFilters(config)` (configs in `constants.ts`). A URL with any supported key is the filter, and a missing `range` means `all`. A URL with none is seeded once (history replace) from the page's saved preferences, and every filter change replaces the URL entry and saves the page's preference keys (`dashboardFilter*`, `sessionsFilter*`, `maintenanceFilterVehicleId`). Unknown or inactive ids and bad ranges are dropped, so the page widens to all. The wrench link on each vehicle opens Service with `?vehicleId=`; Service does not apply the vehicle filter while only one vehicle is active, though the URL and preference may still carry it.
 
 ## Shared Components (`app/components/`)
 
@@ -53,7 +53,7 @@ Reusable UI building blocks. Key contracts:
 | `ItemListButton` | `label`, `onClick`, `variant?: 'primary' \| 'secondary' \| 'accent'`, `className?` |
 | `FormFooter`         | `children` (fixed bottom container for form actions)          |
 | `FileSelect`         | `accept?`, `onChange` (forwardRef)                            |
-| `FilterPanel` | vehicles, locations, selected ids, time range, change callbacks, `isOpen?`, `onToggle` |
+| `FilterPanel` | vehicles, locations, `filter: SessionFilter`, change callbacks, `isOpen?`, `onToggle` |
 | `ExportBackupButton` | `onSuccess?`, `onError?`, `label?`, `disabled?`              |
 | `RestoreBackupButton`| `onSuccess`, `onError?`, `label?`, `skipConfirm?`            |
 | `FullscreenLoader`   | `header?`, `description?`                                     |
@@ -87,7 +87,7 @@ function useServiceWorkerMessages(): void; // follows a notification click's url
 
 ### Page hooks
 
-Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`; also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (filters and their saved preferences, live list via `filterSessions`, delete). `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
+Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`; also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (URL filter via `usePageFilters`, live list via `filterSessions`, delete; `filterPanel` holds the props for `FilterPanel`). `usePageFilters` in `app/hooks/` returns `{ filter, setFilter(partial), clearFilters() }` for a page config. `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
 
 ## Helpers (domain logic, `app/helpers/`)
 
@@ -98,6 +98,11 @@ createLocationMap(locations: LocationRecord[]): Map<string, LocationRecord>
 getVehicleDisplayName(vehicle: VehicleRecord): string
 groupSessionsByDate(sessions, vehicleMap, locationMap): SessionsByDate
 filterSessions(sessions, filter: SessionFilter, now): ChargingSessionRecord[]  // vehicle, location, range; keeps order
+
+// filterParamHelpers.ts (pure; usePageFilters keeps only the router and effects)
+resolvePageFilter(search, prefs, config, valid): { filter: FilterParams, shouldSeedUrl: boolean }
+toFilterSearch(filter, keys): URLSearchParams
+toPreferenceUpdate(filter, config): Partial<UserPreferences>
 
 // dashboardHelpers.ts
 buildDashboardData({ sessions, vehicles, locations, settings, filter, recentSessionsLimit, now }): DashboardData  // filtered sessions, stats, gas comparison, chart, recent sessions

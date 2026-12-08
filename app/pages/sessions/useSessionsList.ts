@@ -6,35 +6,22 @@ import {
   filterSessions,
   groupSessionsByDate
 } from '../../helpers/sessionHelpers';
-import { useImmerState } from '../../hooks/useImmerState';
+import { usePageFilters } from '../../hooks/usePageFilters';
 import { useLiveSessions } from '../../hooks/useLiveSessions';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { useSessions } from '../../hooks/useSessions';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
+import { SESSIONS_FILTER_CONFIG } from '../../constants';
 import type { TimeFilterValue } from '../../types/shared-types';
 
-type SessionsListState = {
-  selectedVehicleId: string | undefined;
-  selectedLocationId: string | undefined;
-  selectedTimeRange: TimeFilterValue;
-};
-
-const DEFAULT_TIME_RANGE: TimeFilterValue = '7d';
-
-// Filters are saved to preferences on every change, so the list reopens the way the user left it
+// The URL holds the filter and usePageFilters saves it, so the list reopens as the user left it
 export function useSessionsList() {
   const { preferences, updatePreferences } = useUserPreferences();
   const { activeVehicles, activeLocations } = useVehiclesAndLocations();
   const { deleteSession } = useSessions();
   const { sessions: allSessions, isLoading, loadedAt } = useLiveSessions();
-  // A saved filter whose vehicle or location was deleted falls back to all
-  const [state, setState] = useImmerState<SessionsListState>(() => ({
-    selectedVehicleId: activeVehicles.find((v) => v.id === preferences.sessionsFilterVehicleId)?.id,
-    selectedLocationId: activeLocations.find((l) => l.id === preferences.sessionsFilterLocationId)
-      ?.id,
-    selectedTimeRange:
-      (preferences.sessionsFilterTimeRange as TimeFilterValue) ?? DEFAULT_TIME_RANGE
-  }));
+  const { filter, setFilter, clearFilters } = usePageFilters(SESSIONS_FILTER_CONFIG);
+  const selectedTimeRange = filter.range ?? 'all';
   const [filtersIsOpen, setFiltersIsOpen] = useState(preferences.sessionsFilterIsOpen ?? true);
 
   const sessions = useMemo(
@@ -42,19 +29,13 @@ export function useSessionsList() {
       filterSessions(
         allSessions,
         {
-          vehicleId: state.selectedVehicleId,
-          locationId: state.selectedLocationId,
-          range: state.selectedTimeRange
+          vehicleId: filter.vehicleId,
+          locationId: filter.locationId,
+          range: selectedTimeRange
         },
         loadedAt
       ),
-    [
-      allSessions,
-      loadedAt,
-      state.selectedVehicleId,
-      state.selectedLocationId,
-      state.selectedTimeRange
-    ]
+    [allSessions, loadedAt, filter.vehicleId, filter.locationId, selectedTimeRange]
   );
 
   const sessionsByDate = useMemo(
@@ -74,53 +55,36 @@ export function useSessionsList() {
     updatePreferences({ sessionsFilterIsOpen: !filtersIsOpen });
   };
 
-  const changeVehicle = (id: string | undefined) => {
-    setState((draft) => {
-      draft.selectedVehicleId = id;
-    });
-    updatePreferences({ sessionsFilterVehicleId: id });
-  };
+  const changeVehicle = (vehicleId: string | undefined) => setFilter({ vehicleId });
 
-  const changeLocation = (id: string | undefined) => {
-    setState((draft) => {
-      draft.selectedLocationId = id;
-    });
-    updatePreferences({ sessionsFilterLocationId: id });
-  };
+  const changeLocation = (locationId: string | undefined) => setFilter({ locationId });
 
-  const changeTimeRange = (value: TimeFilterValue) => {
-    setState((draft) => {
-      draft.selectedTimeRange = value;
-    });
-    updatePreferences({ sessionsFilterTimeRange: value });
-  };
-
-  const clearFilters = () => {
-    setState((draft) => {
-      draft.selectedVehicleId = undefined;
-      draft.selectedLocationId = undefined;
-    });
-    updatePreferences({ sessionsFilterVehicleId: undefined, sessionsFilterLocationId: undefined });
-  };
+  const changeTimeRange = (range: TimeFilterValue) => setFilter({ range });
 
   return {
-    vehicles: activeVehicles,
-    locations: activeLocations,
     sessions,
     sessionsByDate,
-    selectedVehicleId: state.selectedVehicleId,
-    selectedLocationId: state.selectedLocationId,
-    selectedTimeRange: state.selectedTimeRange,
-    hasActiveFilters: !!state.selectedVehicleId || !!state.selectedLocationId,
-    hasTimeRangeFilter: state.selectedTimeRange !== 'all',
+    hasActiveFilters: !!filter.vehicleId || !!filter.locationId,
+    hasTimeRangeFilter: selectedTimeRange !== 'all',
     isLoading,
     hasAnySessions: allSessions.length > 0,
-    filtersIsOpen,
     removeSession,
-    toggleFilters,
-    changeVehicle,
-    changeLocation,
-    changeTimeRange,
-    clearFilters
+    clearFilters,
+    // Everything FilterPanel needs, so the page passes it along as one piece
+    filterPanel: {
+      vehicles: activeVehicles,
+      locations: activeLocations,
+      filter: {
+        vehicleId: filter.vehicleId,
+        locationId: filter.locationId,
+        range: selectedTimeRange
+      },
+      onVehicleChange: changeVehicle,
+      onLocationChange: changeLocation,
+      onTimeRangeChange: changeTimeRange,
+      onClearFilters: clearFilters,
+      isOpen: filtersIsOpen,
+      onToggle: toggleFilters
+    }
   };
 }

@@ -8,7 +8,6 @@ import {
 } from '../../../app/pages/maintenance/maintenanceFormHelpers';
 import {
   filterRecordsByVehicle,
-  resolveVehicleFilter,
   withVehicleQuery
 } from '../../../app/pages/maintenance/maintenanceHelpers';
 
@@ -86,20 +85,11 @@ describe('getSelectableVehicles', () => {
   });
 });
 
-describe('resolveVehicleFilter', () => {
-  it('returns the candidate when it is an active vehicle and there are several', () => {
-    expect(resolveVehicleFilter([v1, v2], 'v2')).toBe('v2');
-  });
-
-  it('returns undefined for stale ids, empty ids, or a single vehicle', () => {
-    expect(resolveVehicleFilter([v1, v2], 'missing')).toBeUndefined();
-    expect(resolveVehicleFilter([v1, v2], null)).toBeUndefined();
-    expect(resolveVehicleFilter([v1], 'v1')).toBeUndefined();
-  });
-});
-
 describe('filterRecordsByVehicle', () => {
-  const records = [makeRecord({ id: 'a', vehicleId: 'v1' }), makeRecord({ id: 'b', vehicleId: 'v2' })];
+  const records = [
+    makeRecord({ id: 'a', vehicleId: 'v1' }),
+    makeRecord({ id: 'b', vehicleId: 'v2' })
+  ];
 
   it('returns all records without a vehicle', () => {
     expect(filterRecordsByVehicle(records)).toHaveLength(2);

@@ -1,3 +1,5 @@
+import type { UserPreferences } from './preference-types';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type DateRange = {
@@ -46,6 +48,14 @@ export type LocationColorOption = { value: string; label: string; bgClass: strin
 export type TimeFilterValue = '7d' | '14d' | '31d' | '3m' | '6m' | '12m' | 'all';
 export type TimeFilterOption = { label: string; value: TimeFilterValue };
 export type SessionFilter = { vehicleId?: string; locationId?: string; range: TimeFilterValue };
+
+export type FilterKey = 'vehicleId' | 'locationId' | 'range';
+export type FilterParams = { vehicleId?: string; locationId?: string; range?: TimeFilterValue };
+export type PageFilterConfig = {
+  keys: FilterKey[];
+  defaultRange?: TimeFilterValue;
+  prefKeys: Partial<Record<FilterKey, keyof UserPreferences>>;
+};
 
 export type DateFormatValue = 'medium' | 'us-short' | 'eu-short' | 'iso';
 export type TimeFormatValue = 'auto' | '12h' | '24h' | '24h-seconds';
