@@ -123,14 +123,14 @@
 - Do not include a lengthy "Context" section or reasons why the plan was created
 - Plans and designs must be written so a Sonnet-level model can implement them cleanly
 - While planning, show only the design — do not write the task checklist yet
-- For big features or large breaking changes, on the user's confirmation, produce two files:
+- For big features or large breaking changes, on the user's confirmation, produce two documents:
   - The concise, high-level design doc
   - A phase-numbered checklist of tasks to implement the design
-- Place them in the project's `docs/` folder as `docs/<feature>-design.md` and `docs/<feature>-tasks.md`
+- Keep design docs and task lists out of the repo: `docs/` holds only `docs/architecture/`, the docs for built code
 - Start every design doc with a status line under its title: `**Status:** Draft`, `Accepted`, `Built` or `Superseded`
   - Draft: still being worked out; Accepted: agreed, not yet built
-  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/architecture/` doc that covers the code, then delete the design doc (git keeps history)
+  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/architecture/` doc that covers the code
   - Superseded: link the doc that replaced it
 - Docs in `docs/architecture/` are the source of truth for current code; design docs are historical plans and may name old paths
-- Delete abandoned plans instead of keeping them; git history keeps them
+- Delete abandoned plans instead of keeping them
 - PR comment fixes and small refactors need no design doc or task list: agree on the changes, then make them
