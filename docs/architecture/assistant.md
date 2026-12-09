@@ -2,7 +2,7 @@
 
 [← Architecture index](../../ARCHITECTURE.md)
 
-The Worker side is in [worker.md](./worker.md). [session-assistant-as-built.md](../completed_features/session-assistant-as-built.md) records how v1 shipped and why.
+The Worker side is in [worker.md](./worker.md). Design decisions and lessons are at the end of this doc.
 
 ## Hooks and state
 
@@ -65,3 +65,30 @@ resolveProposal(args, data: AssistantData, now): AssistantMessage   // a pending
 ```
 
 Resolving: one resolver handles both actions and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model need at least `SHORT_ID_LENGTH` characters and must start a record's id (case-insensitive), so a truncated id asks which one instead of picking whichever record starts with it, while a full id the model echoes still matches. The model gives rates and gas prices in dollars; gas price is stored in cents. A create fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name one of the newest `MAX_CONTEXT_SESSIONS` sessions in view, the only ones the model was shown; when the list holds more, a miss asks the user to narrow the filters. It keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card also keeps the model's `args` for the history. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
+
+## Design decisions and lessons
+
+Why v1 differs from the original plan, and what smoke testing taught.
+
+| Area | Chosen | Why |
+| ---- | ------ | --- |
+| Transport | One request, one JSON response | Replies are short; streaming added parsing and failure modes for little gain |
+| Edits | Updates use the same approval card as adds | One flow, no race with an open form |
+| Read tools | None; context carries up to 30 sessions in view | One round trip per message |
+| Record references | First 5 characters of each id | No handle table to keep; a miss becomes a question |
+| Card actions | Approve, Discard | Open-in-form was cut |
+| Validation | Parse once on the Worker; client checks ids and dates | Salvage logic hid real model errors |
+| Opt-out | Settings > AI Assistant, per device | Privacy-focused app |
+
+Lessons:
+
+- The model needs to see its own cards. Card turns are sent as their fields and outcome, not as prose, or follow-ups go to the wrong session.
+- Ids are for tool arguments, names are for replies, or ids leak into replies.
+- Tell the model to leave out vehicle, location, rate and date the user did not mention; the app fills them.
+- Long-lived providers hold stale copies, so the provider reads preferences and settings on each send.
+- Fields the tool lacks end up in notes (odometer did until it had its own field).
+- A send can hang once for an unknown reason, so the client times out at 30 s.
+
+Known issues: at full height the backup-reminder toast can cover the panel header buttons.
+
+Ideas not built: slide the panel down on close, and Workers AI structured output (JSON mode) in place of tool-call parsing.

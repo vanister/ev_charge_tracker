@@ -63,3 +63,9 @@ Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 **Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client accepts an id only when it has at least that many characters and starts a record's id, so a truncated id becomes a question instead of a guess, and an id it cannot find becomes a question too. Collisions are accepted for now: the first match wins.
 
 **Where validation happens.** The Worker accepts a tool call only when the tool is one of the area's tools, then parses it once with the shared `toolCallSchema`: fields the model invents or sends as `null` are dropped, and any invalid value makes the call a `model_error`. The client checks the response shape, then checks ids and dates against local data while resolving.
+
+## Design decisions
+
+- No content logging. The Worker writes one outcome line per request, and Cloudflare invocation logs are off because they stored headers, IP and location.
+- One `version` per area prompt, since tools change with their prompt.
+- Adding an area: a prompt in `worker/assistant/prompts/<area>.ts` with `version: 1`, tools in `worker/tools/<area>Tools.ts` with zod schemas in `shared/assistant-tools.ts`, one entry in `AREAS`, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
