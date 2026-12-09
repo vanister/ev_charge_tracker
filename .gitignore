@@ -25,7 +25,6 @@ dist-ssr
 *.sw?
 
 docs/temp/*
-docs/bugs/*
 evals/results/
 evals/baselines/
 
