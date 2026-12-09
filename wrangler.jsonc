@@ -4,11 +4,12 @@
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-27",
   "observability": {
-    "enabled": true,
     "logs": {
-      // privacy: invocation logs would store each request's headers, IP and location. Only the Worker's own
-      // one-line outcome log is kept, which holds no user data
+      "enabled": true,
       "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
     }
   },
   "assets": {
