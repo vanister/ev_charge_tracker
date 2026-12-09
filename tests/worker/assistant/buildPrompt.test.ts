@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AssistantRequest, Turn } from '../../../shared/assistant-types';
+import type { SessionsRequest, Turn } from '../../../shared/assistant-types';
 import { buildPrompt, escapeForPrompt } from '../../../worker/assistant/buildPrompt';
 
-const CONTEXT: AssistantRequest['context'] = {
+const CONTEXT: SessionsRequest['context'] = {
   now: '2026-11-28T09:30',
   timeZone: 'America/Chicago',
   vehicles: [{ id: 'a1b2c', name: 'Car <b>' }],
@@ -11,7 +11,7 @@ const CONTEXT: AssistantRequest['context'] = {
   hasMoreSessions: false
 };
 
-function request(overrides: Partial<AssistantRequest> = {}): AssistantRequest {
+function request(overrides: Partial<SessionsRequest> = {}): SessionsRequest {
   return { area: 'sessions', message: 'hi', history: [], context: CONTEXT, ...overrides };
 }
 

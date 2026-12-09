@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { Turn } from '../../shared/assistant-types';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
-import { DEFAULT_GAS_PRICE_CENTS } from '../constants';
+import { ASSISTANT_DEFAULT_ERROR_NOTICE, DEFAULT_GAS_PRICE_CENTS } from '../constants';
 import { AssistantContext } from '../contexts/AssistantContext';
 import type { ChargingSessionRecord } from '../data/data-types';
 import {
@@ -94,7 +94,13 @@ export function AssistantProvider(props: AssistantProviderProps) {
       );
       const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
-      return toAssistantReply(result, (call) => resolveProposal(call.args, data, Date.now()));
+      // The Worker only sends a sessions tool to the sessions area, so any other tool is a bad
+      // response
+      return toAssistantReply(result, (call) =>
+        call.tool === 'proposeSession'
+          ? resolveProposal(call.args, data, Date.now())
+          : createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE)
+      );
     },
     [loadData]
   );
