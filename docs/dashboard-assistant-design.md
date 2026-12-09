@@ -177,7 +177,8 @@ AnswerCard = {
   at Work?" with all locations shows cost per location, Work included. A date range, vehicle or
   location outside the filters gets a reply asking the user to change them.
 - **A `dashboard` eval suite scores only the model's tool call and replies; the math gets unit tests.**
-  About 18 cases at k = 3, roughly 540 neurons, under the 1,000 cap. Cases: metric picks, groupBy and
+  18 cases at k = 3 is 54 calls, with a worst-case estimate of about 1,100 neurons, over the 1,000
+  cap, so a full run needs forcing; real runs cost about half. Cases: metric picks, groupBy and
   sort, general questions (metric meanings, current filters) get text replies, out-of-scope,
   out-of-filter and "why" questions get replies, "just tell me" still calls the tool, and no text reply
   states a number.

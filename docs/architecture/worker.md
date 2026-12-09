@@ -70,4 +70,4 @@ Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 - One `version` per area prompt, since tools change with their prompt.
 - `askStats` only names metrics and a grouping; the app computes every number on the device, since the model is unreliable at arithmetic and no totals should leave the device. The dashboard prompt forbids stating figures, and the evals fail any reply that does.
 - The request is a union on area, so each page sends its own typed context and a request can never mix them.
-- Adding an area: a prompt in `worker/assistant/prompts/<area>.ts` with `version: 1`, tools in `worker/tools/<area>Tools.ts` with zod schemas in `shared/assistant-tools.ts`, one entry in `AREAS`, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
+- Adding an area: a prompt in `worker/assistant/prompts/<area>.ts` with `version: 1`, tools in `worker/assistant/tools/<area>Tools.ts` with zod schemas in `shared/assistant-tools.ts`, one entry in `AREAS`, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.

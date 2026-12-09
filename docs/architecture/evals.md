@@ -50,7 +50,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 - `argsMatch(expected)`: the fraction of expected fields that match. An array matches as a set (same length, every expected item, any order), since the model may list `askStats` metrics in any order.
 - `argsOmit(keys)`: the fraction of fields correctly left out.
 - `cleanReply(ids = [])`: every case gets it. It fails a reply that shows one of the given short ids or writes a tool call (`proposeSession`, `askStats`, or JSON starting with `action` or `metrics`) as text. The sessions suite passes its context's ids; the dashboard sends no ids, so it passes none.
-- `noFigures()`: every dashboard case gets it. It fails a text reply that states a figure with a unit (money, kWh, miles, sessions or a percentage), since the app computes every number. A bare number passes, so filter labels such as "Last 31 Days" can be read back.
+- `noFigures()`: every dashboard case gets it. It fails a text reply that states a figure with a unit (money, kWh, miles, sessions, dollars, cents or a percentage), since the app computes every number. A bare number passes, so filter labels such as "Last 31 Days" can be read back.
 
 ## Adding a case or a suite
 

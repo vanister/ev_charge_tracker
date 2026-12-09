@@ -6,7 +6,7 @@ import type { EvalScore, Evaluator } from './eval-types';
 // The tool call written out as text instead of made as a call
 const TOOL_CALL_TEXT = /proposeSession|askStats|\{\s*"(action|metrics)"/;
 // Only figures with a unit, since filter labels like "Last 31 Days" hold a number too
-const FIGURE = /\$\s?\d|\d[\d,.]*\s?(kwh|mi\b|miles|sessions|%)/i;
+const FIGURE = /\$\s?\d|\d[\d,.]*\s?(kwh|mi\b|miles?\b|sessions?\b|dollars?\b|cents?\b|%)/i;
 
 export function isToolCall(tool: ToolName, action?: string): Evaluator {
   return {
