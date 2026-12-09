@@ -129,7 +129,7 @@
 - Place them in the project's `docs/` folder as `docs/<feature>-design.md` and `docs/<feature>-tasks.md`
 - Start every design doc with a status line under its title: `**Status:** Draft`, `Accepted`, `Built` or `Superseded`
   - Draft: still being worked out; Accepted: agreed, not yet built
-  - Built: once shipped, move it to `docs/completed_features/` and link the `docs/architecture/` docs that describe the code
+  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/architecture/` doc that covers the code, then delete the design doc (git keeps history)
   - Superseded: link the doc that replaced it
 - Docs in `docs/architecture/` are the source of truth for current code; design docs are historical plans and may name old paths
 - Delete abandoned plans instead of keeping them; git history keeps them

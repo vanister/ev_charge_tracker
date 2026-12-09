@@ -144,3 +144,26 @@ The assistant helpers are in [assistant.md](./assistant.md#helpers). Feature fol
 ```
 
 `assistantClient.ts` is covered in [assistant.md](./assistant.md#helpers).
+
+## Design decisions
+
+### URL filters and live sessions
+
+- The URL holds the whole filter. Saved preferences only seed a URL with no filter params, so a missing key always means "all" and no sentinel value is needed.
+- Full record ids in the URL: exact, no lookup, matches Service.
+- Every filter change is saved to that page's preferences, whatever made it, so a page reopens with the last filter it showed.
+- Manual filter changes replace the history entry, so Back leaves the page.
+- One shared `usePageFilters` hook, each page's config naming its existing preference keys, so no saved-data migration.
+- Sessions are read live through a liveQuery hook, and each page filters all sessions in memory with `filterSessions`, so the list, totals and assistant can't disagree.
+- Rejected: dexie-react-hooks (second live-data pattern), a "sessions changed" counter (misses restore and other tabs), an app-wide sessions provider (redraws every page), filters in the Dexie query (two filter paths).
+- Risks: a PWA left open overnight keeps a stale "last 7 days" window; a deleted vehicle or location in the URL silently widens to "all"; Service deep links now change its saved vehicle.
+
+### Navigation and maintenance
+
+- Maintenance is its own bottom tab (Service, `/maintenance`) with a cross-vehicle list. The tab bar stays at four tabs and vehicle management lives in Settings.
+- Old `/vehicles` routes were removed without redirects.
+- The bottom tab bar is a floating glass pill: a transparent full-width layer that passes taps through, a translucent blurred capsule, and a solid fallback where backdrop blur is unsupported.
+
+### Gas comparison
+
+- mi/kWh is vehicle range over battery capacity (settings fallback), MPGe is mi/kWh times 33.7, and savings is equivalent gas cost minus charging cost for the same estimated miles.
