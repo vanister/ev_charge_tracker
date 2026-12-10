@@ -20,7 +20,8 @@ type AssistantState = {
   activeArea: AssistantArea;
   isOpen: boolean;
   panelSize: AssistantPanelSize;
-  isSending: boolean;
+  // Per area, so a reply in flight on one page never locks another page's input
+  sending: Record<AssistantArea, boolean>;
   // A disabled assistant stays hidden until the page reloads, so this is never stored
   isDisabled: boolean;
 };
@@ -30,7 +31,7 @@ const INITIAL_STATE: AssistantState = {
   activeArea: 'sessions',
   isOpen: false,
   panelSize: 'half',
-  isSending: false,
+  sending: { sessions: false, dashboard: false },
   isDisabled: false
 };
 
@@ -40,23 +41,26 @@ export function AssistantProvider(props: AssistantProviderProps) {
   // Bumped per area on a new conversation, so a reply to the old one is dropped
   const conversationRef = useRef<Record<AssistantArea, number>>({ sessions: 0, dashboard: 0 });
   // Guards a double send in the same render, before isSending reaches the closure
-  const isSendingRef = useRef(false);
+  const isSendingRef = useRef<Record<AssistantArea, boolean>>({
+    sessions: false,
+    dashboard: false
+  });
   const saveSession = useSaveAssistantSession();
 
   const send = useCallback(
     async (msg: string, area: ClientAssistantArea) => {
       const message = msg.trim();
 
-      if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
+      if (isSendingRef.current[area.area] || !message || message.length > MAX_MESSAGE_CHARS) {
         return;
       }
 
       const conversation = conversationRef.current[area.area];
       const history = toHistory(state.conversations[area.area]);
-      isSendingRef.current = true;
+      isSendingRef.current[area.area] = true;
 
       setState((draft) => {
-        draft.isSending = true;
+        draft.sending[area.area] = true;
         draft.conversations[area.area].push(createMessage('user', message));
       });
 
@@ -70,10 +74,10 @@ export function AssistantProvider(props: AssistantProviderProps) {
         return;
       }
 
-      isSendingRef.current = false;
+      isSendingRef.current[area.area] = false;
 
       setState((draft) => {
-        draft.isSending = false;
+        draft.sending[area.area] = false;
         draft.isDisabled = draft.isDisabled || reply.isDisabled;
 
         // One pending card at a time, so a revised proposal cannot be approved alongside the one it revises
@@ -95,7 +99,9 @@ export function AssistantProvider(props: AssistantProviderProps) {
 
   const approve = useCallback(
     async (messageId: string) => {
-      const card = state.conversations[state.activeArea].find(
+      // Captured now, since the user may switch pages while the save runs
+      const { activeArea } = state;
+      const card = state.conversations[activeArea].find(
         (candidate) => candidate.id === messageId
       )?.card;
 
@@ -111,7 +117,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       }
 
       setState((draft) => {
-        const approved = draft.conversations[draft.activeArea].find(
+        const approved = draft.conversations[activeArea].find(
           (candidate) => candidate.id === messageId
         );
 
@@ -120,7 +126,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
         }
       });
     },
-    [state.conversations, state.activeArea, setState, saveSession]
+    [state, setState, saveSession]
   );
 
   const discard = useCallback(
@@ -139,14 +145,16 @@ export function AssistantProvider(props: AssistantProviderProps) {
   );
 
   const newConversation = useCallback(() => {
-    conversationRef.current[state.activeArea] += 1;
-    isSendingRef.current = false;
+    const { activeArea } = state;
+
+    conversationRef.current[activeArea] += 1;
+    isSendingRef.current[activeArea] = false;
 
     setState((draft) => {
-      draft.conversations[draft.activeArea] = [];
-      draft.isSending = false;
+      draft.conversations[activeArea] = [];
+      draft.sending[activeArea] = false;
     });
-  }, [state.activeArea, setState]);
+  }, [state, setState]);
 
   // Each page opens on its own conversation, so leaving a page closes the panel
   const activate = useCallback(
@@ -188,7 +196,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       activeArea: state.activeArea,
       isOpen: state.isOpen,
       panelSize: state.panelSize,
-      isSending: state.isSending,
+      isSending: state.sending[state.activeArea],
       isDisabled: state.isDisabled,
       open,
       close,

@@ -16,7 +16,8 @@ export async function seedData(page: Page, sessions: ChargingSessionRecord[]) {
 
       // The app seeds its own defaults on first load, so wait for that to finish to avoid clashing
       // with it
-      while ((await db.settings.count()) === 0) {
+      // Default locations are the last thing it seeds
+      while ((await db.settings.count()) === 0 || (await db.locations.count()) === 0) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
 

@@ -1,18 +1,22 @@
 import { useCallback, useMemo } from 'react';
-import type { Turn } from '../../shared/assistant-types';
-import { ASSISTANT_DEFAULT_ERROR_NOTICE, DEFAULT_GAS_PRICE_CENTS } from '../constants';
-import type { ChargingSessionRecord } from '../data/data-types';
+import type { Turn } from '../../../shared/assistant-types';
+import { ASSISTANT_DEFAULT_ERROR_NOTICE, DEFAULT_GAS_PRICE_CENTS } from '../../constants';
+import type { ChargingSessionRecord } from '../../data/data-types';
 import {
   buildAssistantRequest,
   createMessage,
   toAssistantReply
-} from '../helpers/assistantHelpers';
-import { readPreferences } from '../helpers/preferenceHelpers';
-import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
-import type { AssistantData, AssistantReply, ClientAssistantArea } from '../types/assistant-types';
-import { postAssistantMessage } from '../utilities/assistantClient';
-import { useSettings } from './useSettings';
-import { useVehiclesAndLocations } from './useVehiclesAndLocations';
+} from '../../helpers/assistantHelpers';
+import { readPreferences } from '../../helpers/preferenceHelpers';
+import { buildSessionContext, resolveProposal } from '../../helpers/sessionAssistantHelpers';
+import type {
+  AssistantData,
+  AssistantReply,
+  ClientAssistantArea
+} from '../../types/assistant-types';
+import { postAssistantMessage } from '../../utilities/assistantClient';
+import { useSettings } from '../../hooks/useSettings';
+import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 
 // The sessions in view are the only ones the assistant may change
 export function useSessionsAssistantArea(

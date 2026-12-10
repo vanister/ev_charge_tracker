@@ -6,7 +6,7 @@ The Worker side is in [worker.md](./worker.md). Design decisions and lessons are
 
 ## Hooks and state
 
-The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): one conversation per area (`conversations`), the active area, open state, panel size, sending, disabled. The provider knows nothing about any page's data: each page builds a `ClientAssistantArea` (`{ area, requestReply }`) from its own data (Sessions uses `useSessionsAssistantArea(sessionsInView)`) and passes it to `Assistant`, which calls `activate(area)` on mount. Activating a different area closes the panel, so every page opens on its own conversation. A reply that arrives after that area's conversation was reset is dropped. Lists update through the live sessions query, so approving a card needs no counter. The history sent to the model is derived from the area's messages on each send. Each thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
+The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): one conversation per area (`conversations`), the active area, open state, panel size, sending, disabled. The provider knows nothing about any page's data: each page builds a `ClientAssistantArea` (`{ area, requestReply }`) from its own data (Sessions uses `useSessionsAssistantArea(sessionsInView)`) and passes it to `Assistant`, which calls `activate(area)` on mount and when the area changes. Activating a different area closes the panel, so every page opens on its own conversation. A reply that arrives after that area's conversation was reset is dropped. Lists update through the live sessions query, so approving a card needs no counter. The history sent to the model is derived from the area's messages on each send. Each thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
 
 ```ts
 function useAssistantContext(): AssistantContextValue;
@@ -85,7 +85,7 @@ Lessons:
 - The model needs to see its own cards. Card turns are sent as their fields and outcome, not as prose, or follow-ups go to the wrong session.
 - Ids are for tool arguments, names are for replies, or ids leak into replies.
 - Tell the model to leave out vehicle, location, rate and date the user did not mention; the app fills them.
-- Long-lived providers hold stale copies, so the provider reads preferences and settings on each send.
+- Long-lived providers hold stale copies, so the area hook reads preferences and settings on each send.
 - Fields the tool lacks end up in notes (odometer did until it had its own field).
 - A send can hang once for an unknown reason, so the client times out at 30 s.
 

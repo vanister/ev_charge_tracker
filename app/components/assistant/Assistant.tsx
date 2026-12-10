@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { useAssistantPanelExit } from '../../hooks/useAssistantPanelExit';
@@ -17,7 +17,8 @@ export function Assistant(props: AssistantProps) {
   const { preferences } = useUserPreferences();
   const { isPanelShown, isExiting, finishExit } = useAssistantPanelExit(isOpen);
 
-  useEffect(() => {
+  // Before paint, so the previous page's conversation never shows on this page
+  useLayoutEffect(() => {
     activate(props.area.area);
   }, [activate, props.area.area]);
 

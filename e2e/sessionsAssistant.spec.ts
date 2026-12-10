@@ -39,6 +39,7 @@ test('discarding a proposal leaves the list alone', async ({ page }) => {
   await page.getByRole('button', { name: 'Discard' }).click();
 
   await expect(page.getByText('Discarded')).toBeVisible();
+  await expect(page.getByRole('main').getByText('30.0 kWh')).toHaveCount(0);
 });
 
 test('a revision replaces the earlier proposal', async ({ page }) => {

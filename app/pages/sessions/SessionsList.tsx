@@ -3,7 +3,7 @@ import { Assistant } from '../../components/assistant/Assistant';
 import { FilterPanel } from '../../components/FilterPanel';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { usePageConfig } from '../../hooks/usePageConfig';
-import { useSessionsAssistantArea } from '../../hooks/useSessionsAssistantArea';
+import { useSessionsAssistantArea } from './useSessionsAssistantArea';
 import { useToast } from '../../hooks/useToast';
 import { SessionsEmptyState } from './SessionsEmptyState';
 import { SessionsGroupedList } from './SessionsGroupedList';
