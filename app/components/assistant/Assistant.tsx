@@ -1,20 +1,25 @@
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChargingSessionRecord } from '../../data/data-types';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { useAssistantPanelExit } from '../../hooks/useAssistantPanelExit';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
+import type { ClientAssistantArea } from '../../types/assistant-types';
 import { AssistantButton } from './AssistantButton';
 import { AssistantPanel } from './AssistantPanel';
 
 type AssistantProps = {
-  // The sessions the list is showing, which are the only ones the assistant may change
-  sessionsInView: ChargingSessionRecord[];
+  // Built by the page from its own data
+  area: ClientAssistantArea;
 };
 
 export function Assistant(props: AssistantProps) {
-  const { isOpen, isDisabled, send } = useAssistantContext();
+  const { isOpen, isDisabled, send, activate } = useAssistantContext();
   const { preferences } = useUserPreferences();
   const { isPanelShown, isExiting, finishExit } = useAssistantPanelExit(isOpen);
+
+  useEffect(() => {
+    activate(props.area.area);
+  }, [activate, props.area.area]);
 
   // Turned off by the user in Settings, or by the server's kill switch until reload
   if (!preferences.assistantIsEnabled || isDisabled) {
@@ -27,7 +32,7 @@ export function Assistant(props: AssistantProps) {
       <AssistantPanel
         isExiting={isExiting}
         onExited={finishExit}
-        onSend={(msg) => send(msg, props.sessionsInView)}
+        onSend={(msg) => send(msg, props.area)}
       />,
       document.body
     );

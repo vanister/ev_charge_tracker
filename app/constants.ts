@@ -1,6 +1,7 @@
 import type { IconName, LocationColorOption, PageFilterConfig } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
 import type { ErrorCode } from '../shared/assistant-tools';
+import type { AssistantArea } from '../shared/assistant-types';
 
 // Storage keys
 export const THEME_STORAGE_KEY = 'ev-charge-tracker-theme';
@@ -152,6 +153,18 @@ export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
   rate_limited: 'Too many messages. Try again in a minute.',
   quota_exhausted: 'The assistant is resting until the daily reset.'
 };
+
+export const ASSISTANT_EMPTY_STATES: Record<AssistantArea, { intro: string; examples: string[] }> =
+  {
+    sessions: {
+      intro: 'I can add a charging session, or change one shown in your sessions list.',
+      examples: ['Charged 30 kWh at home last night', 'Make the Nov 14 session 40 kWh']
+    },
+    dashboard: {
+      intro: 'I can answer questions about the charging your dashboard filters show.',
+      examples: ['How much did I spend at each location?', "What's my cost per mile?"]
+    }
+  };
 
 export const ASSISTANT_THINKING_INTERVAL_MS = 2500;
 

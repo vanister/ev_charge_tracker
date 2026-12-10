@@ -1,9 +1,15 @@
 import { createContext } from 'react';
-import type { ChargingSessionRecord } from '../data/data-types';
-import type { AssistantMessage, AssistantPanelSize } from '../types/assistant-types';
+import type { AssistantArea } from '../../shared/assistant-types';
+import type {
+  AssistantMessage,
+  AssistantPanelSize,
+  ClientAssistantArea
+} from '../types/assistant-types';
 
 export type AssistantContextValue = {
+  // The active area's messages
   messages: AssistantMessage[];
+  activeArea: AssistantArea;
   isOpen: boolean;
   panelSize: AssistantPanelSize;
   isSending: boolean;
@@ -12,7 +18,8 @@ export type AssistantContextValue = {
   close: () => void;
   togglePanelSize: () => void;
   newConversation: () => void;
-  send: (msg: string, sessionsInView: ChargingSessionRecord[]) => Promise<void>;
+  activate: (area: AssistantArea) => void;
+  send: (msg: string, area: ClientAssistantArea) => Promise<void>;
   approve: (messageId: string) => Promise<void>;
   discard: (messageId: string) => void;
 };

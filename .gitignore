@@ -34,3 +34,6 @@ evals/baselines/
 !.dev.vars.example
 .env*
 !.env.example
+
+test-results/
+playwright-report/
