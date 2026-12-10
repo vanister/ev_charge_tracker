@@ -1,6 +1,6 @@
 # Worker (assistant API)
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 `worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`. Under `worker/assistant/`, `assistantEndpoint.ts` is the HTTP edge of the request path below, `runAssistant.ts` runs the assistant's turn, `buildPrompt.ts` builds the model messages, `assistantResponses.ts` turns model output into an `AssistantResponse`, and `jsonUtils.ts` parses JSON into a `Result`. `worker/assistant/gate/assistantGate.ts` holds the kill switch and rate limit.
 

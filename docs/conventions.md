@@ -1,8 +1,8 @@
 # Conventions
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
-[AGENTS.md](../../AGENTS.md) holds the coding rules; this covers where things go and how a new feature fits in.
+[AGENTS.md](../AGENTS.md) holds the coding rules; this covers where things go and how a new feature fits in.
 
 ## File Organization Conventions
 

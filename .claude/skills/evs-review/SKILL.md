@@ -13,7 +13,7 @@ Review the changes before signing off. The rules live in [AGENTS.md](../../../AG
 ## Checks
 
 - Every rule in AGENTS.md, applied to each changed file
-- The rules in the `docs/architecture/` doc for each area the changes touch, such as `worker.md` for logging, secrets, prompt versions and `shared/` imports
+- The rules in the `docs/` doc for each area the changes touch, such as `worker.md` for logging, secrets, prompt versions and `shared/` imports
 - Logic is correct and handles edge cases, with no unhandled promise rejections or missing error states
 - No unused variables, imports or dead code
 - Changed behavior has tests in `tests/`, mirroring the source path

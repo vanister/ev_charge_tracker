@@ -1,6 +1,6 @@
 # Data
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 ## Database (Dexie v4, IndexedDB)
 

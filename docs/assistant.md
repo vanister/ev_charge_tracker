@@ -1,6 +1,6 @@
 # Assistant (client)
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 The Worker side is in [worker.md](./worker.md). Design decisions and lessons are at the end of this doc.
 

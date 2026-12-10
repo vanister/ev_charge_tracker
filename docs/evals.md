@@ -1,6 +1,6 @@
 # Evals (assistant)
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 `evals/` is a manual harness that runs the assistant's real turn (`runAssistant`) against the real model on Workers AI, scores what comes back, and reports tokens and neurons. It is not part of `npm test` or CI: every run spends the Workers AI daily allowance that production shares (10,000 neurons on the free plan), so it runs by hand only.
 
