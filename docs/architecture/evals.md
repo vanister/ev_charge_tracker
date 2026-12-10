@@ -66,7 +66,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 | `sessions` | 5 | Creates, cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card |
 | `dashboard` | 18 | Metric picks, `groupBy` and `sort`, a named location answered by `groupBy`, a follow-up after an answer, "just tell me" still calling the tool, and text replies for out-of-filter, why, prediction, metric meaning, current filter and off-topic questions |
 
-The dashboard suite scores only the model's tool call and replies; the app's answer math gets unit tests, so a math bug never looks like a model failure. At k = 3 its worst-case estimate is about 1,100 neurons, over the 1,000 cap, so a full run is refused unless forced; real runs cost about half that.
+The dashboard suite scores only the model's tool call and replies; the app's answer math gets unit tests, so a math bug never looks like a model failure (evals that also ran the resolver and checked the card were rejected for that reason). The dashboard area has no client yet, so this suite is what proves its prompt and tool contract, and it should pass at k = 3, along with the sessions suite as a regression check, before the Dashboard UI is built on it. At k = 3 its worst-case estimate is about 1,100 neurons, over the 1,000 cap, so a full run is refused unless forced; real runs cost about half that.
 
 ## The core stays wrappable
 
