@@ -19,7 +19,7 @@ export type AssistantContextValue = {
   togglePanelSize: () => void;
   newConversation: () => void;
   activate: (area: AssistantArea) => void;
-  send: (msg: string, area: ClientAssistantArea) => Promise<void>;
+  send: (msg: string, assistantArea: ClientAssistantArea) => Promise<void>;
   approve: (messageId: string) => Promise<void>;
   discard: (messageId: string) => void;
 };

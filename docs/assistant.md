@@ -28,7 +28,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 
 | Component             | Role                                                                                    |
 |-----------------------|-----------------------------------------------------------------------------------------|
-| `Assistant`           | `area` prop (the page's `ClientAssistantArea`); nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
+| `Assistant`           | `assistantArea` prop (the page's `ClientAssistantArea`); nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
 | `AssistantButton`     | Fixed sparkles button above the tab bar, at the right edge of the `max-w-2xl` content column like the panel |
 | `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open, down on close, and eases between heights (all skipped with reduced motion); `useAssistantPanelExit` keeps it mounted and inert until the slide down ends, then the button returns; New conversation on the left, expand or shrink and close on the right; Escape closes it (`useEscapeKey`) |
 | `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
@@ -50,7 +50,7 @@ toHistory(messages): Turn[]                            // answered user messages
 createFailedReply(): AssistantReply                    // the default notice when a send fails
 toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
 
-// app/utilities/assistantClient.ts
+// app/clients/assistantClient.ts
 postAssistantMessage(request, fetchFn?): Promise<Result<AssistantResponse>>
 ```
 

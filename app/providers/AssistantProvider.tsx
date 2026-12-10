@@ -20,8 +20,7 @@ type AssistantState = {
   activeArea: AssistantArea;
   isOpen: boolean;
   panelSize: AssistantPanelSize;
-  // Per area, so a reply in flight on one page never locks another page's input
-  sending: Record<AssistantArea, boolean>;
+  isSending: boolean;
   // A disabled assistant stays hidden until the page reloads, so this is never stored
   isDisabled: boolean;
 };
@@ -31,7 +30,7 @@ const INITIAL_STATE: AssistantState = {
   activeArea: 'sessions',
   isOpen: false,
   panelSize: 'half',
-  sending: { sessions: false, dashboard: false },
+  isSending: false,
   isDisabled: false
 };
 
@@ -41,48 +40,46 @@ export function AssistantProvider(props: AssistantProviderProps) {
   // Bumped per area on a new conversation, so a reply to the old one is dropped
   const conversationRef = useRef<Record<AssistantArea, number>>({ sessions: 0, dashboard: 0 });
   // Guards a double send in the same render, before isSending reaches the closure
-  const isSendingRef = useRef<Record<AssistantArea, boolean>>({
-    sessions: false,
-    dashboard: false
-  });
+  const isSendingRef = useRef(false);
   const saveSession = useSaveAssistantSession();
 
   const send = useCallback(
-    async (msg: string, area: ClientAssistantArea) => {
+    async (msg: string, assistantArea: ClientAssistantArea) => {
+      const { area, requestReply } = assistantArea;
       const message = msg.trim();
 
-      if (isSendingRef.current[area.area] || !message || message.length > MAX_MESSAGE_CHARS) {
+      if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
         return;
       }
 
-      const conversation = conversationRef.current[area.area];
-      const history = toHistory(state.conversations[area.area]);
-      isSendingRef.current[area.area] = true;
+      const conversation = conversationRef.current[area];
+      const history = toHistory(state.conversations[area]);
+      isSendingRef.current = true;
 
       setState((draft) => {
-        draft.sending[area.area] = true;
-        draft.conversations[area.area].push(createMessage('user', message));
+        draft.isSending = true;
+        draft.conversations[area].push(createMessage('user', message));
       });
 
       // An unexpected throw still ends the send with a notice, so the input never stays locked
-      const reply = await area.requestReply(message, history).catch((error) => {
+      const reply = await requestReply(message, history).catch((error) => {
         console.error('Assistant send failed:', error);
         return createFailedReply();
       });
 
-      if (conversation !== conversationRef.current[area.area]) {
+      if (conversation !== conversationRef.current[area]) {
         return;
       }
 
-      isSendingRef.current[area.area] = false;
+      isSendingRef.current = false;
 
       setState((draft) => {
-        draft.sending[area.area] = false;
+        draft.isSending = false;
         draft.isDisabled = draft.isDisabled || reply.isDisabled;
 
         // One pending card at a time, so a revised proposal cannot be approved alongside the one it revises
         if (reply.message?.card) {
-          draft.conversations[area.area]
+          draft.conversations[area]
             .filter((earlier) => earlier.cardState === 'pending')
             .forEach((earlier) => {
               earlier.cardState = 'replaced';
@@ -90,7 +87,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
         }
 
         if (reply.message) {
-          draft.conversations[area.area].push(reply.message);
+          draft.conversations[area].push(reply.message);
         }
       });
     },
@@ -148,11 +145,11 @@ export function AssistantProvider(props: AssistantProviderProps) {
     const { activeArea } = state;
 
     conversationRef.current[activeArea] += 1;
-    isSendingRef.current[activeArea] = false;
+    isSendingRef.current = false;
 
     setState((draft) => {
       draft.conversations[activeArea] = [];
-      draft.sending[activeArea] = false;
+      draft.isSending = false;
     });
   }, [state, setState]);
 
@@ -196,7 +193,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       activeArea: state.activeArea,
       isOpen: state.isOpen,
       panelSize: state.panelSize,
-      isSending: state.sending[state.activeArea],
+      isSending: state.isSending,
       isDisabled: state.isDisabled,
       open,
       close,

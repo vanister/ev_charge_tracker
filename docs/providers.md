@@ -4,17 +4,23 @@
 
 Providers wrap the app in a specific order. New providers must slot into this hierarchy correctly.
 
-```
-ErrorBoundary
-└── DatabaseProvider                                      Dexie db instance
-    └── ThemeProvider                                     light, dark or system theme
-        └── AppInitializationProvider                     seeds defaults, loads config
-            └── RouterProvider
-                └── App
-                    └── ToastProvider                     toast notifications
-                        └── VehiclesAndLocationsProvider  vehicles and locations, live
-                            └── AssistantProvider         assistant state for every route, above Layout
-                                └── Outlet
+```tsx
+<ErrorBoundary>
+  <DatabaseProvider>
+    // Dexie db instance
+    <ThemeProvider>
+      // light, dark or system theme
+      <AppInitializationProvider>
+        // seeds defaults, loads config
+        <RouterProvider>
+          <App>
+            <ToastProvider>
+              // toast notifications
+              <VehiclesAndLocationsProvider>
+                // vehicles and locations, live
+                <AssistantProvider>
+                  // assistant state for every route, above Layout
+                  <Outlet>
 ```
 
 `VehiclesAndLocationsProvider` subscribes once to a Dexie `liveQuery` over vehicles and locations (`observeVehiclesAndLocations` in `app/data/liveQueries.ts`) and renders `FullscreenLoader` until the first read, so pages can build their initial state straight from the lists. Saves anywhere show up on every page without a reload.

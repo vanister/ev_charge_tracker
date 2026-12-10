@@ -47,7 +47,7 @@ export function SessionsList() {
           onAddSession={handleAddSession}
           onClearFilters={list.clearFilters}
         />
-        <Assistant area={assistantArea} />
+        <Assistant assistantArea={assistantArea} />
       </div>
     );
   }
@@ -74,7 +74,7 @@ export function SessionsList() {
           />
         )}
       </div>
-      <Assistant area={assistantArea} />
+      <Assistant assistantArea={assistantArea} />
     </div>
   );
 }

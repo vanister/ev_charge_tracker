@@ -14,7 +14,7 @@ import type {
   AssistantReply,
   ClientAssistantArea
 } from '../../types/assistant-types';
-import { postAssistantMessage } from '../../utilities/assistantClient';
+import { postAssistantMessage } from '../../clients/assistantClient';
 import { useSettings } from '../../hooks/useSettings';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 

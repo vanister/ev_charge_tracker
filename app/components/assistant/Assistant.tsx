@@ -9,18 +9,19 @@ import { AssistantPanel } from './AssistantPanel';
 
 type AssistantProps = {
   // Built by the page from its own data
-  area: ClientAssistantArea;
+  assistantArea: ClientAssistantArea;
 };
 
 export function Assistant(props: AssistantProps) {
   const { isOpen, isDisabled, send, activate } = useAssistantContext();
   const { preferences } = useUserPreferences();
+  const { area } = props.assistantArea;
   const { isPanelShown, isExiting, finishExit } = useAssistantPanelExit(isOpen);
 
   // Before paint, so the previous page's conversation never shows on this page
   useLayoutEffect(() => {
-    activate(props.area.area);
-  }, [activate, props.area.area]);
+    activate(area);
+  }, [activate, area]);
 
   // Turned off by the user in Settings, or by the server's kill switch until reload
   if (!preferences.assistantIsEnabled || isDisabled) {
@@ -33,7 +34,7 @@ export function Assistant(props: AssistantProps) {
       <AssistantPanel
         isExiting={isExiting}
         onExited={finishExit}
-        onSend={(msg) => send(msg, props.area)}
+        onSend={(msg) => send(msg, props.assistantArea)}
       />,
       document.body
     );
