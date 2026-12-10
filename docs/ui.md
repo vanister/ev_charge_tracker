@@ -1,6 +1,6 @@
 # UI
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 ## Routing Structure
 

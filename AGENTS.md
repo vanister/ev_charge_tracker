@@ -7,7 +7,7 @@
 
 - `app/` — application source code
 - `tests/` — Vitest unit tests (mirrors `app/` structure)
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — index of the architecture docs in `docs/architecture/` (providers, data, UI, assistant, Worker, conventions); read the one for the area you're changing before working across features or touching shared code
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — index of the architecture docs in `docs/` (providers, data, UI, assistant, Worker, conventions); read the one for the area you're changing before working across features or touching shared code
 
 ## Universal Rules
 
@@ -94,7 +94,7 @@
 - Toasts via `useToast().showToast()` for mutation feedback
 - Detail pages handle both create and edit — `:id` param presence determines mode
 - Run `npm run build` after major changes to verify no build errors
-- After implementation of a feature or major refactor, update the doc in `docs/architecture/` that covers it, and the date in `ARCHITECTURE.md`
+- After implementation of a feature or major refactor, update the doc in `docs/` that covers it, and the date in `ARCHITECTURE.md`
 
 ### Versioning
 
@@ -126,11 +126,11 @@
 - For big features or large breaking changes, on the user's confirmation, produce two documents:
   - The concise, high-level design doc
   - A phase-numbered checklist of tasks to implement the design
-- Keep design docs and task lists out of the repo: `docs/` holds only `docs/architecture/`, the docs for built code
+- Keep design docs and task lists out of the repo: `docs/` holds only the architecture docs for built code
 - Start every design doc with a status line under its title: `**Status:** Draft`, `Accepted`, `Built` or `Superseded`
   - Draft: still being worked out; Accepted: agreed, not yet built
-  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/architecture/` doc that covers the code
+  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/` doc that covers the code
   - Superseded: link the doc that replaced it
-- Docs in `docs/architecture/` are the source of truth for current code; design docs are historical plans and may name old paths
+- Docs in `docs/` are the source of truth for current code; design docs are historical plans and may name old paths
 - Delete abandoned plans instead of keeping them
 - PR comment fixes and small refactors need no design doc or task list: agree on the changes, then make them

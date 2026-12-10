@@ -1,6 +1,6 @@
 # Providers
 
-[← Architecture index](../../ARCHITECTURE.md)
+[← Architecture index](../ARCHITECTURE.md)
 
 Providers wrap the app in a specific order. New providers must slot into this hierarchy correctly.
 
