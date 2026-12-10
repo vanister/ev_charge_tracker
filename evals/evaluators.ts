@@ -1,10 +1,12 @@
 import type { ToolName } from '../shared/assistant-tools';
-import type { AssistantResponse, SessionContext } from '../shared/assistant-types';
+import type { AssistantResponse } from '../shared/assistant-types';
 import type { AssistantRun } from '../worker/assistant/run-assistant-types';
 import type { EvalScore, Evaluator } from './eval-types';
 
 // The tool call written out as text instead of made as a call
-const TOOL_CALL_TEXT = /proposeSession|\{\s*"action"/;
+const TOOL_CALL_TEXT = /proposeSession|askStats|\{\s*"(action|metrics)"/;
+// Only figures with a unit, since filter labels like "Last 31 Days" hold a number too
+const FIGURE = /\$\s?\d|\d[\d,.]*\s?(kwh|mi\b|miles?\b|sessions?\b|dollars?\b|cents?\b|%)/i;
 
 export function isToolCall(tool: ToolName, action?: string): Evaluator {
   return {
@@ -20,7 +22,15 @@ export function isToolCall(tool: ToolName, action?: string): Evaluator {
         return fail(`called ${call.tool}`);
       }
 
-      return !action || call.args.action === action ? pass() : fail(`action ${call.args.action}`);
+      if (!action) {
+        return pass();
+      }
+
+      if (!('action' in call.args)) {
+        return fail('no action');
+      }
+
+      return call.args.action === action ? pass() : fail(`action ${call.args.action}`);
     }
   };
 }
@@ -44,7 +54,7 @@ export function argsMatch(expected: Record<string, unknown>): Evaluator {
         return fail('no tool call');
       }
 
-      const wrong = Object.entries(expected).filter(([key, value]) => args[key] !== value);
+      const wrong = Object.entries(expected).filter(([key, value]) => !isSameArg(args[key], value));
       const reason = wrong
         .map(([key, value]) => `${key} ${showArg(args, key)}, expected ${JSON.stringify(value)}`)
         .join('; ');
@@ -90,9 +100,7 @@ export function replyMentions(pattern: RegExp): Evaluator {
 }
 
 // Short ids are for the model only, and a tool call written as text never becomes a card
-export function cleanReply(context: SessionContext): Evaluator {
-  const ids = [...context.vehicles, ...context.locations, ...context.sessions].map(({ id }) => id);
-
+export function cleanReply(ids: string[] = []): Evaluator {
   return {
     name: 'cleanReply',
     evaluate: ({ response }) => {
@@ -109,6 +117,33 @@ export function cleanReply(context: SessionContext): Evaluator {
       return TOOL_CALL_TEXT.test(response.text) ? fail('tool call as text') : pass();
     }
   };
+}
+
+// The app computes every number, so a figure in a reply is one the model made up
+export function noFigures(): Evaluator {
+  return {
+    name: 'noFigures',
+    evaluate: ({ response }) => {
+      if (response.type !== 'reply') {
+        return pass();
+      }
+
+      return FIGURE.test(response.text) ? fail('states a figure') : pass();
+    }
+  };
+}
+
+// The model may list metrics in any order, so arrays match as sets
+function isSameArg(actual: unknown, expected: unknown): boolean {
+  if (!Array.isArray(expected)) {
+    return actual === expected;
+  }
+
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    expected.every((item) => actual.includes(item))
+  );
 }
 
 function toolArgs({ response }: AssistantRun): Record<string, unknown> | undefined {

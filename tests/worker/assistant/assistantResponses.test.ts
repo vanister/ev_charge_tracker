@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toAssistantResponse } from '../../../worker/assistant/assistantResponses';
+import { DASHBOARD_TOOLS } from '../../../worker/assistant/tools/dashboardTools';
 import { SESSION_TOOLS } from '../../../worker/assistant/tools/sessionTools';
 
 const TOOLS = SESSION_TOOLS;
@@ -60,6 +61,30 @@ describe('toAssistantResponse', () => {
     };
 
     expect(toAssistantResponse(output, [])).toEqual({ type: 'error', code: 'model_error' });
+  });
+
+  it('turns an askStats call into a tool_call response for the dashboard tools', () => {
+    const output = {
+      text: '',
+      toolCalls: [{ name: 'askStats', rawArgs: '{"metrics":["totalCost"],"groupBy":"location"}' }]
+    };
+
+    expect(toAssistantResponse(output, DASHBOARD_TOOLS)).toEqual({
+      type: 'tool_call',
+      call: { tool: 'askStats', args: { metrics: ['totalCost'], groupBy: 'location' } }
+    });
+  });
+
+  it('rejects an askStats call made to the sessions tools', () => {
+    const output = {
+      text: '',
+      toolCalls: [{ name: 'askStats', rawArgs: '{"metrics":["totalCost"],"groupBy":"location"}' }]
+    };
+
+    expect(toAssistantResponse(output, SESSION_TOOLS)).toEqual({
+      type: 'error',
+      code: 'model_error'
+    });
   });
 
   it('returns a model error for empty output, an unknown tool or unusable arguments', () => {

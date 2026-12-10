@@ -1,7 +1,7 @@
 import type {
-  AssistantRequest,
   AssistantResponse,
   SessionContext,
+  SessionsRequest,
   Turn
 } from '../../shared/assistant-types';
 import {
@@ -41,7 +41,7 @@ export function buildAssistantRequest(
   message: string,
   history: Turn[],
   context: SessionContext
-): AssistantRequest {
+): SessionsRequest {
   return { area: 'sessions', message, history, context };
 }
 

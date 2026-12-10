@@ -21,6 +21,17 @@ export const MAX_CONTEXT_SESSIONS = 30;
 export const MAX_NAME_CHARS = 100;
 export const MAX_NOTES_CHARS = 200;
 export const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+export const METRICS = [
+  'totalCost',
+  'totalEnergy',
+  'sessionCount',
+  'avgRate',
+  'avgCostPerSession',
+  'totalMiles',
+  'efficiency',
+  'costPerMile',
+  'gasSavings'
+] as const;
 
 export const errorCodeSchema = z.enum([
   'invalid_request',
@@ -51,9 +62,17 @@ export const proposeSessionArgsSchema = z.object({
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
+// Not strict, like proposeSessionArgsSchema, so a field the model invents is dropped
+export const askStatsArgsSchema = z.object({
+  metrics: z.array(z.enum(METRICS)).min(1).max(3),
+  groupBy: z.enum(['location', 'vehicle', 'month']).optional(),
+  sort: z.enum(['highest', 'lowest']).optional()
+});
+
 // Every tool any area offers, so a tool call's arguments are typed by the tool that made it
 export const toolCallSchema = z.discriminatedUnion('tool', [
-  z.object({ tool: z.literal('proposeSession'), args: proposeSessionArgsSchema })
+  z.object({ tool: z.literal('proposeSession'), args: proposeSessionArgsSchema }),
+  z.object({ tool: z.literal('askStats'), args: askStatsArgsSchema })
 ]);
 
 const refSchema = z.strictObject({
@@ -87,19 +106,45 @@ const turnSchema = z.union([
   })
 ]);
 
-export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.strictObject({
-  area: z.literal('sessions'),
-  message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
-  history: z.array(turnSchema).max(MAX_HISTORY_TURNS),
-  context: z.strictObject({
-    now: localDateTimeSchema,
-    timeZone: z.string().max(64),
-    vehicles: z.array(refSchema).max(MAX_REFS),
-    locations: z.array(refSchema).max(MAX_REFS),
-    sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS),
-    hasMoreSessions: z.boolean()
-  })
+const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE_CHARS);
+const historySchema = z.array(turnSchema).max(MAX_HISTORY_TURNS);
+
+const sessionContextSchema = z.strictObject({
+  now: localDateTimeSchema,
+  timeZone: z.string().max(64),
+  vehicles: z.array(refSchema).max(MAX_REFS),
+  locations: z.array(refSchema).max(MAX_REFS),
+  sessions: z.array(contextSessionSchema).max(MAX_CONTEXT_SESSIONS),
+  hasMoreSessions: z.boolean()
 });
+
+const dashboardContextSchema = z.strictObject({
+  now: localDateTimeSchema,
+  timeZone: z.string().max(64),
+  filter: z.strictObject({
+    range: z.string().max(MAX_NAME_CHARS),
+    vehicle: z.string().max(MAX_NAME_CHARS).nullable(),
+    location: z.string().max(MAX_NAME_CHARS).nullable()
+  }),
+  vehicles: z.array(z.string().max(MAX_NAME_CHARS)).max(MAX_REFS),
+  locations: z.array(z.string().max(MAX_NAME_CHARS)).max(MAX_REFS)
+});
+
+// Each area has its own context, so a request with another area's context is rejected
+export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.discriminatedUnion('area', [
+  z.strictObject({
+    area: z.literal('sessions'),
+    message: messageSchema,
+    history: historySchema,
+    context: sessionContextSchema
+  }),
+  z.strictObject({
+    area: z.literal('dashboard'),
+    message: messageSchema,
+    history: historySchema,
+    context: dashboardContextSchema
+  })
+]);
 
 // The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
 export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
@@ -109,6 +154,8 @@ export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discrimin
 ]);
 
 export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;
+export type AskStatsArgs = z.infer<typeof askStatsArgsSchema>;
+export type Metric = (typeof METRICS)[number];
 export type ToolCall = z.infer<typeof toolCallSchema>;
 export type ToolName = ToolCall['tool'];
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

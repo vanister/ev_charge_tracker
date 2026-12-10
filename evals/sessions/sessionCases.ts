@@ -1,4 +1,4 @@
-import type { AssistantRequest } from '../../shared/assistant-types';
+import type { SessionsRequest } from '../../shared/assistant-types';
 import type { EvalCase, Evaluator } from '../eval-types';
 import { argsMatch, argsOmit, cleanReply, isToolCall } from '../evaluators';
 import { buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
@@ -69,8 +69,11 @@ export const SESSION_CASES: EvalCase[] = [
 function sessionCase(
   id: string,
   description: string,
-  request: AssistantRequest,
+  request: SessionsRequest,
   evaluators: Evaluator[]
 ): EvalCase {
-  return { id, description, request, evaluators: [...evaluators, cleanReply(request.context)] };
+  const { vehicles, locations, sessions } = request.context;
+  const ids = [...vehicles, ...locations, ...sessions].map(({ id }) => id);
+
+  return { id, description, request, evaluators: [...evaluators, cleanReply(ids)] };
 }

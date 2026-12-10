@@ -1,5 +1,5 @@
 import type { ProposeSessionArgs } from '../../shared/assistant-tools';
-import type { AssistantRequest } from '../../shared/assistant-types';
+import type { SessionsRequest } from '../../shared/assistant-types';
 import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
 import { DEFAULT_LOCATIONS } from '../../app/data/constants';
 import type {
@@ -90,7 +90,7 @@ export const SHORT_IDS = {
   workSession: toShortId(SESSIONS[1].id)
 };
 
-export function buildRequest(message: string, history: AssistantMessage[] = []): AssistantRequest {
+export function buildRequest(message: string, history: AssistantMessage[] = []): SessionsRequest {
   return buildAssistantRequest(
     message,
     toHistory(history),

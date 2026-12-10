@@ -43,13 +43,30 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 - `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
 - Every trial's `passed` is in the report, so pass@k and pass^k can be worked out later.
 
-Evaluators (`evaluators.ts`) are small factories: `isToolCall(tool, action?)`, `isReply()`, `argsMatch(expected)` (the fraction of expected fields that match), `argsOmit(keys)` (the fraction of fields correctly left out), `replyMentions(pattern)` and `cleanReply(context)`, which every case gets and which fails a reply that shows a short id or writes a tool call as text.
+Evaluators (`evaluators.ts`) are small factories that work for any area:
+
+- `isToolCall(tool, action?)`: checks `action` only when one is given, and fails with `no action` when the call has none, since only `proposeSession` takes one.
+- `isReply()` and `replyMentions(pattern)`.
+- `argsMatch(expected)`: the fraction of expected fields that match. An array matches as a set (same length, every expected item, any order), since the model may list `askStats` metrics in any order.
+- `argsOmit(keys)`: the fraction of fields correctly left out.
+- `cleanReply(ids = [])`: every case gets it. It fails a reply that shows one of the given short ids or writes a tool call (`proposeSession`, `askStats`, or JSON starting with `action` or `metrics`) as text. The sessions suite passes its context's ids; the dashboard sends no ids, so it passes none.
+- `noFigures()`: every dashboard case gets it. It fails a text reply that states a figure with a unit (money, kWh, miles, sessions, dollars, cents or a percentage), since the app computes every number. A bare number passes, so filter labels such as "Last 31 Days" can be read back.
 
 ## Adding a case or a suite
 
 - **Case:** add an entry to the suite's cases file, such as `evals/sessions/sessionCases.ts`. Build the request with the suite's fixtures, never by hand, so it matches what the app sends.
 - **Suite:** add `evals/<area>/` with fixtures and a cases file, and one entry in `evals/suites.ts`.
-- **Fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30), and build requests and card history with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30), and build requests and card history with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+- **Dashboard fixtures** (`evals/dashboard/dashboardFixtures.ts`) are written out by hand and typed by `DashboardContext`: the same `NOW`, 2 vehicles, the 4 default location names and a `Last 31 Days` filter with all vehicles and locations. `buildRequest(message, { filter, history })` overrides parts of the filter. `withAnswer(userText, args, title)` builds the history the app must send after an answer card: the user turn, the `askStats` call, a tool result of "The app showed the answer to the user." and the card's title as text, never the numbers. Real user data only becomes a fixture as a redacted copy.
+
+## Suites
+
+| Suite | Cases | What it covers |
+|---|---|---|
+| `sessions` | 5 | Creates, cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card |
+| `dashboard` | 18 | Metric picks, `groupBy` and `sort`, a named location answered by `groupBy`, a follow-up after an answer, "just tell me" still calling the tool, and text replies for out-of-filter, why, prediction, metric meaning, current filter and off-topic questions |
+
+The dashboard suite scores only the model's tool call and replies; the app's answer math gets unit tests, so a math bug never looks like a model failure. At k = 3 its worst-case estimate is about 1,100 neurons, over the 1,000 cap, so a full run is refused unless forced; real runs cost about half that.
 
 ## The core stays wrappable
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import {
+  askStatsArgsSchema,
   assistantRequestSchema,
   assistantResponseSchema,
   proposeSessionArgsSchema
@@ -15,6 +16,14 @@ const CONTEXT = {
   hasMoreSessions: false
 };
 const REQUEST = { area: 'sessions', message: 'hi', history: [], context: CONTEXT };
+const DASHBOARD_CONTEXT = {
+  now: '2026-11-28T09:30',
+  timeZone: 'America/Chicago',
+  filter: { range: 'Last 31 Days', vehicle: null, location: 'Home' },
+  vehicles: ['Daily Driver'],
+  locations: ['Home', 'Work']
+};
+const DASHBOARD_REQUEST = { ...REQUEST, area: 'dashboard', context: DASHBOARD_CONTEXT };
 
 describe('assistant tools schemas', () => {
   it('converts the propose args schema to an object JSON schema', () => {
@@ -108,5 +117,24 @@ describe('assistant tools schemas', () => {
         call: { tool: 'deleteEverything', args: {} }
       }).success
     ).toBe(false);
+  });
+
+  it("parses a dashboard request and rejects another area's context", () => {
+    expect(assistantRequestSchema.safeParse(DASHBOARD_REQUEST).success).toBe(true);
+    expect(
+      assistantRequestSchema.safeParse({ ...DASHBOARD_REQUEST, context: CONTEXT }).success
+    ).toBe(false);
+    expect(
+      assistantRequestSchema.safeParse({ ...REQUEST, context: DASHBOARD_CONTEXT }).success
+    ).toBe(false);
+  });
+
+  it('takes one to three known metrics for askStats', () => {
+    const accepts = (metrics: unknown[]) => askStatsArgsSchema.safeParse({ metrics }).success;
+
+    expect(accepts(['totalCost', 'totalEnergy'])).toBe(true);
+    expect(accepts([])).toBe(false);
+    expect(accepts(['totalCost', 'totalEnergy', 'sessionCount', 'avgRate'])).toBe(false);
+    expect(accepts(['fuelUsed'])).toBe(false);
   });
 });
