@@ -3,6 +3,7 @@ import { Assistant } from '../../components/assistant/Assistant';
 import { FilterPanel } from '../../components/FilterPanel';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { usePageConfig } from '../../hooks/usePageConfig';
+import { useSessionsAssistantArea } from './useSessionsAssistantArea';
 import { useToast } from '../../hooks/useToast';
 import { SessionsEmptyState } from './SessionsEmptyState';
 import { SessionsGroupedList } from './SessionsGroupedList';
@@ -15,6 +16,7 @@ export function SessionsList() {
   const { prefs: dateTimePrefs } = useDateTimeFormat();
   const { showToast } = useToast();
   const list = useSessionsList();
+  const assistantArea = useSessionsAssistantArea(list.sessions);
 
   const handleAddSession = () => {
     navigate('/sessions/add');
@@ -45,7 +47,7 @@ export function SessionsList() {
           onAddSession={handleAddSession}
           onClearFilters={list.clearFilters}
         />
-        <Assistant sessionsInView={list.sessions} />
+        <Assistant assistantArea={assistantArea} />
       </div>
     );
   }
@@ -72,7 +74,7 @@ export function SessionsList() {
           />
         )}
       </div>
-      <Assistant sessionsInView={list.sessions} />
+      <Assistant assistantArea={assistantArea} />
     </div>
   );
 }

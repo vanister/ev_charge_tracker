@@ -1,4 +1,5 @@
 import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import type { AssistantArea, Turn } from '../../shared/assistant-types';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type { UserPreferences } from './preference-types';
 import type { DateTimeFormatPrefs } from './shared-types';
@@ -52,4 +53,11 @@ export type AssistantData = {
   // The gas price a new session starts with, as on the session form
   defaultGasPriceCents: number;
   dateTimePrefs?: DateTimeFormatPrefs;
+};
+
+// A page's assistant setup, built from the page's own data
+export type ClientAssistantArea = {
+  area: AssistantArea;
+  // Builds the request from the page's data, posts it and resolves any tool call
+  requestReply: (message: string, history: Turn[]) => Promise<AssistantReply>;
 };

@@ -7,29 +7,31 @@
 ## File Organization Conventions
 
 ```
-shared/               ← assistant types, tool schemas and Result, imported by both the Worker and the client
-worker/               ← Cloudflare Worker: index.ts entry, worker-types.ts (Env only), assistant/ (endpoint, runAssistant, config, area registry and types, prompts, LLM client, gate/, tools/ with one file per area)
-evals/                ← manual assistant evals against the real model (npm run eval, npm run eval:report): core, sessions/ suite (results/ and baselines/ are local only)
-tests/                ← Vitest tests, mirroring app/, worker/ and shared/ (worker tests are type-checked by tsconfig.worker.json)
+shared/               ← types, tool schemas and Result, used by Worker and client
+worker/               ← Cloudflare Worker: entry, assistant endpoint, prompts, tools
+evals/                ← manual assistant evals against the real model
+e2e/                  ← Playwright checks with the assistant API mocked (npm run e2e)
+tests/                ← Vitest tests, mirroring app/, worker/ and shared/
 app/
 ├── components/       ← shared, reusable UI components
-│   └── assistant/    ← floating assistant button, panel, transcript, messages, input, approval card
+│   └── assistant/    ← assistant button, panel, transcript, approval card
 ├── contexts/         ← React.createContext definitions only
 ├── providers/        ← context provider components
 ├── hooks/            ← custom hooks (data access + UI behavior)
 ├── data/             ← Dexie db, schemas, constants, data-types
 ├── types/            ← shared types used across features
 ├── helpers/          ← domain logic (session grouping, stats, charts)
-├── utilities/        ← pure utility functions (dates, formatting, backup, theme, notifications)
+├── clients/          ← network clients (assistant API)
+├── utilities/        ← pure functions (dates, formatting, backup, theme)
 ├── pages/
 │   ├── layout/       ← app shell (header, bottom tab bar, page transition)
-│   ├── dashboard/    ← stats, charts, recent sessions, gas comparison, maintenance summary
-│   ├── sessions/     ← session list (state in useSessionsList), details/form, date grouping
+│   ├── dashboard/    ← stats, charts, recent sessions, gas comparison
+│   ├── sessions/     ← session list, details/form, date grouping
 │   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
-│   ├── settings/     ← settings, locations, backup, theme, gas comparison, notifications, assistant opt-out
+│   ├── settings/     ← settings, locations, backup, theme, assistant opt-out
 │   │   └── vehicles/ ← vehicles settings section, details/form
 │   └── onboarding/   ← 4-step wizard
-├── App.tsx           ← root component (init check, then Toast, VehiclesAndLocations and Assistant providers)
+├── App.tsx           ← root component (init check, then providers)
 ├── main.tsx          ← entry point (provider hierarchy)
 ├── router.tsx        ← route definitions
 ├── constants.ts      ← app-wide constants

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AssistantRequest } from '../../shared/assistant-types';
-import { postAssistantMessage } from '../../app/utilities/assistantClient';
+import { postAssistantMessage } from '../../app/clients/assistantClient';
 
 const REQUEST: AssistantRequest = {
   area: 'sessions',

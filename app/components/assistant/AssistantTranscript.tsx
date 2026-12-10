@@ -5,7 +5,7 @@ import { AssistantMessage } from './AssistantMessage';
 import { AssistantThinking } from './AssistantThinking';
 
 export function AssistantTranscript() {
-  const { messages, isSending } = useAssistantContext();
+  const { messages, isSending, activeArea } = useAssistantContext();
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -14,7 +14,7 @@ export function AssistantTranscript() {
 
   return (
     <div className="assistant-transcript min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-2">
-      {messages.length === 0 && <AssistantEmptyState />}
+      {messages.length === 0 && <AssistantEmptyState area={activeArea} />}
 
       {messages.map((message) => (
         <AssistantMessage key={message.id} message={message} />

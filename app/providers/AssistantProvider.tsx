@@ -1,36 +1,23 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
-import type { Turn } from '../../shared/assistant-types';
+import type { AssistantArea } from '../../shared/assistant-types';
 import { MAX_MESSAGE_CHARS } from '../../shared/assistant-tools';
-import { ASSISTANT_DEFAULT_ERROR_NOTICE, DEFAULT_GAS_PRICE_CENTS } from '../constants';
 import { AssistantContext } from '../contexts/AssistantContext';
-import type { ChargingSessionRecord } from '../data/data-types';
-import {
-  buildAssistantRequest,
-  createFailedReply,
-  createMessage,
-  toAssistantReply,
-  toHistory
-} from '../helpers/assistantHelpers';
-import { readPreferences } from '../helpers/preferenceHelpers';
-import { buildSessionContext, resolveProposal } from '../helpers/sessionAssistantHelpers';
+import { createFailedReply, createMessage, toHistory } from '../helpers/assistantHelpers';
 import { useImmerState } from '../hooks/useImmerState';
-import { useVehiclesAndLocations } from '../hooks/useVehiclesAndLocations';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
-import { useSettings } from '../hooks/useSettings';
 import type {
-  AssistantData,
   AssistantMessage,
   AssistantPanelSize,
-  AssistantReply
+  ClientAssistantArea
 } from '../types/assistant-types';
-import { postAssistantMessage } from '../utilities/assistantClient';
 
 type AssistantProviderProps = {
   children: ReactNode;
 };
 
 type AssistantState = {
-  messages: AssistantMessage[];
+  conversations: Record<AssistantArea, AssistantMessage[]>;
+  activeArea: AssistantArea;
   isOpen: boolean;
   panelSize: AssistantPanelSize;
   isSending: boolean;
@@ -39,96 +26,48 @@ type AssistantState = {
 };
 
 const INITIAL_STATE: AssistantState = {
-  messages: [],
+  conversations: { sessions: [], dashboard: [] },
+  activeArea: 'sessions',
   isOpen: false,
   panelSize: 'half',
   isSending: false,
   isDisabled: false
 };
 
-// Owns the one conversation, which lasts across pages until the user starts a new one
+// Owns one conversation per area, which lasts across pages until the user starts a new one
 export function AssistantProvider(props: AssistantProviderProps) {
   const [state, setState] = useImmerState<AssistantState>(INITIAL_STATE);
-  // Bumped on a new conversation, so a reply to the old one is dropped
-  const conversationRef = useRef(0);
+  // Bumped per area on a new conversation, so a reply to the old one is dropped
+  const conversationRef = useRef<Record<AssistantArea, number>>({ sessions: 0, dashboard: 0 });
   // Guards a double send in the same render, before isSending reaches the closure
   const isSendingRef = useRef(false);
-  const { activeVehicles, activeLocations } = useVehiclesAndLocations();
-  const { getSettings } = useSettings();
   const saveSession = useSaveAssistantSession();
 
-  // Preferences and settings are read on each send, since this provider outlives the pages that change them
-  const loadData = useCallback(
-    async (sessions: ChargingSessionRecord[]): Promise<AssistantData> => {
-      const settings = await getSettings();
-
-      return {
-        vehicles: activeVehicles,
-        locations: activeLocations,
-        sessions,
-        preferences: readPreferences(),
-        // == null because a gas price of 0 is a real value
-        defaultGasPriceCents:
-          settings.success && settings.data?.gasPriceCents != null
-            ? settings.data.gasPriceCents
-            : DEFAULT_GAS_PRICE_CENTS,
-        dateTimePrefs: settings.success
-          ? { dateFormat: settings.data?.dateFormat, timeFormat: settings.data?.timeFormat }
-          : undefined
-      };
-    },
-    [activeVehicles, activeLocations, getSettings]
-  );
-
-  const requestReply = useCallback(
-    async (
-      message: string,
-      history: Turn[],
-      sessionsInView: ChargingSessionRecord[]
-    ): Promise<AssistantReply> => {
-      const data = await loadData(sessionsInView);
-      const context = buildSessionContext(
-        data,
-        Date.now(),
-        Intl.DateTimeFormat().resolvedOptions().timeZone
-      );
-      const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
-
-      // The Worker only sends a sessions tool to the sessions area, so any other tool is a bad
-      // response
-      return toAssistantReply(result, (call) =>
-        call.tool === 'proposeSession'
-          ? resolveProposal(call.args, data, Date.now())
-          : createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE)
-      );
-    },
-    [loadData]
-  );
-
   const send = useCallback(
-    async (msg: string, sessionsInView: ChargingSessionRecord[]) => {
+    async (msg: string, assistantArea: ClientAssistantArea) => {
+      const { area, requestReply } = assistantArea;
       const message = msg.trim();
 
       if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
         return;
       }
 
-      const conversation = conversationRef.current;
-      const history = toHistory(state.messages);
+      const conversation = conversationRef.current[area];
+      const history = toHistory(state.conversations[area]);
       isSendingRef.current = true;
 
       setState((draft) => {
         draft.isSending = true;
-        draft.messages.push(createMessage('user', message));
+        draft.conversations[area].push(createMessage('user', message));
       });
 
       // An unexpected throw still ends the send with a notice, so the input never stays locked
-      const reply = await requestReply(message, history, sessionsInView).catch((error) => {
+      const reply = await requestReply(message, history).catch((error) => {
         console.error('Assistant send failed:', error);
         return createFailedReply();
       });
 
-      if (conversation !== conversationRef.current) {
+      if (conversation !== conversationRef.current[area]) {
         return;
       }
 
@@ -140,7 +79,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
 
         // One pending card at a time, so a revised proposal cannot be approved alongside the one it revises
         if (reply.message?.card) {
-          draft.messages
+          draft.conversations[area]
             .filter((earlier) => earlier.cardState === 'pending')
             .forEach((earlier) => {
               earlier.cardState = 'replaced';
@@ -148,16 +87,20 @@ export function AssistantProvider(props: AssistantProviderProps) {
         }
 
         if (reply.message) {
-          draft.messages.push(reply.message);
+          draft.conversations[area].push(reply.message);
         }
       });
     },
-    [state.messages, setState, requestReply]
+    [state.conversations, setState]
   );
 
   const approve = useCallback(
     async (messageId: string) => {
-      const card = state.messages.find((candidate) => candidate.id === messageId)?.card;
+      // Captured now, since the user may switch pages while the save runs
+      const { activeArea } = state;
+      const card = state.conversations[activeArea].find(
+        (candidate) => candidate.id === messageId
+      )?.card;
 
       if (!card) {
         return;
@@ -171,20 +114,24 @@ export function AssistantProvider(props: AssistantProviderProps) {
       }
 
       setState((draft) => {
-        const approved = draft.messages.find((candidate) => candidate.id === messageId);
+        const approved = draft.conversations[activeArea].find(
+          (candidate) => candidate.id === messageId
+        );
 
         if (approved) {
           approved.cardState = 'approved';
         }
       });
     },
-    [state.messages, setState, saveSession]
+    [state, setState, saveSession]
   );
 
   const discard = useCallback(
     (messageId: string) => {
       setState((draft) => {
-        const discarded = draft.messages.find((candidate) => candidate.id === messageId);
+        const discarded = draft.conversations[draft.activeArea].find(
+          (candidate) => candidate.id === messageId
+        );
 
         if (discarded) {
           discarded.cardState = 'discarded';
@@ -195,14 +142,31 @@ export function AssistantProvider(props: AssistantProviderProps) {
   );
 
   const newConversation = useCallback(() => {
-    conversationRef.current += 1;
+    const { activeArea } = state;
+
+    conversationRef.current[activeArea] += 1;
     isSendingRef.current = false;
 
     setState((draft) => {
-      draft.messages = [];
+      draft.conversations[activeArea] = [];
       draft.isSending = false;
     });
-  }, [setState]);
+  }, [state, setState]);
+
+  // Each page opens on its own conversation, so leaving a page closes the panel
+  const activate = useCallback(
+    (area: AssistantArea) => {
+      setState((draft) => {
+        if (area === draft.activeArea) {
+          return;
+        }
+
+        draft.activeArea = area;
+        draft.isOpen = false;
+      });
+    },
+    [setState]
+  );
 
   const open = useCallback(() => {
     setState((draft) => {
@@ -225,7 +189,8 @@ export function AssistantProvider(props: AssistantProviderProps) {
 
   const value = useMemo(
     () => ({
-      messages: state.messages,
+      messages: state.conversations[state.activeArea],
+      activeArea: state.activeArea,
       isOpen: state.isOpen,
       panelSize: state.panelSize,
       isSending: state.isSending,
@@ -234,11 +199,12 @@ export function AssistantProvider(props: AssistantProviderProps) {
       close,
       togglePanelSize,
       newConversation,
+      activate,
       send,
       approve,
       discard
     }),
-    [state, open, close, togglePanelSize, newConversation, send, approve, discard]
+    [state, open, close, togglePanelSize, newConversation, activate, send, approve, discard]
   );
 
   return <AssistantContext.Provider value={value}>{props.children}</AssistantContext.Provider>;
