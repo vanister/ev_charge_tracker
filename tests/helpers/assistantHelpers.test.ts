@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
-import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
+import type { AnswerCard, ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
 import { assistantRequestSchema } from '../../shared/assistant-tools';
 
 const CARD: ApprovalCard = {
@@ -130,6 +130,39 @@ describe('toHistory', () => {
       },
       { role: 'assistant', text: 'Here is what I have.' }
     ]);
+  });
+
+  it('sends an answer as its stats call, the shown result, then its title', () => {
+    const answer = {
+      args: { metrics: ['totalCost'], groupBy: 'location' },
+      title: 'Total cost by location',
+      rows: [{ label: 'Home', value: '$15.00' }],
+      scope: 'All'
+    } satisfies AnswerCard;
+    const reply = createMessage('assistant', answer.title, { answer });
+
+    const history = toHistory([createMessage('user', 'cost by place'), reply]);
+
+    expect(history).toEqual([
+      { role: 'user', text: 'cost by place' },
+      { role: 'assistant', toolCallId: reply.id, call: { tool: 'askStats', args: answer.args } },
+      { role: 'tool', toolCallId: reply.id, text: 'The app showed the answer to the user.' },
+      { role: 'assistant', text: 'Total cost by location' }
+    ]);
+    expect(
+      assistantRequestSchema.safeParse({
+        area: 'dashboard',
+        message: 'and by vehicle?',
+        history,
+        context: {
+          now: '2026-11-28T09:30',
+          timeZone: 'UTC',
+          filter: { range: 'All', vehicle: null, location: null },
+          vehicles: [],
+          locations: []
+        }
+      }).success
+    ).toBe(true);
   });
 
   it('reports what the user did with a card and leaves out defaults when there are none', () => {

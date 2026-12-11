@@ -29,7 +29,7 @@ React Router v7 with this route tree. Every route, `/error` and `/onboarding` in
 
 **Pattern:** Detail pages handle both create and edit. Presence of `:id` param determines the mode.
 
-**Assistant:** the floating assistant is offered on the Sessions list only (`/sessions`), which renders `<Assistant assistantArea={...} />`. It can add a session, or change one the list is showing.
+**Assistant:** the floating assistant is offered on the Sessions list (`/sessions`) and the Dashboard (`/`, once there are sessions), which render `<Assistant assistantArea={...} />`. On Sessions it can add a session, or change one the list is showing. On the Dashboard it answers questions about the filtered charging data in a read-only `AnswerCard`.
 
 **Bottom tabs:** Dashboard (`/`), Sessions (`/sessions`), Service (`/maintenance`), Settings (`/settings`). Vehicles are managed in the Settings Vehicles section. **Page filters:** the URL holds the whole filter of the Dashboard, Sessions and Service pages, through `usePageFilters(config)` (configs in `constants.ts`). A URL with any supported key is the filter, and a missing `range` means `all`. A URL with none is seeded once (history replace) from the page's saved preferences, and every filter change replaces the URL entry and saves the page's preference keys (`dashboardFilter*`, `sessionsFilter*`, `maintenanceFilterVehicleId`). Unknown or inactive ids and bad ranges are dropped, so the page widens to all. The wrench link on each vehicle opens Service with `?vehicleId=`; Service does not apply the vehicle filter while only one vehicle is active, though the URL and preference may still carry it.
 

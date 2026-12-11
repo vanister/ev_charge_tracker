@@ -5,6 +5,8 @@ import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { usePageFilters } from '../../hooks/usePageFilters';
 import { useDashboardData } from './useDashboardData';
+import { useDashboardAssistantArea } from './useDashboardAssistantArea';
+import { Assistant } from '../../components/assistant/Assistant';
 import { EmptyState } from '../../components/EmptyState';
 import { Section } from '../../components/Section';
 import { FilterPanel } from '../../components/FilterPanel';
@@ -42,8 +44,20 @@ export function Dashboard() {
     locations,
     hasAnySessions,
     gasComparison,
+    filteredSessions,
+    sessions,
+    settings,
     isLoading
   } = useDashboardData(filter);
+
+  const assistantArea = useDashboardAssistantArea({
+    filter,
+    filteredSessions,
+    sessions,
+    vehicles,
+    locations,
+    settings
+  });
 
   const handleTimeRangeChange = (range: TimeFilterValue) => setFilter({ range });
 
@@ -130,6 +144,7 @@ export function Dashboard() {
           </Section>
         )}
       </div>
+      <Assistant assistantArea={assistantArea} />
     </div>
   );
 }

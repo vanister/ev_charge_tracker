@@ -23,8 +23,10 @@ type UseDashboardDataResult = {
   locations: LocationRecord[];
   hasAnySessions: boolean;
   gasComparison: GasComparisonStats | null;
-  // Not read by the Dashboard yet; the Dashboard assistant will answer questions from it
   filteredSessions: ChargingSessionRecord[];
+  // Every live session, unfiltered
+  sessions: ChargingSessionRecord[];
+  settings: SettingsRecord | null;
   isLoading: boolean;
 };
 
@@ -61,6 +63,8 @@ export function useDashboardData(filter: SessionFilter): UseDashboardDataResult 
 
   return {
     ...derived,
+    sessions,
+    settings: settings ?? null,
     vehicles,
     locations,
     hasAnySessions: sessions.length > 0,

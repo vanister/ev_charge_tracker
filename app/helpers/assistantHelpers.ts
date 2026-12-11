@@ -11,7 +11,11 @@ import {
   type ToolCall
 } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
-import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../constants';
+import {
+  ASSISTANT_ANSWER_SHOWN_RESULT,
+  ASSISTANT_DEFAULT_ERROR_NOTICE,
+  ASSISTANT_ERROR_NOTICES
+} from '../constants';
 import type {
   ApprovalCard,
   AssistantMessage,
@@ -35,6 +39,11 @@ export function createMessage(
   extras: Partial<Omit<AssistantMessage, 'id' | 'role' | 'text'>> = {}
 ): AssistantMessage {
   return { id: generateId(), role, text, ...extras };
+}
+
+// The Worker rejects oversize fields, and stored names and notes have no length cap
+export function clampText(text: string, max: number): string {
+  return text.slice(0, max);
 }
 
 export function buildAssistantRequest(
@@ -92,10 +101,23 @@ export function toAssistantReply(
   return { ...NO_REPLY, message };
 }
 
-// A card is replayed as the call the model made and its outcome, then the card's text, which keeps turns
-// alternating for chat templates that expect an assistant reply after a tool result
+// A card or answer is replayed as the call the model made and its outcome, then the card's text,
+// which keeps turns alternating for chat templates that expect an assistant reply after a tool
+// result
 function toAssistantTurns(message: AssistantMessage): Turn[] {
   const text = message.text.slice(0, MAX_ASSISTANT_TEXT_CHARS);
+
+  if (message.answer) {
+    return [
+      {
+        role: 'assistant',
+        toolCallId: message.id,
+        call: { tool: 'askStats', args: message.answer.args }
+      },
+      { role: 'tool', toolCallId: message.id, text: ASSISTANT_ANSWER_SHOWN_RESULT },
+      { role: 'assistant', text }
+    ];
+  }
 
   if (!message.card) {
     return [{ role: 'assistant', text }];
