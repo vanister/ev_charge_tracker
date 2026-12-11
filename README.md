@@ -14,7 +14,7 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 - Maintenance record tracking per vehicle
 - Dashboard with stats, charts, and gas cost comparison
 - Filterable session list with persistent filter state
-- Optional assistant on the Sessions list: add a session, or change one in the list, by typing a sentence (online only, uses Cloudflare Workers AI)
+- Optional assistant: add or change a session on the Sessions list by typing a sentence, or ask the Dashboard questions about your charging, such as cost by location (online only, uses Cloudflare Workers AI)
 - Backup and restore data to JSON with configurable reminders
 - Dark/light/system theme support
 - Installable as a standalone app from the browser
@@ -32,7 +32,12 @@ Sample restorable dataset: [sample-v5-restorable-backup.json](./data/sample-v5-r
 
 ## Assistant
 
-The assistant is optional and lives on the Sessions list. Type a sentence such as "charged 32 kWh at home last night" and it proposes a card to add or change a session, which you confirm before anything is saved. Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles, locations and the sessions in view), and the Worker calls Workers AI and returns the proposal. It can be turned off in Settings.
+The assistant is optional and has a conversation on each page it appears on.
+
+- **Sessions list:** type a sentence such as "charged 32 kWh at home last night" and it proposes a card to add or change a session, which you confirm before anything is saved.
+- **Dashboard:** ask about the charging your filters show, such as "How much did I spend at each location?" or "What's my cost per mile?", and it answers with a card. The app computes the numbers on your device with the same math as the stat cards, and the card says which filters it covers.
+
+Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles and locations, plus the sessions in view on Sessions or only your filter on the Dashboard), and the Worker calls Workers AI and returns the proposal or the question to answer. It can be turned off in Settings.
 
 Details are in [assistant.md](./docs/assistant.md) and [worker.md](./docs/worker.md).
 

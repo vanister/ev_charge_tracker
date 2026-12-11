@@ -34,6 +34,11 @@ export function toShortId(id: string): ShortId {
   return id.slice(0, SHORT_ID_LENGTH);
 }
 
+// The Worker rejects oversize fields, and stored names and notes have no length cap
+export function clampText(text: string, max: number): string {
+  return text.slice(0, max);
+}
+
 export function buildSessionContext(
   data: AssistantData,
   now: number,
@@ -258,11 +263,6 @@ function parseLocalDateTime(text: string): number | undefined {
 
   // A date that does not exist, such as Feb 30, rolls over and no longer matches the input
   return timestampToDatetimeLocal(timestamp) === text ? timestamp : undefined;
-}
-
-// The Worker rejects oversize fields, and stored names and notes have no length cap
-function clampText(text: string, max: number): string {
-  return text.slice(0, max);
 }
 
 // Rates can be entered to a tenth of a cent, so a third decimal shows only when the rate has one

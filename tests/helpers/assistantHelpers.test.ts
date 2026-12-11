@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
-import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
+import type { AnswerCard, ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
 import { assistantRequestSchema } from '../../shared/assistant-tools';
 
 const CARD: ApprovalCard = {
@@ -129,6 +129,23 @@ describe('toHistory', () => {
         text: 'The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
       },
       { role: 'assistant', text: 'Here is what I have.' }
+    ]);
+  });
+
+  it('sends an answer as its stats call, the shown result, then its title', () => {
+    const answer = {
+      args: { metrics: ['totalCost'], groupBy: 'location' },
+      title: 'Total cost by location',
+      rows: [{ label: 'Home', value: '$15.00' }],
+      scope: 'All'
+    } satisfies AnswerCard;
+    const reply = createMessage('assistant', answer.title, { answer });
+
+    expect(toHistory([createMessage('user', 'cost by place'), reply])).toEqual([
+      { role: 'user', text: 'cost by place' },
+      { role: 'assistant', toolCallId: reply.id, call: { tool: 'askStats', args: answer.args } },
+      { role: 'tool', toolCallId: reply.id, text: 'The app showed the answer to the user.' },
+      { role: 'assistant', text: 'Total cost by location' }
     ]);
   });
 
