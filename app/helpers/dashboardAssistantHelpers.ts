@@ -28,9 +28,8 @@ import {
   formatOdometer,
   formatRate
 } from '../utilities/formatUtils';
-import { createMessage } from './assistantHelpers';
+import { clampText, createMessage } from './assistantHelpers';
 import { computeGasComparison } from './gasComparisonHelpers';
-import { clampText } from './sessionAssistantHelpers';
 import { createLocationMap, createVehicleMap, getVehicleDisplayName } from './sessionHelpers';
 import { computeStats } from './statsHelpers';
 
@@ -50,7 +49,7 @@ type Group = {
 };
 
 type MetricReader = {
-  // Null when the data cannot support the number, such as miles without odometer readings
+  // Null when the data cannot support the number, such as savings without settings
   read: (group: Group) => number | null;
   format: (value: number) => string;
 };
@@ -65,6 +64,8 @@ const UNKNOWN_LABEL = 'Unknown';
 
 // Joins metric values in a row and the parts of the scope
 const SEPARATOR = ' · ';
+
+const MILES_METRICS = new Set<Metric>(['totalMiles', 'efficiency', 'costPerMile']);
 
 const METRIC_READERS: Record<Metric, MetricReader> = {
   totalCost: { read: ({ stats }) => stats.totalCostCents, format: formatCost },
@@ -235,6 +236,13 @@ function formatMetric(metric: Metric, group: Group): string {
   const { read, format } = METRIC_READERS[metric];
   const value = read(group);
 
-  // == null because 0 is a real value, such as zero savings
-  return value == null ? ASSISTANT_NOT_ENOUGH_DATA : format(value);
+  // != null because 0 is a real value, such as zero savings
+  if (value == null) {
+    return ASSISTANT_NOT_ENOUGH_DATA;
+  }
+
+  // Without odometer readings the page estimates miles, so the card says the same
+  return MILES_METRICS.has(metric) && group.stats.milesIncludeEstimates
+    ? `${format(value)} (est.)`
+    : format(value);
 }

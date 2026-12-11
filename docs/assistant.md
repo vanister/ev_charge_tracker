@@ -73,12 +73,12 @@ The Dashboard answers questions about the sessions its filters show. `useDashboa
 
 ```ts
 buildDashboardContext({ vehicles, locations, filter }, now, timeZone): DashboardContext
-buildAnswerScope(context): string                       // "Last 3 Months · Daily · All locations"
+buildAnswerScope(context): string                       // "Last 3 Months · All vehicles · All locations"
 resolveStatsQuestion(args: AskStatsArgs, data: StatsData): AssistantMessage   // an answer card, or a sentence when no sessions match
 ```
 
-- No new math: each group runs `computeStats` and `computeGasComparison`, the same functions behind the stat cards, so an answer always matches the page. Savings use the group's own vehicle when grouping by vehicle, else the filtered vehicle.
-- A metric the data cannot support (miles without odometer readings, savings without settings) shows "Not enough data" instead of a made-up number.
+- No new math: each group runs `computeStats` and `computeGasComparison`, the same functions behind the stat cards, so a total matches the page. Per-group figures can differ slightly from the page total, since savings use each vehicle's own efficiency and odometer checks run per group. Savings use the group's own vehicle when grouping by vehicle, else the filtered vehicle.
+- A metric the data cannot support (savings without settings, miles with no energy) shows "Not enough data" instead of a made-up number. Miles, efficiency and cost per mile are estimated from energy when there are no odometer readings, as on the stat cards, and the row says "(est.)".
 - Without `groupBy` the card has one row per metric; with it, one row per group with the metrics joined by " · ". Months run oldest first, locations and vehicles A to Z, unless `sort` orders groups by the first metric with empty values last. A record that no longer exists is labeled "Unknown".
 - An answer card replays in the history as the `askStats` call, the tool result "The app showed the answer to the user.", then the card's title, the shape the evals fixed, so follow-ups such as "and by vehicle?" can build on it.
 - The card is not saved anywhere and has no actions; like every conversation it lives until a reload or New conversation.

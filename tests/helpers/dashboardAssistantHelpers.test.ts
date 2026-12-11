@@ -180,4 +180,16 @@ describe('resolveStatsQuestion', () => {
 
     expect(rows?.[0]).toEqual({ label: 'Home', value: '$15.00 · 15.0 kWh · 2' });
   });
+
+  it('formats rate, average cost and cost per mile', () => {
+    const rows = answerOf({ metrics: ['avgRate', 'avgCostPerSession', 'costPerMile'] })?.rows;
+
+    expect(rows?.[0].value).toBe('$1.00/kWh');
+    expect(rows?.[1].value).toBe('$11.67');
+    expect(rows?.[2].value).toMatch(/^\$\d+\.\d{2}\/mi/);
+  });
+
+  it('marks miles estimated from energy', () => {
+    expect(answerOf({ metrics: ['totalMiles'] })?.rows[0].value).toMatch(/ mi \(est\.\)$/);
+  });
 });

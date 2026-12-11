@@ -18,7 +18,7 @@ import type {
 } from '../types/assistant-types';
 import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
 import { formatEnergy, formatGasPrice, formatOdometer, formatRate } from '../utilities/formatUtils';
-import { createMessage } from './assistantHelpers';
+import { clampText, createMessage } from './assistantHelpers';
 import { getVehicleDisplayName } from './sessionHelpers';
 
 // Fields the assistant filled in on its own rather than taking from the user
@@ -32,11 +32,6 @@ const HIDDEN_SESSION_QUESTION = `Which session? I can only change the newest ${M
 
 export function toShortId(id: string): ShortId {
   return id.slice(0, SHORT_ID_LENGTH);
-}
-
-// The Worker rejects oversize fields, and stored names and notes have no length cap
-export function clampText(text: string, max: number): string {
-  return text.slice(0, max);
 }
 
 export function buildSessionContext(

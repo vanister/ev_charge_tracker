@@ -141,12 +141,28 @@ describe('toHistory', () => {
     } satisfies AnswerCard;
     const reply = createMessage('assistant', answer.title, { answer });
 
-    expect(toHistory([createMessage('user', 'cost by place'), reply])).toEqual([
+    const history = toHistory([createMessage('user', 'cost by place'), reply]);
+
+    expect(history).toEqual([
       { role: 'user', text: 'cost by place' },
       { role: 'assistant', toolCallId: reply.id, call: { tool: 'askStats', args: answer.args } },
       { role: 'tool', toolCallId: reply.id, text: 'The app showed the answer to the user.' },
       { role: 'assistant', text: 'Total cost by location' }
     ]);
+    expect(
+      assistantRequestSchema.safeParse({
+        area: 'dashboard',
+        message: 'and by vehicle?',
+        history,
+        context: {
+          now: '2026-11-28T09:30',
+          timeZone: 'UTC',
+          filter: { range: 'All', vehicle: null, location: null },
+          vehicles: [],
+          locations: []
+        }
+      }).success
+    ).toBe(true);
   });
 
   it('reports what the user did with a card and leaves out defaults when there are none', () => {

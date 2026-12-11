@@ -41,6 +41,11 @@ export function createMessage(
   return { id: generateId(), role, text, ...extras };
 }
 
+// The Worker rejects oversize fields, and stored names and notes have no length cap
+export function clampText(text: string, max: number): string {
+  return text.slice(0, max);
+}
+
 export function buildAssistantRequest(
   message: string,
   history: Turn[],
@@ -96,8 +101,9 @@ export function toAssistantReply(
   return { ...NO_REPLY, message };
 }
 
-// A card or answer is replayed as the call the model made and its outcome, then the card's text, which keeps turns
-// alternating for chat templates that expect an assistant reply after a tool result
+// A card or answer is replayed as the call the model made and its outcome, then the card's text,
+// which keeps turns alternating for chat templates that expect an assistant reply after a tool
+// result
 function toAssistantTurns(message: AssistantMessage): Turn[] {
   const text = message.text.slice(0, MAX_ASSISTANT_TEXT_CHARS);
 

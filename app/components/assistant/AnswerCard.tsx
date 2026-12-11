@@ -20,8 +20,9 @@ export function AnswerCard(props: AnswerCardProps) {
       <p className="text-body border-default border-b p-3 text-sm font-semibold">{title}</p>
 
       <dl className="space-y-1 p-3 text-sm">
-        {rows.map((row) => (
-          <div key={row.label} className="flex justify-between gap-3">
+        {rows.map((row, index) => (
+          // Labels can repeat, such as two deleted locations that are both Unknown
+          <div key={`${row.label}-${index}`} className="flex justify-between gap-3">
             <dt className="text-body-secondary">{row.label}</dt>
             <dd
               className={clsx(
