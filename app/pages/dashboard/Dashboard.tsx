@@ -14,7 +14,7 @@ import { ChargeStats } from './ChargeStats';
 import { ChargeSessionsCharts } from './charts/ChargeSessionsCharts';
 import { DashboardRecentSessions } from './DashboardRecentSessions';
 import { MaintenanceSummary } from './MaintenanceSummary';
-import { DASHBOARD_FILTER_CONFIG } from '../../constants';
+import { DASHBOARD_ASSISTANT_ENABLED, DASHBOARD_FILTER_CONFIG } from '../../constants';
 import type { SessionFilter, TimeFilterValue } from '../../types/shared-types';
 
 export function Dashboard() {
@@ -144,7 +144,7 @@ export function Dashboard() {
           </Section>
         )}
       </div>
-      <Assistant assistantArea={assistantArea} />
+      {DASHBOARD_ASSISTANT_ENABLED && <Assistant assistantArea={assistantArea} />}
     </div>
   );
 }

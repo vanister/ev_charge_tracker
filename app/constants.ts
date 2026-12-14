@@ -146,6 +146,9 @@ export const OAUTH_PROVIDERS = {
 } as const;
 
 // Assistant
+// Off while the assistant tools are redesigned; flip to true to bring the Dashboard assistant back
+export const DASHBOARD_ASSISTANT_ENABLED = false;
+
 export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
 
 // Any other error shows the default notice, and a disabled assistant just hides
