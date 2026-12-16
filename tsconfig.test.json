@@ -25,5 +25,5 @@
   },
   "include": ["tests", "app", "shared"],
   // Worker tests are checked by tsconfig.worker.json, since the Workers runtime types clash with the DOM lib
-  "exclude": ["tests/worker"]
+  "exclude": ["tests/worker", "tests/evals"]
 }
