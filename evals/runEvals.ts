@@ -129,10 +129,11 @@ function runTrials(evalCase: EvalCase, deps: AssistantDeps, k: number): Promise<
 
 async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTrial> {
   const run = await runWithRetry(evalCase, deps);
-  const scores = evalCase.evaluators.map((evaluator) => ({
-    evaluator: evaluator.name,
-    ...evaluator.evaluate(run)
-  }));
+  const scores = evalCase.evaluators.flatMap((evaluator) => {
+    const result = evaluator.evaluate(run);
+
+    return result ? [{ evaluator: evaluator.name, ...result }] : [];
+  });
 
   return {
     response: run.response,

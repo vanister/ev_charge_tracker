@@ -38,6 +38,7 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 ## Scoring
 
 - Each evaluator scores a trial from 0 to 1, with a reason when it's below 1. A trial's score is the mean of its evaluators.
+- An evaluator returns no score when it has nothing to judge, such as `cleanReply` and `noFigures` on a tool call. The trial leaves it out of its mean and its pass check, so a wrong tool call isn't padded with free points.
 - A trial **passes** only when every evaluator scores 1, since one wrong field is still a wrong card to the user.
 - A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass. At the default k = 3 that means all 3; at k = 5, 4 of 5.
 - `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
@@ -47,9 +48,9 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 - `isToolCall(tool, action?)`: checks `action` only when one is given, and fails with `no action` when the call has none, since only `proposeSession` takes one.
 - `isReply()` and `replyMentions(pattern)`.
-- `argsMatch(expected)`: the fraction of expected fields that match. An array matches as a set (same length, every expected item, any order), since the model may list `askStats` metrics in any order.
+- `argsMatch(expected)`: the fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list `askStats` metrics in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
 - `argsOmit(keys)`: the fraction of fields correctly left out.
-- `cleanReply(ids = [])`: every case gets it. It fails a reply that shows one of the given short ids or writes a tool call (`proposeSession`, `askStats`, or JSON starting with `action` or `metrics`) as text. The sessions suite passes its context's ids; the dashboard sends no ids, so it passes none.
+- `cleanReply(ids = [])`: every case gets it. It fails a reply that shows one of the given short ids or writes a tool call as text: any tool name from `toolCallSchema`, ignoring case, or any JSON object shape. It has nothing to judge on a tool call. The sessions suite passes its context's ids; the dashboard sends no ids, so it passes none.
 - `noFigures()`: every dashboard case gets it. It fails a text reply that states a figure with a unit (money, kWh, miles, sessions, dollars, cents or a percentage), since the app computes every number. A bare number passes, so filter labels such as "Last 31 Days" can be read back.
 
 ## Adding a case or a suite

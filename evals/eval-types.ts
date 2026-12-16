@@ -7,7 +7,8 @@ export type EvalScore = { score: number; reason?: string };
 
 export interface Evaluator {
   name: string;
-  evaluate(run: AssistantRun): EvalScore;
+  // undefined when there is nothing to judge, such as no text on a tool call, so the trial leaves it out
+  evaluate(run: AssistantRun): EvalScore | undefined;
 }
 
 export type EvalCase = {
