@@ -12,7 +12,7 @@ An offline, mobile-optimized Progressive Web App for tracking electric vehicle c
 - Maintenance record tracking per vehicle
 - Dashboard with stats, charts, and gas cost comparison
 - Filterable session list with persistent filter state
-- Optional assistant: add or change a session on the Sessions list by typing a sentence (online only, uses Cloudflare Workers AI)
+- Optional assistant: add or change a session on the Sessions list using natural language (online only, uses Cloudflare Workers AI)
 - Backup and restore data to JSON with configurable reminders
 - Dark/light/system theme support
 - Installable as a standalone app from the browser
