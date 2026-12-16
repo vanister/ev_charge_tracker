@@ -179,7 +179,7 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 // The lead-in on a tool call joins here once the Natural replies change adds it
