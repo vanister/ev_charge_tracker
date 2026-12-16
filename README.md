@@ -4,6 +4,12 @@ An offline, mobile-optimized Progressive Web App for tracking electric vehicle c
 
 **Live app**: [EV Charge Tracker](https://evchargetracker.vanister.workers.dev)
 
+## Demo
+
+https://github.com/user-attachments/assets/d5b75650-6587-45f7-bc92-26c4588f5782
+
+https://github.com/user-attachments/assets/57893c4e-99da-4cf5-8f8e-6f494296fe3b
+
 ## Features
 
 - Offline-first -- works completely without an internet connection
