@@ -1,13 +1,27 @@
 ## Stack
 
-- React 19, TypeScript, Vite, Tailwind CSS, clsx
-- Dexie.js (IndexedDB), date-fns, Cloudflare/Wrangler
+- React 19, TypeScript, Vite, Tailwind CSS, clsx, Zod
+- Dexie.js (IndexedDB), date-fns, Cloudflare/Wrangler, Workers AI
+- Vitest (unit tests), Playwright (e2e)
 
 ## Project Structure
 
-- `app/` — application source code
-- `tests/` — Vitest unit tests (mirrors `app/` structure)
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — index of the architecture docs in `docs/` (providers, data, UI, assistant, Worker, conventions); read the one for the area you're changing before working across features or touching shared code
+- `app/` — application source code (the React PWA); app-level constants in `app/constants.ts`
+- `worker/` — Cloudflare Worker behind the assistant (`worker/assistant/`)
+- `shared/` — types, schemas and `Result` helpers used by both `app/` and `worker/`
+- `evals/` — manual assistant evals against the real model, run with `npm run eval`
+- `tests/` — Vitest unit tests (mirrors `app/`, `worker/`, `shared/` and `evals/`)
+- `e2e/` — Playwright end-to-end specs, run with `npm run e2e`
+- `docs/` — architecture docs for built code; `docs/temp/` is gitignored for design docs and task lists
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — index of the architecture docs in `docs/` (providers, data, UI, assistant, Worker, evals, conventions); read the one for the area you're changing before working across features or touching shared code
+- Worker or eval changes: read [docs/worker.md](./docs/worker.md) or [docs/evals.md](./docs/evals.md) first
+
+## Before Finishing
+
+- **ALWAYS run `evs-review` after every code change before considering it complete — no exceptions**
+- Run `npm run build` after major changes to verify no build errors
+- After implementation of a feature or major refactor, update the doc in `docs/` that covers it, and the date in `ARCHITECTURE.md`
+- Every PR bumps the version once, see [Versioning](#versioning)
 
 ## Universal Rules
 
@@ -22,11 +36,8 @@
 - Use functional paradigms over imperative ones
 - Write loops as functional pipelines
 - Favor immutability and determinism over pure performance
+- Use blank lines to separate the logical steps of a function; don't remove them to save space
 - Organize each file in this order: constants and static values, then public (exported) members, then private (non-exported) members
-- Comments in appearance of `q[0-9]* -` format are meant for the agent to review and address
-  - `q - a single line comment`
-  - `q4 - a comment spanning up to 4 lines`
-  - Remove them after you address them
 
 ## Project Rules
 
@@ -37,10 +48,12 @@
 - Avoid explicit `!== null` or `!== undefined` — use `!!value` for non-falsy checks
 - Use `!= null` to check for `null` or `undefined` when `0` or empty strings are valid
   - Always comment why `!= null` was used
-- Keep types close to where they're used in the feature; move to [shared-types](./app/types/shared-types.ts) only if used across features
-- Feature-specific types go in `<feature>-types.ts` files next to the feature
+- Keep types close to where they're used; widen their reach only when something else needs them:
+  - Used by one feature: a `<feature>-types.ts` file next to the feature
+  - Used across `app/` features: `app/types/`, in a file named for its topic, such as [shared-types](./app/types/shared-types.ts) or `assistant-types.ts`
+  - Used by both `app/` and `worker/`: `shared/`, where the request, response and tool schemas live
+  - Used only by `worker/` or `evals/`: a `-types.ts` file in that folder
 - No implicit `any`
-- Components never import `db` directly — all data access through hooks that leverage the `useDatabase` hook
 
 ### Components
 
@@ -49,29 +62,43 @@
 - Arrow functions for event handlers, callbacks, and internal functions
 - Single component per file, single responsibility
 - No business logic in components — keep it in hooks/helpers
+- Components never import `db` directly — all data access through hooks that leverage the `useDatabase` hook
+- Named exports only — no default exports
+- No index barrel files
+- There must be a component-level `className` that is the component name in kebab format that is the first item
 - `clsx` for conditional class names
 - Split class lists longer than about 80 characters into `clsx` arguments, one string per concern, as in `app/components/assistant/`:
   - The component's kebab class first, on its own
   - Then position, layout and spacing, then color (including `dark:` theme colors)
   - Then interaction states (`hover:`, `focus:`, `disabled:` and their `dark:` forms) in their own string
   - Conditional classes last
-- Named exports only — no default exports
-- No index barrel files
-- There must be a component-level `className` that is the component name in kebab format that is the first item:
+
+A short list stays a plain string, `<div className="my-component space-y-3">`. A long one is split:
 
 ```tsx
-  export function MyComponent(props: MyComponentProps) {
-    //...
-    //...
-    return <div className="my-component other-classes space-y-3 etc">{...}</div>
-  }
+export function MyComponent(props: MyComponentProps) {
+  //...
+  return (
+    <button
+      className={clsx(
+        'my-component',
+        'fixed inset-x-4 bottom-4 flex items-center gap-2 rounded-full px-4 py-2',
+        'bg-primary text-white dark:bg-primary-dark',
+        'hover:bg-primary-hover focus:ring-2 disabled:opacity-50',
+        { 'ring-2 ring-offset-2': props.active }
+      )}
+    >
+      {...}
+    </button>
+  );
+}
 ```
 
 ### Helpers & Utilities
 
 - Named function declarations (not arrow functions) for standalone helpers/utilities
 - Single responsibility
-- `Result<T>` returned for fallible operations from the [result-types](./shared/result-types.ts)
+- Return `Result<T>` from [result-types](./shared/result-types.ts) for fallible operations instead of throwing exceptions
 
 ### Formatting
 
@@ -82,19 +109,15 @@
 
 - Dates stored as epoch ms (`number`), displayed via `dateUtils.ts` wrappers — never use `date-fns` directly
 - Cost stored as `costCents` (integer), displayed with `formatCost()`
-- Return `Result<T>` instead of throwing exceptions
 
-### General
+### Pages & Forms
 
-- App-level constants in `app/constants.ts`
-- `React.FormEvent` is deprecated — use `React.SubmitEvent<T>` for form submit handlers
 - `usePageConfig(title)` at the top of every page component
 - `useImmerState` for form state management
+- `React.FormEvent` is deprecated — use `React.SubmitEvent<T>` for form submit handlers
 - `FormFooter` for form action buttons
 - Toasts via `useToast().showToast()` for mutation feedback
 - Detail pages handle both create and edit — `:id` param presence determines mode
-- Run `npm run build` after major changes to verify no build errors
-- After implementation of a feature or major refactor, update the doc in `docs/` that covers it, and the date in `ARCHITECTURE.md`
 
 ### Versioning
 
@@ -106,31 +129,16 @@
   - **patch**: bug fixes, refactors, styling tweaks, docs, tests and tooling
 - Bump relative to the version on `main`; if the PR grows into a bigger level, re-bump from `main`'s version instead of stacking bumps
 
-## Key Conventions
-
-- **ALWAYS run `evs-review` after every code change before considering it complete — no exceptions**
-
 ## Task Rules
 
 - Complete one task at a time before asking for next (unless told otherwise)
 - Mark completed tasks in the relevant task list file
+- Comments in appearance of `q[0-9]* -` format are meant for the agent to review and address
+  - `q - a single line comment`
+  - `q4 - a comment spanning up to 4 lines`
+  - Remove them after you address them
 
 ## Design or Plan Mode
 
-- Keep the plan concise: a sentence or two of description, bullet points for details
-- Designs are high-level with pseudocode only — no implementation details (no concrete class names, CSS, or full code)
-- Draw diagrams (flows, sequences, structures) in Mermaid, not ASCII, in chat, docs and PRs
-- Do not include a lengthy "Context" section or reasons why the plan was created
-- Plans and designs must be written so a Sonnet-level model can implement them cleanly
-- While planning, show only the design — do not write the task checklist yet
-- For big features or large breaking changes, on the user's confirmation, produce two documents:
-  - The concise, high-level design doc
-  - A phase-numbered checklist of tasks to implement the design
-- Keep design docs and task lists out of the repo: `docs/` holds only the architecture docs for built code
-- Start every design doc with a status line under its title: `**Status:** Draft`, `Accepted`, `Built` or `Superseded`
-  - Draft: still being worked out; Accepted: agreed, not yet built
-  - Built: once shipped, fold the key reasons (decisions, rejected options, lessons) into the `docs/` doc that covers the code
-  - Superseded: link the doc that replaced it
-- Docs in `docs/` are the source of truth for current code; design docs are historical plans and may name old paths
-- Delete abandoned plans instead of keeping them
-- PR comment fixes and small refactors need no design doc or task list: agree on the changes, then make them
+- Use the `/technical-design` skill for designs and the `/implementation-plan` skill for plans, both in `.claude/skills/`; they own the format, depth, review loop and task checklists
+- Their files are `docs/temp/<feature>-design.md`, `-plan.md` and `-tasks.md`; `docs/temp/` is gitignored, and `docs/` holds only the architecture docs for built code
