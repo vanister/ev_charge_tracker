@@ -20,7 +20,7 @@
 
 The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
 
-**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
+**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is. `ASSISTANT_ENABLED` is `"false"` for Previews, so a public Preview URL is not another route into the AI account; set it to `"true"` on a branch to try the assistant there.
 
 **Request path** (`handleAssistantRequest(request, env, { llm, config })`):
 
@@ -47,6 +47,8 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 **Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (`reply`, `tool_call` or an error code), `promptVersion` and `model`. Message text, history, context, tool arguments and token or neuron usage are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
 
 **Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
+
+**Security headers.** `public/_headers` is copied to the assets and sets a Content-Security-Policy locked to `'self'` (no inline scripts or styles, no framing), plus `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`. It covers static assets only, not the Worker's `/api/*` responses, and `vite dev` ignores it; `npm run preview` serves it. Two things keep the policy strict: the pre-paint theme script lives in `public/theme-init.js` instead of inline in `index.html`, and `app/zodConfig.ts`, imported first in `main.tsx`, sets Zod to `jitless` so it never probes `new Function`, which the policy would report on every load. New external origins, inline scripts or `eval` need a matching policy change.
 
 **Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
 
