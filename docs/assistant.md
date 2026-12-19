@@ -38,7 +38,7 @@ None hold business logic. Long class lists are split into `clsx` arguments by co
 | `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, disabled while sending or offline; `useAssistantInputFocus` focuses it on open and after each reply on fine pointers only, since on touch screens the keyboard would cover the panel or a new card. The field is read only, not disabled, while a reply loads, and the send button cancels `mousedown`, so the keyboard stays up between messages: a disabled field loses focus, and iOS blurs the field on a button tap, which moves the button and loses the tap |
 | `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
 
-`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS.
+`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS. While the field is focused on a touch screen the panel takes the full height (`ASSISTANT_PANEL_KEYBOARD_CLASS`), since half of the space above the keyboard is too cramped.
 
 ## Helpers
 

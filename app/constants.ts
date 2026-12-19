@@ -197,3 +197,8 @@ export const ASSISTANT_PANEL_HEIGHT_CLASS = {
   half: 'h-[50dvh]',
   full: 'h-[calc(100dvh-3.5rem)]'
 } as const;
+
+// Half of the space left above the software keyboard is too cramped to read, so a focused field on
+// a touch screen fills that space instead
+export const ASSISTANT_PANEL_KEYBOARD_CLASS =
+  'pointer-coarse:has-[textarea:focus]:h-[calc(100dvh-3.5rem)]';
