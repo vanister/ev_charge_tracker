@@ -66,8 +66,8 @@ export function AssistantInput(props: AssistantInputProps) {
           rows={1}
           value={msg}
           maxLength={MAX_MESSAGE_CHARS}
-          // Read only instead of disabled, since a disabled field loses focus and the keyboard closes
-          // on every send
+          // Read only instead of disabled, since a disabled field loses focus and the keyboard
+          // closes on every send
           readOnly={isDisabled}
           aria-disabled={isDisabled}
           placeholder="Message the assistant"
@@ -90,8 +90,8 @@ export function AssistantInput(props: AssistantInputProps) {
           type="submit"
           aria-label="Send message"
           disabled={isDisabled || !msg.trim()}
-          // Tapping the button would blur the field first on iOS, and the keyboard closing moves the
-          // button before the tap lands, so it took two taps
+          // Tapping the button would blur the field first on iOS, and the keyboard closing moves
+          // the button before the tap lands, so it took two taps
           onMouseDown={(e) => e.preventDefault()}
           className={clsx(
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
