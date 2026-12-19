@@ -100,6 +100,12 @@ export function MyComponent(props: MyComponentProps) {
 - Single responsibility
 - Return `Result<T>` from [result-types](./shared/result-types.ts) for fallible operations instead of throwing exceptions
 
+### Testing
+
+- Unit and e2e tests must add value to the project, not exist for the sake of having tests
+- Writing tests to check your work during development is fine, but keep only the ones that matter before finishing
+- A test that matters guards behavior, an edge case or a past bug that could break unnoticed; drop tests that repeat another test, restate the implementation or check the framework
+
 ### Formatting
 
 - Follow formatting rules in [.prettierrc](./.prettierrc)
