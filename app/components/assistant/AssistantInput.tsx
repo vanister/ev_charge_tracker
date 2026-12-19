@@ -31,11 +31,6 @@ export function AssistantInput(props: AssistantInputProps) {
 
     props.onSend(msg);
     setMsg('');
-
-    // Drops the software keyboard while the reply loads, so a card is visible when it lands
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
   };
 
   // Enter sends and Shift+Enter starts a new line, while an IME composition keeps Enter for itself
@@ -71,7 +66,10 @@ export function AssistantInput(props: AssistantInputProps) {
           rows={1}
           value={msg}
           maxLength={MAX_MESSAGE_CHARS}
-          disabled={isDisabled}
+          // Read only instead of disabled, since a disabled field loses focus and the keyboard closes
+          // on every send
+          readOnly={isDisabled}
+          aria-disabled={isDisabled}
           placeholder="Message the assistant"
           aria-label="Message the assistant"
           onKeyDown={handleKeyDown}
@@ -82,7 +80,9 @@ export function AssistantInput(props: AssistantInputProps) {
             'field-sizing-content min-w-0 flex-1 resize-none',
             'rounded-lg border px-3 py-2',
             'bg-background border-default text-body placeholder-body-tertiary',
-            'focus:ring-primary focus:ring-2 focus:outline-none disabled:opacity-50'
+            'focus:ring-primary focus:ring-2 focus:outline-none',
+            // Read only fields have no disabled state, so the dim comes from the attribute
+            'read-only:opacity-50'
           )}
         />
 
@@ -91,7 +91,7 @@ export function AssistantInput(props: AssistantInputProps) {
           aria-label="Send message"
           disabled={isDisabled || !msg.trim()}
           // Tapping the button would blur the field first on iOS, and the keyboard closing moves the
-          // button before the tap lands, so it took two taps. Submit still drops the keyboard
+          // button before the tap lands, so it took two taps
           onMouseDown={(e) => e.preventDefault()}
           className={clsx(
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
