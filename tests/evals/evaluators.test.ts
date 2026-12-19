@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ToolCall } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AssistantRun } from '../../worker/assistant/run-assistant-types';
-import { argsMatch, cleanReply } from '../../evals/evaluators';
+import { argsMatch, cardTextMentions, cleanReply } from '../../evals/evaluators';
 
 describe('argsMatch', () => {
   it('compares nested objects by key', () => {
@@ -48,8 +48,29 @@ describe('cleanReply', () => {
     expect(cleanReply().evaluate(reply('Which location was that at?'))?.score).toBe(1);
   });
 
-  it('has nothing to judge on a tool call', () => {
+  it('has nothing to judge on a tool call without a lead-in', () => {
     expect(cleanReply().evaluate(toolCall({}))).toBeUndefined();
+  });
+
+  it('fails a lead-in that shows an id', () => {
+    expect(cleanReply(['7c1e9']).evaluate(toolCall({}, 'Used 7c1e9 for you.'))?.score).toBe(0);
+  });
+});
+
+describe('cardTextMentions', () => {
+  const evaluator = cardTextMentions(/usual/i);
+
+  it('passes a lead-in that matches', () => {
+    expect(evaluator.evaluate(toolCall({}, 'I went with your usual car.'))?.score).toBe(1);
+  });
+
+  it('fails a card with no lead-in or one that does not match', () => {
+    expect(evaluator.evaluate(toolCall({}))?.score).toBe(0);
+    expect(evaluator.evaluate(toolCall({}, 'Here you go.'))?.score).toBe(0);
+  });
+
+  it('has nothing to judge on a reply', () => {
+    expect(evaluator.evaluate(reply('Which location?'))).toBeUndefined();
   });
 });
 
@@ -62,6 +83,6 @@ function reply(text: string): AssistantRun {
 }
 
 // Args are loose here since evaluators compare whatever the model sent
-function toolCall(args: Record<string, unknown>): AssistantRun {
-  return run({ type: 'tool_call', call: { tool: 'proposeSession', args } as ToolCall });
+function toolCall(args: Record<string, unknown>, text?: string): AssistantRun {
+  return run({ type: 'tool_call', call: { tool: 'proposeSession', args } as ToolCall, text });
 }

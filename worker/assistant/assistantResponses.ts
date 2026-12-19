@@ -1,5 +1,10 @@
 import type { AssistantResponse } from '../../shared/assistant-types';
-import { toolCallSchema, type ErrorCode, type ToolDefinition } from '../../shared/assistant-tools';
+import {
+  MAX_ASSISTANT_TEXT_CHARS,
+  toolCallSchema,
+  type ErrorCode,
+  type ToolDefinition
+} from '../../shared/assistant-tools';
 import { parseJson } from './jsonUtils';
 import type { LlmOutput } from './llm-types';
 
@@ -8,8 +13,8 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return { type: 'error', code };
 }
 
-// One tool call per reply keeps v1 single turn, so any extra calls are ignored. The panel shows its
-// own text for a tool call's outcome, so the model's text alongside it is not needed
+// One tool call per reply keeps v1 single turn, so any extra calls are ignored. The model's text
+// alongside a call becomes the card's lead-in
 export function toAssistantResponse(output: LlmOutput, tools: ToolDefinition[]): AssistantResponse {
   const text = output.text.trim();
   const [call] = output.toolCalls;
@@ -31,7 +36,12 @@ export function toAssistantResponse(output: LlmOutput, tools: ToolDefinition[]):
     return createErrorResponse('model_error');
   }
 
-  return { type: 'tool_call', call: parsed.data };
+  return {
+    type: 'tool_call',
+    call: parsed.data,
+    // Left out when empty, so a client never shows a blank lead-in
+    ...(text && { text: text.slice(0, MAX_ASSISTANT_TEXT_CHARS) })
+  };
 }
 
 // Models often send null for a field they mean to leave out,

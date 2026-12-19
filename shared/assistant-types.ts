@@ -51,5 +51,5 @@ export type AssistantRequest = SessionsRequest;
 
 export type AssistantResponse =
   | { type: 'reply'; text: string }
-  | { type: 'tool_call'; call: ToolCall }
+  | { type: 'tool_call'; call: ToolCall; text?: string }
   | { type: 'error'; code: ErrorCode };

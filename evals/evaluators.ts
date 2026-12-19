@@ -106,6 +106,25 @@ export function replyMentions(pattern: RegExp): Evaluator {
   };
 }
 
+// A card with fields the app filled in must say so, so the user knows what to check
+export function cardTextMentions(pattern: RegExp): Evaluator {
+  return {
+    name: 'cardTextMentions',
+    evaluate: ({ response }) => {
+      if (response.type !== 'tool_call') {
+        return undefined;
+      }
+
+      if (!response.text) {
+        return fail('no lead-in');
+      }
+
+      // search ignores lastIndex, which test would carry between trials for a g or y pattern
+      return response.text.search(pattern) !== -1 ? pass() : fail(`no ${pattern}`);
+    }
+  };
+}
+
 // Short ids are for the model only, and a tool call written as text never becomes a card
 export function cleanReply(ids: string[] = []): Evaluator {
   return {
@@ -164,9 +183,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-// The lead-in on a tool call joins here once the Natural replies change adds it
 function spokenText(response: AssistantResponse): string | undefined {
-  return response.type === 'reply' ? response.text : undefined;
+  return response.type === 'error' ? undefined : response.text;
 }
 
 function toolArgs({ response }: AssistantRun): Record<string, unknown> | undefined {

@@ -23,8 +23,18 @@ describe('toAssistantResponse', () => {
 
     expect(toAssistantResponse(output, TOOLS)).toEqual({
       type: 'tool_call',
-      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
+      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } },
+      text: 'Logging it.'
     });
+  });
+
+  it('leaves out the text of a tool call when it is blank', () => {
+    const output = {
+      text: '  ',
+      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
+    };
+
+    expect(toAssistantResponse(output, TOOLS)).not.toHaveProperty('text');
   });
 
   it('drops fields the model invents', () => {

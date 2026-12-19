@@ -85,6 +85,7 @@ const DATA: AssistantData = {
 
 // The short ids the model sees, for expected arguments
 export const SHORT_IDS = {
+  vehicle: toShortId(VEHICLE_ID),
   home: toShortId(HOME.id),
   work: toShortId(WORK.id),
   workSession: toShortId(SESSIONS[1].id)
