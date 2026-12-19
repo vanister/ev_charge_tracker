@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ASSISTANT_PANEL_HEIGHT_CLASS } from '../../constants';
+import { ASSISTANT_PANEL_HEIGHT_CLASS, ASSISTANT_PANEL_KEYBOARD_CLASS } from '../../constants';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Button } from '../Button';
@@ -47,6 +47,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         'motion-safe:transition-[height,background-color,color,border-color]',
         'motion-safe:duration-200 motion-safe:ease-out',
         ASSISTANT_PANEL_HEIGHT_CLASS[panelSize],
+        ASSISTANT_PANEL_KEYBOARD_CLASS,
         props.isExiting ? 'motion-safe:animate-panel-down' : 'motion-safe:animate-panel-up'
       )}
     >
