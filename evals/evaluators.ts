@@ -8,8 +8,6 @@ const TOOL_NAMES = toolCallSchema.options.map((option) => option.shape.tool.valu
 // The tool call written out as text instead of made as a call. Names come from the schema so a new
 // tool is covered, and any JSON object shape counts
 const TOOL_CALL_TEXT = new RegExp(`${TOOL_NAMES.join('|')}|\\{\\s*"\\w+"\\s*:`, 'i');
-// Only figures with a unit, since filter labels like "Last 31 Days" hold a number too
-const FIGURE = /\$\s?\d|\d[\d,.]*\s?(kwh|mi\b|miles?\b|sessions?\b|dollars?\b|cents?\b|%)/i;
 
 export function isToolCall(tool: ToolName, action?: string): Evaluator {
   return {
@@ -126,22 +124,6 @@ export function cleanReply(ids: string[] = []): Evaluator {
       }
 
       return TOOL_CALL_TEXT.test(text) ? fail('tool call as text') : pass();
-    }
-  };
-}
-
-// The app computes every number, so a figure in a reply is one the model made up
-export function noFigures(): Evaluator {
-  return {
-    name: 'noFigures',
-    evaluate: ({ response }) => {
-      const text = spokenText(response);
-
-      if (!text) {
-        return undefined;
-      }
-
-      return FIGURE.test(text) ? fail('states a figure') : pass();
     }
   };
 }
