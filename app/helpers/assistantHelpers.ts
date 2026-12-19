@@ -88,11 +88,20 @@ export function toAssistantReply(
     return { ...NO_REPLY, message: createMessage('notice', notice) };
   }
 
+  if (response.type === 'reply') {
+    return { ...NO_REPLY, message: createMessage('assistant', response.text) };
+  }
+
   // Every tool call goes to the area's resolver, which turns it into an approval card or a
   // question, so the model never changes data on its own. A tool that needs no approval adds its
-  // routing here
+  // routing here. The model's lead-in replaces a card's fixed text but stays in front of the app's
+  // callout of the fields it filled in. A question keeps its own text, since it asks for a specific
+  // missing field
+  const resolved = resolve(response.call);
   const message =
-    response.type === 'reply' ? createMessage('assistant', response.text) : resolve(response.call);
+    resolved.card && response.text
+      ? { ...resolved, text: [response.text, resolved.card.callout].filter(Boolean).join(' ') }
+      : resolved;
 
   return { ...NO_REPLY, message };
 }

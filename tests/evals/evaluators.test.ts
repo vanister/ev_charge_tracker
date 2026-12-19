@@ -48,8 +48,12 @@ describe('cleanReply', () => {
     expect(cleanReply().evaluate(reply('Which location was that at?'))?.score).toBe(1);
   });
 
-  it('has nothing to judge on a tool call', () => {
+  it('has nothing to judge on a tool call without a lead-in', () => {
     expect(cleanReply().evaluate(toolCall({}))).toBeUndefined();
+  });
+
+  it('fails a lead-in that shows an id', () => {
+    expect(cleanReply(['7c1e9']).evaluate(toolCall({}, 'Used 7c1e9 for you.'))?.score).toBe(0);
   });
 });
 
@@ -62,6 +66,6 @@ function reply(text: string): AssistantRun {
 }
 
 // Args are loose here since evaluators compare whatever the model sent
-function toolCall(args: Record<string, unknown>): AssistantRun {
-  return run({ type: 'tool_call', call: { tool: 'proposeSession', args } as ToolCall });
+function toolCall(args: Record<string, unknown>, text?: string): AssistantRun {
+  return run({ type: 'tool_call', call: { tool: 'proposeSession', args } as ToolCall, text });
 }

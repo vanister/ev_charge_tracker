@@ -44,6 +44,31 @@ export const SESSION_CASES: EvalCase[] = [
     ]
   ),
   sessionCase(
+    'create-sparse',
+    'Only energy, so the app fills in everything else',
+    buildRequest('add 25 kWh'),
+    [
+      isToolCall('proposeSession', 'create'),
+      argsMatch({ energyKwh: 25 }),
+      argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes'])
+    ]
+  ),
+  sessionCase(
+    'create-complete',
+    'Every field given, so the app has nothing to fill in',
+    buildRequest('add 32 kWh to the Daily Driver at work at 45 cents yesterday 8pm'),
+    [
+      isToolCall('proposeSession', 'create'),
+      argsMatch({
+        energyKwh: 32,
+        vehicleId: SHORT_IDS.vehicle,
+        locationId: SHORT_IDS.work,
+        ratePerKwh: 0.45,
+        chargedAt: '2026-11-27T20:00'
+      })
+    ]
+  ),
+  sessionCase(
     'update-listed',
     'An update to a session in the list, found by its day and location',
     buildRequest("change tuesday's work charge to 35 kWh"),

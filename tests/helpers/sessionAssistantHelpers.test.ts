@@ -137,7 +137,7 @@ describe('resolveProposal create', () => {
 
     expect(message).toMatchObject({
       role: 'assistant',
-      text: 'Here is what I have. Review it, then approve.',
+      text: 'I filled in the vehicle, location, rate and date, so check those before you approve.',
       cardState: 'pending',
       card: {
         session: {
@@ -177,6 +177,23 @@ describe('resolveProposal create', () => {
     });
     expect(message.card?.rows.find((row) => row.label === 'Rate')?.value).toBe('$0.20/kWh');
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate', 'Gas price']);
+    expect(message.text).toBe(
+      'I filled in the vehicle and rate, so check those before you approve.'
+    );
+  });
+
+  it('names a single filled-in field and leaves gas price out of the callout', () => {
+    const args = { action: 'create', energyKwh: 12, locationId: '33334', ratePerKwh: 0.2 } as const;
+    const single = resolve({ ...args, vehicleId: toShortId(MACH_E.id) });
+    const complete = resolve({
+      ...args,
+      vehicleId: toShortId(MACH_E.id),
+      chargedAt: '2026-11-27T23:50'
+    });
+
+    expect(single.text).toBe('I filled in the date, so check it before you approve.');
+    expect(complete.text).toBe('Here is what I have. Review it, then approve.');
+    expect(complete.card?.callout).toBeUndefined();
   });
 
   it('stays a create when the model also sends a session id', () => {
@@ -283,6 +300,7 @@ describe('resolveProposal update', () => {
       }
     });
     expect(defaultedLabels(message)).toEqual([]);
+    expect(message.text).toBe('Here is what I have. Review it, then approve.');
   });
 
   it('keeps stored ids and rate when the vehicle and location are no longer listed', () => {

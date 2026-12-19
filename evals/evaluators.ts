@@ -164,9 +164,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-// The lead-in on a tool call joins here once the Natural replies change adds it
 function spokenText(response: AssistantResponse): string | undefined {
-  return response.type === 'reply' ? response.text : undefined;
+  return response.type === 'error' ? undefined : response.text;
 }
 
 function toolArgs({ response }: AssistantRun): Record<string, unknown> | undefined {
