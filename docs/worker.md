@@ -32,7 +32,7 @@ method check (405)
   → runAssistant           the assistant's turn, with no HTTP in it (shared with the evals):
       → buildPrompt         system prompt + history as sent (text escaped, tool call turns as assistant tool_calls with JSON-string arguments, tool turns as role tool) + newest user turn with escaped <context>
       → LlmClient.run       one call, no streaming, tools for the request's area only (AREAS[area])
-      → toAssistantResponse reply | tool_call ({ call: ToolCall }) | error (an error carries only its code; the client has its own text)
+      → toAssistantResponse reply | tool_call ({ call: ToolCall, text? }, where text is the model's own words beside the call, trimmed, capped and left out when empty) | error (an error carries only its code; the client has its own text)
   → JSON response
 ```
 
@@ -58,7 +58,7 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 
-- `assistant-types.ts`: `AssistantRequest`, a union on `area` that holds only `SessionsRequest` (context `SessionContext`) for now, with `message`, `history` and `context`, `AssistantResponse` (`reply | tool_call | error`, a `tool_call` carrying a `ToolCall`), `Turn` (user text, assistant text, assistant tool call with `toolCallId` and `call`, or tool result with `toolCallId` and `text`), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea` (`sessions`). Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
+- `assistant-types.ts`: `AssistantRequest`, a union on `area` that holds only `SessionsRequest` (context `SessionContext`) for now, with `message`, `history` and `context`, `AssistantResponse` (`reply | tool_call | error`, a `tool_call` carrying a `ToolCall` and an optional `text`), `Turn` (user text, assistant text, assistant tool call with `toolCallId` and `call`, or tool result with `toolCallId` and `text`), `SessionContext` (vehicles, locations, the sessions in view and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea` (`sessions`). Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
 - `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, a discriminated union on `area`, so a new area's context is checked on its own; `assistantResponseSchema`, `proposeSessionArgsSchema`, `toolCallSchema`), the `ToolDefinition` type (`name: ToolName`, `description`, `argsSchema`), `ToolCall`, `ToolName`, `ProposeSessionArgs`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_EXCHANGES`, `MAX_HISTORY_TURNS` at 4 turns per exchange, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_TOOL_RESULT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
 - `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
 

@@ -72,6 +72,28 @@ describe('toAssistantReply', () => {
       card
     );
   });
+
+  it('shows the lead-in on a card and keeps the card', () => {
+    const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
+    const data = { ...TOOL_CALL, text: 'Got it, take a look.' };
+    const { message } = toAssistantReply({ success: true, data }, resolvingTo(card));
+
+    expect(message).toMatchObject({ text: 'Got it, take a look.', card: CARD });
+  });
+
+  it('keeps the fixed text on a card when there is no lead-in', () => {
+    const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
+
+    expect(
+      toAssistantReply({ success: true, data: TOOL_CALL }, resolvingTo(card)).message?.text
+    ).toBe('Review it');
+  });
+
+  it('keeps a question as written when the model sent a lead-in', () => {
+    const data = { ...TOOL_CALL, text: 'Sure thing.' };
+
+    expect(toAssistantReply({ success: true, data }, ask).message?.text).toBe('How many kWh?');
+  });
 });
 
 describe('toHistory', () => {
