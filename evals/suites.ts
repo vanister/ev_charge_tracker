@@ -1,4 +1,3 @@
-import { DASHBOARD_CASES } from './dashboard/dashboardCases';
 import type { EvalCase } from './eval-types';
 import { SESSION_CASES } from './sessions/sessionCases';
 
@@ -10,6 +9,5 @@ export const MAX_NEURONS = 1_000;
 // A new suite adds one entry here. Importing it only builds the cases and pins TZ, so an MCP
 // server can import the list too
 export const SUITES: Record<string, EvalCase[]> = {
-  sessions: SESSION_CASES,
-  dashboard: DASHBOARD_CASES
+  sessions: SESSION_CASES
 };

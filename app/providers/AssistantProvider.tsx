@@ -26,7 +26,7 @@ type AssistantState = {
 };
 
 const INITIAL_STATE: AssistantState = {
-  conversations: { sessions: [], dashboard: [] },
+  conversations: { sessions: [] },
   activeArea: 'sessions',
   isOpen: false,
   panelSize: 'half',
@@ -38,7 +38,7 @@ const INITIAL_STATE: AssistantState = {
 export function AssistantProvider(props: AssistantProviderProps) {
   const [state, setState] = useImmerState<AssistantState>(INITIAL_STATE);
   // Bumped per area on a new conversation, so a reply to the old one is dropped
-  const conversationRef = useRef<Record<AssistantArea, number>>({ sessions: 0, dashboard: 0 });
+  const conversationRef = useRef<Record<AssistantArea, number>>({ sessions: 0 });
   // Guards a double send in the same render, before isSending reaches the closure
   const isSendingRef = useRef(false);
   const saveSession = useSaveAssistantSession();

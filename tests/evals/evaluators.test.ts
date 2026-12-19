@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ToolCall } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AssistantRun } from '../../worker/assistant/run-assistant-types';
-import { argsMatch, cleanReply, noFigures } from '../../evals/evaluators';
+import { argsMatch, cleanReply } from '../../evals/evaluators';
 
 describe('argsMatch', () => {
   it('compares nested objects by key', () => {
@@ -37,7 +37,7 @@ describe('argsMatch', () => {
 });
 
 describe('cleanReply', () => {
-  it.each(['I will call AskStats for that.', '{"metrics": ["totalCost"]}'])(
+  it.each(['I will call ProposeSession for that.', '{"energyKwh": 30}'])(
     'fails a tool call written as text: %s',
     (text) => {
       expect(cleanReply().evaluate(reply(text))?.score).toBe(0);
@@ -45,7 +45,7 @@ describe('cleanReply', () => {
   );
 
   it('passes plain prose', () => {
-    expect(cleanReply().evaluate(reply('Your Work location is the cheapest.'))?.score).toBe(1);
+    expect(cleanReply().evaluate(reply('Which location was that at?'))?.score).toBe(1);
   });
 
   it('has nothing to judge on a tool call', () => {
@@ -53,14 +53,8 @@ describe('cleanReply', () => {
   });
 });
 
-describe('noFigures', () => {
-  it('has nothing to judge on a tool call', () => {
-    expect(noFigures().evaluate(toolCall({}))).toBeUndefined();
-  });
-});
-
 function run(response: AssistantResponse): AssistantRun {
-  return { area: 'dashboard', promptVersion: 1, response };
+  return { area: 'sessions', promptVersion: 1, response };
 }
 
 function reply(text: string): AssistantRun {
@@ -69,5 +63,5 @@ function reply(text: string): AssistantRun {
 
 // Args are loose here since evaluators compare whatever the model sent
 function toolCall(args: Record<string, unknown>): AssistantRun {
-  return run({ type: 'tool_call', call: { tool: 'askStats', args } as ToolCall });
+  return run({ type: 'tool_call', call: { tool: 'proposeSession', args } as ToolCall });
 }

@@ -1,6 +1,6 @@
 import type { IconName, LocationColorOption, PageFilterConfig } from './types/shared-types';
 import type { UserPreferences } from './types/preference-types';
-import type { ErrorCode, Metric } from '../shared/assistant-tools';
+import type { ErrorCode } from '../shared/assistant-tools';
 import type { AssistantArea } from '../shared/assistant-types';
 
 // Storage keys
@@ -146,9 +146,6 @@ export const OAUTH_PROVIDERS = {
 } as const;
 
 // Assistant
-// Off while the assistant tools are redesigned; flip to true to bring the Dashboard assistant back
-export const DASHBOARD_ASSISTANT_ENABLED = false;
-
 export const ASSISTANT_DEFAULT_ERROR_NOTICE = 'Something went wrong. Try again.';
 
 // Any other error shows the default notice, and a disabled assistant just hides
@@ -162,29 +159,8 @@ export const ASSISTANT_EMPTY_STATES: Record<AssistantArea, { intro: string; exam
     sessions: {
       intro: 'I can add a charging session, or change one shown in your sessions list.',
       examples: ['Charged 30 kWh at home last night', 'Make the Nov 14 session 40 kWh']
-    },
-    dashboard: {
-      intro: 'I can answer questions about the charging your dashboard filters show.',
-      examples: ['How much did I spend at each location?', "What's my cost per mile?"]
     }
   };
-
-export const ASSISTANT_METRIC_LABELS: Record<Metric, string> = {
-  totalCost: 'Total cost',
-  totalEnergy: 'Energy',
-  sessionCount: 'Sessions',
-  avgRate: 'Average rate',
-  avgCostPerSession: 'Average cost per session',
-  totalMiles: 'Miles',
-  efficiency: 'Efficiency',
-  costPerMile: 'Cost per mile',
-  gasSavings: 'Savings vs gas'
-};
-
-// Replayed as the tool result for an answer card, which needs no outcome from the user
-export const ASSISTANT_ANSWER_SHOWN_RESULT = 'The app showed the answer to the user.';
-export const ASSISTANT_NO_FILTERED_SESSIONS = 'No sessions match your current filters.';
-export const ASSISTANT_NOT_ENOUGH_DATA = 'Not enough data';
 
 export const ASSISTANT_THINKING_INTERVAL_MS = 2500;
 

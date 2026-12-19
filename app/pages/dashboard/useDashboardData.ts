@@ -5,12 +5,7 @@ import { useUserPreferences } from '../../hooks/useUserPreferences';
 import { useSettings } from '../../hooks/useSettings';
 import { buildDashboardData } from '../../helpers/dashboardHelpers';
 import type { SessionWithMetadata } from '../../helpers/sessionHelpers';
-import type {
-  ChargingSessionRecord,
-  VehicleRecord,
-  LocationRecord,
-  SettingsRecord
-} from '../../data/data-types';
+import type { VehicleRecord, LocationRecord, SettingsRecord } from '../../data/data-types';
 import type { SessionStats, GasComparisonStats } from './dashboard-types';
 import type { SessionFilter } from '../../types/shared-types';
 import type { ChartData } from './chart-types';
@@ -23,10 +18,6 @@ type UseDashboardDataResult = {
   locations: LocationRecord[];
   hasAnySessions: boolean;
   gasComparison: GasComparisonStats | null;
-  filteredSessions: ChargingSessionRecord[];
-  // Every live session, unfiltered
-  sessions: ChargingSessionRecord[];
-  settings: SettingsRecord | null;
   isLoading: boolean;
 };
 
@@ -63,8 +54,6 @@ export function useDashboardData(filter: SessionFilter): UseDashboardDataResult 
 
   return {
     ...derived,
-    sessions,
-    settings: settings ?? null,
     vehicles,
     locations,
     hasAnySessions: sessions.length > 0,

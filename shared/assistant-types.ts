@@ -1,6 +1,6 @@
 import type { ErrorCode, ToolCall } from './assistant-tools';
 
-export type AssistantArea = 'sessions' | 'dashboard';
+export type AssistantArea = 'sessions';
 
 // The first few characters of a record id, which the model copies more reliably than a full uuid
 export type ShortId = string;
@@ -40,16 +40,6 @@ export type SessionContext = {
   hasMoreSessions: boolean;
 };
 
-// now is a local date-time string (YYYY-MM-DDTHH:mm) in timeZone, like SessionContext's. A null
-// vehicle or location filter means all of them
-export type DashboardContext = {
-  now: string;
-  timeZone: string;
-  filter: { range: string; vehicle: string | null; location: string | null };
-  vehicles: string[];
-  locations: string[];
-};
-
 export type SessionsRequest = {
   area: 'sessions';
   message: string;
@@ -57,14 +47,7 @@ export type SessionsRequest = {
   context: SessionContext;
 };
 
-export type DashboardRequest = {
-  area: 'dashboard';
-  message: string;
-  history: Turn[];
-  context: DashboardContext;
-};
-
-export type AssistantRequest = SessionsRequest | DashboardRequest;
+export type AssistantRequest = SessionsRequest;
 
 export type AssistantResponse =
   | { type: 'reply'; text: string }

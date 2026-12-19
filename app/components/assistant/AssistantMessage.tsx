@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import type { AssistantMessage as AssistantMessageData } from '../../types/assistant-types';
-import { AnswerCard } from './AnswerCard';
 import { ApprovalCard } from './ApprovalCard';
 
 type AssistantMessageProps = {
@@ -28,8 +27,6 @@ export function AssistantMessage(props: AssistantMessageProps) {
       </p>
 
       {message.card && <ApprovalCard message={message} />}
-
-      {message.answer && <AnswerCard answer={message.answer} />}
     </div>
   );
 }
