@@ -4,6 +4,10 @@ import { BACKUP_REMINDER_INTERVALS, MAINTENANCE_TYPES, OAUTH_PROVIDERS } from '.
 
 const ActiveStateSchema = z.union([z.literal(0), z.literal(1)]);
 
+// Hex for current data and bare names for legacy data, such as 'teal'. Colors from a restored
+// backup reach inline styles and SVG fills, so nothing else gets through
+const LOCATION_COLOR_PATTERN = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+)$/i;
+
 const OAuthProviderSchema = z.enum(
   Object.keys(OAUTH_PROVIDERS) as [keyof typeof OAUTH_PROVIDERS, ...Array<keyof typeof OAUTH_PROVIDERS>]
 );
@@ -28,7 +32,7 @@ export const LocationRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
   icon: z.enum(ALL_ICONS),
-  color: z.string(),
+  color: z.string().regex(LOCATION_COLOR_PATTERN),
   defaultRate: z.number(),
   createdAt: z.number(),
   isActive: ActiveStateSchema,
