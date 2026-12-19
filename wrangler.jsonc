@@ -61,9 +61,7 @@
       }
     ],
     "vars": {
-      // Off so each public Preview URL is not another route into the AI account.
-      // Set it to "true" on a branch to try the assistant on its Preview
-      "ASSISTANT_ENABLED": "false"
+      "ASSISTANT_ENABLED": "true"
     }
   }
 }
