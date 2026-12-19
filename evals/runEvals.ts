@@ -122,6 +122,7 @@ function estimateInputTokens({ request }: EvalCase): number {
 }
 
 function runTrials(evalCase: EvalCase, deps: AssistantDeps, k: number): Promise<EvalTrial[]> {
+  // todo - keep an eye on these parallel runs since workers ai might have limits we might hit
   return Promise.all(
     Array.from({ length: k }, () => runTrial(evalCase, deps).catch(toFailedTrial))
   );
@@ -129,6 +130,7 @@ function runTrials(evalCase: EvalCase, deps: AssistantDeps, k: number): Promise<
 
 async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTrial> {
   const run = await runWithRetry(evalCase, deps);
+  // An evaluator with nothing to judge returns no result, so it is left out of the trial's mean
   const scores = evalCase.evaluators.flatMap((evaluator) => {
     const result = evaluator.evaluate(run);
 
@@ -161,6 +163,7 @@ function toFailedTrial(error: unknown): EvalTrial {
 async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRun> {
   const run = await runAssistant(request, deps);
 
+  // todo - consider adding a backoff delay
   return isError(run.response, 'unavailable') ? runAssistant(request, deps) : run;
 }
 

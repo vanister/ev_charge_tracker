@@ -7,8 +7,8 @@ import { DEFAULT_K, MAX_NEURONS, SUITES } from './suites';
 
 loadEvalEnv();
 
-const names = readList(process.env.EVAL_SUITES);
-const unknown = names.filter((name) => !Object.hasOwn(SUITES, name));
+const suites = readList(process.env.EVAL_SUITES);
+const unknown = suites.filter((name) => !Object.hasOwn(SUITES, name));
 
 if (unknown.length) {
   console.error(`Unknown suite: ${unknown.join(', ')}. Suites: ${Object.keys(SUITES).join(', ')}`);
@@ -19,11 +19,12 @@ const options = readOptions(process.env);
 const format = readFormatOptions(process.env, !!process.stdout.isTTY);
 
 // One suite at a time, so their spending and output never interleave
-for (const name of names.length ? names : Object.keys(SUITES)) {
-  const result = await runSuite(name, SUITES[name], options, format);
+for (const suite of suites.length ? suites : Object.keys(SUITES)) {
+  const cases = SUITES[suite];
+  const result = await runSuite(suite, cases, options, format);
 
   if (!result.success) {
-    console.error(`${name} failed: ${result.error}`);
+    console.error(`${suite} failed: ${result.error}`);
     process.exitCode = 1;
   }
 }

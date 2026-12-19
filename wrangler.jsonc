@@ -36,7 +36,9 @@
   // keeps a dashboard flip of the kill switch from being overwritten on deploy
   "keep_vars": true,
   "compatibility_flags": ["nodejs_compat"],
-  // Branch Previews do not inherit the settings above, so the assistant's bindings are repeated here. Assets stay
+
+  // Branch Previews do not inherit the settings above,
+  // so the assistant's bindings are repeated here. Assets stay
   // top level because Previews use them as is
   "previews": {
     "observability": {

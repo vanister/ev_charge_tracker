@@ -18,7 +18,9 @@ export const QUOTA_ERROR_CODES = ['3036'];
 export const CAPACITY_ERROR_CODES = ['3040'];
 
 export function createWorkersAiClient(ai: Ai, modelName: string): LlmClient {
-  return { run: (input) => runWithWorkersAi(ai, modelName, input) };
+  return {
+    run: (input) => runWithWorkersAi(ai, modelName, input)
+  };
 }
 
 export function toLlmTools(tools: ToolDefinition[]): LlmTool[] {
