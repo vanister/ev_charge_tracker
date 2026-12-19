@@ -87,7 +87,7 @@ function useServiceWorkerMessages(): void; // follows a notification click's url
 
 ### Page hooks
 
-Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`; also returns `filteredSessions`), and `useSessionsList()` in `pages/sessions/` (URL filter via `usePageFilters`, live list via `filterSessions`, delete; `filterPanel` holds the props for `FilterPanel`). `usePageFilters` in `app/hooks/` returns `{ filter, setFilter(partial), clearFilters() }` for a page config. `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
+Pages with enough state keep it in a hook next to them: `useDashboardData(filter: SessionFilter)` in `pages/dashboard/` (live sessions, settings and the filter go through one `useMemo` into `buildDashboardData`), and `useSessionsList()` in `pages/sessions/` (URL filter via `usePageFilters`, live list via `filterSessions`, delete; `filterPanel` holds the props for `FilterPanel`). `usePageFilters` in `app/hooks/` returns `{ filter, setFilter(partial), clearFilters() }` for a page config. `useTabHighlight` in `pages/layout/` positions the tab bar highlight.
 
 ## Helpers (domain logic, `app/helpers/`)
 
