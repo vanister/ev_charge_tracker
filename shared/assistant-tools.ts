@@ -112,7 +112,11 @@ export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.discriminat
 // The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
 export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reply'), text: z.string() }),
-  z.object({ type: z.literal('tool_call'), call: toolCallSchema }),
+  z.object({
+    type: z.literal('tool_call'),
+    call: toolCallSchema,
+    text: z.string().max(MAX_ASSISTANT_TEXT_CHARS).optional()
+  }),
   z.object({ type: z.literal('error'), code: errorCodeSchema })
 ]);
 
