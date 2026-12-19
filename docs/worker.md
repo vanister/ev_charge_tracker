@@ -48,6 +48,8 @@ Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` 
 
 **Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
 
+**Security headers.** `public/_headers` is copied to the assets and sets a Content-Security-Policy locked to `'self'` (no inline scripts or styles, no framing), plus `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`. It covers static assets only, not the Worker's `/api/*` responses, and `vite dev` ignores it; `npm run preview` serves it. Two things keep the policy strict: the pre-paint theme script lives in `public/theme-init.js` instead of inline in `index.html`, and `app/zodConfig.ts`, imported first in `main.tsx`, sets Zod to `jitless` so it never probes `new Function`, which the policy would report on every load. New external origins, inline scripts or `eval` need a matching policy change.
+
 **Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
 
 **Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `npm run dev:remote` (it sets `REMOTE_BINDINGS=true`) after `wrangler login` to use the real model.

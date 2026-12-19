@@ -34,6 +34,9 @@ class ErrorFileReader {
   }
 }
 
+const withColor = (records: unknown, color: string) =>
+  (records as Record<string, unknown>[]).map((record) => ({ ...record, color }));
+
 const makeDb = (overrides: Record<string, unknown> = {}) => ({
   verno: 3,
   vehicles: {
@@ -154,6 +157,28 @@ describe('readBackupFile', () => {
     };
     const result = await readBackupFile(toFile(broken));
     expect(result.success).toBe(false);
+  });
+
+  it('returns failure for a location color that is not a hex value or a color name', async () => {
+    const broken = {
+      ...BACKUP_FIXTURE,
+      data: (BACKUP_FIXTURE.data as Record<string, unknown>[]).map((s) =>
+        s.store === 'locations' ? { ...s, records: withColor(s.records, 'red; x: url(evil)') } : s
+      )
+    };
+    const result = await readBackupFile(toFile(broken));
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts hex location colors', async () => {
+    const hex = {
+      ...BACKUP_FIXTURE,
+      data: (BACKUP_FIXTURE.data as Record<string, unknown>[]).map((s) =>
+        s.store === 'locations' ? { ...s, records: withColor(s.records, '#3b82f6') } : s
+      )
+    };
+    const result = await readBackupFile(toFile(hex));
+    expect(result.success).toBe(true);
   });
 
   it('returns failure for an invalid session record', async () => {
