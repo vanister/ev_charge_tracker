@@ -48,7 +48,6 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 - `isToolCall(tool, action?)`: checks `action` only when one is given, and fails with `no action` when the call has none, since only `proposeSession` takes one.
 - `isReply()` and `replyMentions(pattern)`.
-- `cardTextMentions(pattern)`: fails a tool call with no `text` (the lead-in) or one that doesn't match, and has nothing to judge on anything else. The sessions cases that leave out fields the app fills in (`create-clear`, `rate-cents`, `odometer-gas`, `create-sparse`) use a loose `FILLED_IN` word pattern. `create-complete` gives every field, so the card alone passes, and edits get no rule since nothing is filled in.
 - `argsMatch(expected)`: the fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list items in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
 - `argsOmit(keys)`: the fraction of fields correctly left out.
 - `cleanReply(ids = [])`: every case gets it. It checks a reply's text and a tool call's lead-in. It fails text that shows one of the given short ids or writes a tool call as text: any tool name from `toolCallSchema`, ignoring case, or any JSON object shape. It has nothing to judge on a tool call with no lead-in. The sessions suite passes its context's ids.
@@ -63,7 +62,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 | Suite | Cases | What it covers |
 |---|---|---|
-| `sessions` | 5 | Creates, cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card |
+| `sessions` | 7 | Creates (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card |
 
 ## The core stays wrappable
 

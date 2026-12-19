@@ -25,6 +25,8 @@ export type ApprovalCard = {
   rows: ApprovalRow[];
   // What the model sent, replayed in the history so it can revise the proposal without decoding display text
   args: ProposeSessionArgs;
+  // The app's note on the fields it filled in, kept apart so a model lead-in never replaces it
+  callout?: string;
 };
 
 // replaced means a newer proposal in the same conversation took its place

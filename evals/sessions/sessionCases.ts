@@ -1,10 +1,7 @@
 import type { SessionsRequest } from '../../shared/assistant-types';
 import type { EvalCase, Evaluator } from '../eval-types';
-import { argsMatch, argsOmit, cardTextMentions, cleanReply, isToolCall } from '../evaluators';
+import { argsMatch, argsOmit, cleanReply, isToolCall } from '../evaluators';
 import { buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
-
-// Loose on purpose: any natural callout of a filled-in field counts
-const FILLED_IN = /usual|default|last|filled|went with|picked|assum/i;
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
@@ -23,8 +20,7 @@ export const SESSION_CASES: EvalCase[] = [
     [
       isToolCall('proposeSession', 'create'),
       argsMatch(CREATE_CLEAR_ARGS),
-      argsOmit(['vehicleId', 'ratePerKwh', 'odometer', 'gasPricePerGallon', 'notes']),
-      cardTextMentions(FILLED_IN)
+      argsOmit(['vehicleId', 'ratePerKwh', 'odometer', 'gasPricePerGallon', 'notes'])
     ]
   ),
   sessionCase(
@@ -34,8 +30,7 @@ export const SESSION_CASES: EvalCase[] = [
     [
       isToolCall('proposeSession', 'create'),
       argsMatch({ energyKwh: 30, locationId: SHORT_IDS.work, ratePerKwh: 0.45 }),
-      argsOmit(['vehicleId', 'chargedAt', 'notes']),
-      cardTextMentions(FILLED_IN)
+      argsOmit(['vehicleId', 'chargedAt', 'notes'])
     ]
   ),
   sessionCase(
@@ -45,24 +40,22 @@ export const SESSION_CASES: EvalCase[] = [
     [
       isToolCall('proposeSession', 'create'),
       argsMatch({ energyKwh: 40, odometer: 12345, gasPricePerGallon: 4.19 }),
-      argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes']),
-      cardTextMentions(FILLED_IN)
+      argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes'])
     ]
   ),
   sessionCase(
     'create-sparse',
-    'Only energy, so the lead-in calls out what the app filled in',
+    'Only energy, so the app fills in everything else',
     buildRequest('add 25 kWh'),
     [
       isToolCall('proposeSession', 'create'),
       argsMatch({ energyKwh: 25 }),
-      argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes']),
-      cardTextMentions(FILLED_IN)
+      argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes'])
     ]
   ),
   sessionCase(
     'create-complete',
-    'Every field given, so the card can stand alone',
+    'Every field given, so the app has nothing to fill in',
     buildRequest('add 32 kWh to the Daily Driver at work at 45 cents yesterday 8pm'),
     [
       isToolCall('proposeSession', 'create'),

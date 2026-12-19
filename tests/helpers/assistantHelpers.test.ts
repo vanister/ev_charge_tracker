@@ -81,12 +81,17 @@ describe('toAssistantReply', () => {
     expect(message).toMatchObject({ text: 'Got it, take a look.', card: CARD });
   });
 
-  it('keeps the fixed text on a card when there is no lead-in', () => {
-    const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
+  it('keeps the app callout after the lead-in', () => {
+    const callout = 'I filled in the date, so check it before you approve.';
+    const card = createMessage('assistant', callout, {
+      card: { ...CARD, callout },
+      cardState: 'pending'
+    });
+    const data = { ...TOOL_CALL, text: 'Got it.' };
 
-    expect(
-      toAssistantReply({ success: true, data: TOOL_CALL }, resolvingTo(card)).message?.text
-    ).toBe('Review it');
+    expect(toAssistantReply({ success: true, data }, resolvingTo(card)).message?.text).toBe(
+      `Got it. ${callout}`
+    );
   });
 
   it('keeps a question as written when the model sent a lead-in', () => {

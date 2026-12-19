@@ -30,6 +30,15 @@ const DATE_QUESTION = 'I could not read that date. When was it?';
 const SESSION_QUESTION = 'Which session? I can only change sessions shown in your list.';
 const HIDDEN_SESSION_QUESTION = `Which session? I can only change the newest ${MAX_CONTEXT_SESSIONS} sessions in your list, so narrow the filters to find an older one.`;
 
+// The filled-in fields a card's callout names, in card order. Gas price is left out, since it
+// always comes from Settings rather than a guess
+const CALLOUT_FIELDS: [SessionField, string][] = [
+  ['vehicleId', 'vehicle'],
+  ['locationId', 'location'],
+  ['ratePerKwh', 'rate'],
+  ['chargedAt', 'date']
+];
+
 export function toShortId(id: string): ShortId {
   return id.slice(0, SHORT_ID_LENGTH);
 }
@@ -181,10 +190,27 @@ function toCardMessage(
     { label: 'Notes', value: session.notes ?? '', isDefaulted: false }
   ];
 
-  return createMessage('assistant', APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value), args },
+  const callout = describeDefaults(defaulted);
+
+  return createMessage('assistant', callout ?? APPROVAL_PROMPT, {
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value), args, callout },
     cardState: 'pending'
   });
+}
+
+// Built from what the resolver filled in, since the model cannot know it and guesses wrong when
+// asked to say it
+function describeDefaults(defaulted: Defaulted): string | undefined {
+  const names = CALLOUT_FIELDS.filter(([field]) => defaulted[field]).map(([, name]) => name);
+
+  if (!names.length) {
+    return undefined;
+  }
+
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  const pronoun = names.length > 1 ? 'those' : 'it';
+
+  return `I filled in the ${list}, so check ${pronoun} before you approve.`;
 }
 
 // A create starts from the default gas price like the form does, while an update keeps what is stored
