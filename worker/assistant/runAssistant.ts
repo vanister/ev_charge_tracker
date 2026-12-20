@@ -30,14 +30,14 @@ export async function runAssistant(
   const result = await deps.llm.run(input);
 
   const usage = result.success ? result.data.usage : undefined;
-  const llmResponse = result.success
+  const assistantResponse = result.success
     ? toAssistantResponse(result.data, area)
     : createErrorResponse(LLM_ERROR_CODES[result.error]);
 
   const runResult: AssistantRunResult = {
     area: request.area,
     promptVersion: area.prompt.version,
-    response: llmResponse,
+    response: assistantResponse,
     usage: usage
   };
 
