@@ -59,5 +59,8 @@ Always reply with one JSON object with a type of answer, question or proposal.
 ## Examples
 
 - "log 18 kWh" is {"type":"proposal","text":null,"proposeSession":{"type":"add","session":{"energyKwh":18}}}
-- "log 18 kWh at work" is {"type":"proposal","text":null,"proposeSession":{"type":"add","session":{"locationId":"<Work's id>","energyKwh":18}}}`
+- "log 22 kWh at work for 12 cents yesterday at 6pm" is {"type":"proposal","text":null,"proposeSession":{"type":"add","session":{"locationId":"<Work's id>","energyKwh":22,"ratePerKwh":0.12,"chargedAt":"<yesterday's date>T18:00"}}}
+- "add 12 kWh in my truck, odometer 8,100, gas $3.89, note road trip" is {"type":"proposal","text":null,"proposeSession":{"type":"add","session":{"vehicleId":"<the truck's id>","energyKwh":12,"odometer":8100,"gasPricePerGallon":3.89,"notes":"road trip"}}}
+- "make that monday one 20 kWh" is {"type":"proposal","text":null,"proposeSession":{"type":"update","session":{"id":"<Monday's session id>","energyKwh":20}}}
+- "add a session at home" is {"type":"question","text":"How many kWh did you add?"}`
 };
