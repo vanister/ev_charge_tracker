@@ -48,7 +48,7 @@ export async function runEvals(
     return failure(`k must be a whole number of at least 1, got ${options.k}`);
   }
 
-  const estimate = estimateRun(cases, deps.config, options);
+  const estimate = estimateRun(selected, deps.config, options.k);
 
   options.onEstimate?.(estimate);
 
@@ -90,21 +90,17 @@ export async function runEvals(
 }
 
 // Worst case: every trial writes maxOutputTokens. Retries are not counted
-function estimateRun(
-  cases: EvalCase[],
-  config: AssistantConfig,
-  options: EvalOptions
-): EvalEstimate {
-  const selected = selectCases(cases, options.cases);
-  const neuronsPerCase = selected.map(
-    (evalCase) => options.k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
+function estimateRun(cases: EvalCase[], config: AssistantConfig, k: number): EvalEstimate {
+  const neuronsPerCase = cases.map(
+    (evalCase) => k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
   );
-
-  return {
-    caseIds: selected.map(({ id }) => id),
-    calls: selected.length * options.k,
+  const estimate: EvalEstimate = {
+    caseIds: cases.map(({ id }) => id),
+    calls: cases.length * k,
     neurons: Math.ceil(sum(neuronsPerCase))
   };
+
+  return estimate;
 }
 
 function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
@@ -165,7 +161,10 @@ function toFailedTrial(error: unknown): EvalTrial {
 }
 
 // A busy model is a capacity blip rather than the prompt's fault, so it gets one more try
-async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRunResult> {
+async function runWithRetry(
+  { request }: EvalCase,
+  deps: AssistantDeps
+): Promise<AssistantRunResult> {
   const run = await runAssistant(request, deps);
 
   // todo - consider adding a backoff delay
