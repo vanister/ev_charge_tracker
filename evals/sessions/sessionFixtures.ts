@@ -75,13 +75,17 @@ const SESSIONS: ChargingSessionRecord[] = [
   createSession('4e8b0a1f-5c9d-4e3b-8f76-1a2c7d9e0b43', OTHER, 22.4, '2026-11-15T13:10')
 ];
 
+// A user who has logged sessions before, so the app has a vehicle and location to fill in
 const DATA: AssistantData = {
   vehicles: VEHICLES,
   locations: LOCATIONS,
   sessions: SESSIONS,
-  preferences: DEFAULT_PREFERENCES,
+  preferences: { ...DEFAULT_PREFERENCES, lastVehicleId: VEHICLE_ID, lastLocationId: HOME.id },
   defaultGasPriceCents: DEFAULT_GAS_PRICE_CENTS
 };
+
+// Nothing used yet, so only the single vehicle has a default and the app asks for the location
+const FIRST_USE_DATA: AssistantData = { ...DATA, preferences: DEFAULT_PREFERENCES };
 
 // The short ids the model sees, for expected arguments
 export const SHORT_IDS = {
@@ -92,11 +96,11 @@ export const SHORT_IDS = {
 };
 
 export function buildRequest(message: string, history: AssistantMessage[] = []): SessionsRequest {
-  return buildAssistantRequest(
-    message,
-    toHistory(history),
-    buildSessionContext(DATA, NOW, EVAL_TIME_ZONE)
-  );
+  return toRequest(message, history, DATA);
+}
+
+export function buildFirstUseRequest(message: string): SessionsRequest {
+  return toRequest(message, [], FIRST_USE_DATA);
 }
 
 // A user message and the card the app made from the model's proposal, as the panel holds them
@@ -109,6 +113,18 @@ export function withCard(
   const reply = { type: 'proposal', text: null, proposeSession } as const;
 
   return [createMessage('user', userText), { ...card, cardState, reply }];
+}
+
+function toRequest(
+  message: string,
+  history: AssistantMessage[],
+  data: AssistantData
+): SessionsRequest {
+  return buildAssistantRequest(
+    message,
+    toHistory(history),
+    buildSessionContext(data, NOW, EVAL_TIME_ZONE)
+  );
 }
 
 // Fails the run at load, since every case built on a missing location would be scored wrong

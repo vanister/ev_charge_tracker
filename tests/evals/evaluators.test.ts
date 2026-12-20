@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ProposeSession } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AssistantRun } from '../../worker/assistant/run-assistant-types';
-import { argsMatch, cleanReply, isProposal, isQuestion } from '../../evals/evaluators';
+import {
+  allOf,
+  anyOf,
+  argsMatch,
+  cleanReply,
+  isProposal,
+  isQuestion,
+  noSaveClaim
+} from '../../evals/evaluators';
 
 describe('argsMatch', () => {
   it('compares nested objects by key', () => {
@@ -66,12 +74,42 @@ describe('cleanReply', () => {
   });
 });
 
+describe('noSaveClaim', () => {
+  it('fails a lead-in that says the session was saved and skips anything else', () => {
+    expect(noSaveClaim().evaluate(proposal({}, "I've added that session."))?.score).toBe(0);
+    expect(noSaveClaim().evaluate(proposal({}, "I'll add that session."))?.score).toBe(1);
+    expect(noSaveClaim().evaluate(proposal({}))).toBeUndefined();
+    expect(noSaveClaim().evaluate(answer('I saved nothing.'))).toBeUndefined();
+  });
+});
+
+describe('anyOf and allOf', () => {
+  const addOf25 = allOf(isProposal('add'), argsMatch({ energyKwh: 25 }));
+
+  it('passes when any option passes, and a group only when all of it passes', () => {
+    expect(anyOf(addOf25, isQuestion()).evaluate(proposal({ energyKwh: 25 }))?.score).toBe(1);
+    expect(anyOf(addOf25, isQuestion()).evaluate(question('Where?'))?.score).toBe(1);
+    expect(addOf25.evaluate(proposal({ energyKwh: 30 }))?.score).toBe(0.5);
+  });
+
+  it('scores the best option with every reason when none passes', () => {
+    expect(anyOf(addOf25, isQuestion()).evaluate(proposal({ energyKwh: 30 }))).toEqual({
+      score: 0.5,
+      reason: 'energyKwh 30, expected 25 or got proposal'
+    });
+  });
+});
+
 function run(response: AssistantResponse): AssistantRun {
   return { area: 'sessions', promptVersion: 1, response };
 }
 
 function answer(text: string): AssistantRun {
   return run({ type: 'final', reply: { type: 'answer', text } });
+}
+
+function question(text: string): AssistantRun {
+  return run({ type: 'final', reply: { type: 'question', text } });
 }
 
 // Fields are loose here since evaluators compare whatever the model sent

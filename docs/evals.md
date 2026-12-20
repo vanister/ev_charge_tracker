@@ -53,18 +53,20 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 - `argsMatch(expected)`: reads the proposal's `proposeSession.session` (empty when left out). The fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list items in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
 - `argsOmit(keys)`: the fraction of session fields correctly left out.
 - `cleanReply(ids = [])`: every case gets it. It checks the final reply's `text`. It fails text that shows one of the given short ids or holds JSON: `proposeSession`, ignoring case, or any JSON object shape. It has nothing to judge on a proposal with `null` text. The sessions suite passes its context's ids.
+- `noSaveClaim()`: every sessions case gets it. It fails a proposal's text that claims the session was added, saved, logged, recorded, updated or changed, since nothing is saved until the user approves the card.
+- `anyOf(...options)` and `allOf(...evaluators)`: for a case where more than one reply is right. `anyOf` scores its best option and passes when one passes; `allOf` scores the mean and passes only when every evaluator passes, so a group can be one option. Both join the reasons of what they scored.
 
 ## Adding a case or a suite
 
 - **Case:** add an entry to the suite's cases file, such as `evals/sessions/sessionCases.ts`. Build the request with the suite's fixtures, never by hand, so it matches what the app sends.
 - **Suite:** add `evals/<area>/` with fixtures and a cases file, and one entry in `evals/suites.ts`.
-- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30), and build requests and card history with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30). `buildRequest` is a returning user, with the vehicle and Home as last used, so the context has both defaults; `buildFirstUseRequest` has nothing last used, so only the single vehicle has a default. Requests, and card history from `withCard`, are built with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
 
 ## Suites
 
 | Suite      | Cases | What it covers                                                                                                                                                          |
 | ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions` | 8     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a question when energy is missing |
+| `sessions` | 9     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a first use with no location default, a question when energy is missing |
 
 ## The core stays wrappable
 

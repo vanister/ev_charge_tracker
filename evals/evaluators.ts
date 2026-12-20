@@ -5,6 +5,8 @@ import type { EvalScore, Evaluator } from './eval-types';
 
 // The proposal or any JSON object written into the text, where it never becomes a card
 const JSON_TEXT = /proposeSession|\{\s*"\w+"\s*:/i;
+// Past-tense claims a lead-in makes about a card the user has not approved yet
+const SAVE_CLAIM = /\b(added|saved|logged|recorded|updated|changed)\b/i;
 
 export function isProposal(type?: ProposeSession['type']): Evaluator {
   return {
@@ -121,6 +123,59 @@ export function cleanReply(ids: string[] = []): Evaluator {
   };
 }
 
+// Nothing is saved until the user approves the card, so a lead-in must not say it was
+export function noSaveClaim(): Evaluator {
+  return {
+    name: 'noSaveClaim',
+    evaluate: ({ response }) => {
+      const reply = finalReply(response);
+
+      if (reply?.type !== 'proposal' || !reply.text) {
+        return undefined;
+      }
+
+      return SAVE_CLAIM.test(reply.text) ? fail('claims it saved') : pass();
+    }
+  };
+}
+
+// Passes when one option passes, for a case where more than one reply is right. It scores the
+// best option, so a trial that fits none still gets partial credit
+export function anyOf(...options: Evaluator[]): Evaluator {
+  return {
+    name: options.map(({ name }) => name).join(' or '),
+    evaluate: (run) => {
+      const scores = judgeAll(options, run);
+
+      if (!scores.length) {
+        return undefined;
+      }
+
+      const best = Math.max(...scores.map((result) => result.score));
+
+      return score(best, joinReasons(scores, ' or '));
+    }
+  };
+}
+
+// Passes only when every evaluator passes, so a group can be one option of anyOf
+export function allOf(...evaluators: Evaluator[]): Evaluator {
+  return {
+    name: evaluators.map(({ name }) => name).join(' and '),
+    evaluate: (run) => {
+      const scores = judgeAll(evaluators, run);
+
+      if (!scores.length) {
+        return undefined;
+      }
+
+      const mean = scores.reduce((total, result) => total + result.score, 0) / scores.length;
+
+      return score(mean, joinReasons(scores, '; '));
+    }
+  };
+}
+
 // Arrays match as multisets at any depth, since the model may list items in any order
 function isDeepEqual(actual: unknown, expected: unknown): boolean {
   if (Array.isArray(expected)) {
@@ -151,6 +206,20 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
   }, actual);
 
   return !!left;
+}
+
+// An evaluator with nothing to judge is left out, as the trial does
+function judgeAll(evaluators: Evaluator[], run: AssistantRun): EvalScore[] {
+  return evaluators
+    .map((evaluator) => evaluator.evaluate(run))
+    .filter((result): result is EvalScore => !!result);
+}
+
+function joinReasons(scores: EvalScore[], separator: string): string {
+  return scores
+    .map(({ reason }) => reason)
+    .filter((reason) => !!reason)
+    .join(separator);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

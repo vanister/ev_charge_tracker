@@ -1,7 +1,16 @@
 import type { SessionsRequest } from '../../shared/assistant-types';
 import type { EvalCase, Evaluator } from '../eval-types';
-import { argsMatch, argsOmit, cleanReply, isProposal, isQuestion } from '../evaluators';
-import { buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
+import {
+  allOf,
+  anyOf,
+  argsMatch,
+  argsOmit,
+  cleanReply,
+  isProposal,
+  isQuestion,
+  noSaveClaim
+} from '../evaluators';
+import { buildFirstUseRequest, buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
@@ -88,6 +97,17 @@ export const SESSION_CASES: EvalCase[] = [
     ]
   ),
   sessionCase(
+    'first-use-sparse',
+    'No location used yet, so either a proposal the app asks about or a location question is right',
+    buildFirstUseRequest('add 25 kWh'),
+    [
+      anyOf(
+        allOf(isProposal('add'), argsMatch({ energyKwh: 25 }), argsOmit(['locationId'])),
+        isQuestion()
+      )
+    ]
+  ),
+  sessionCase(
     'missing-energy',
     'No energy given, so the model asks for it instead of proposing',
     buildRequest('add a charge at work yesterday 8pm'),
@@ -95,7 +115,7 @@ export const SESSION_CASES: EvalCase[] = [
   )
 ];
 
-// Every case checks the reply is clean, whatever else it expects
+// Every case checks the reply is clean and never claims a save, whatever else it expects
 function sessionCase(
   id: string,
   description: string,
@@ -105,5 +125,5 @@ function sessionCase(
   const { vehicles, locations, sessions } = request.context;
   const ids = [...vehicles, ...locations, ...sessions].map(({ id }) => id);
 
-  return { id, description, request, evaluators: [...evaluators, cleanReply(ids)] };
+  return { id, description, request, evaluators: [...evaluators, cleanReply(ids), noSaveClaim()] };
 }
