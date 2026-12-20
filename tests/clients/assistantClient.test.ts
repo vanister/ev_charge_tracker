@@ -15,6 +15,7 @@ const REQUEST: AssistantRequest = {
     hasMoreSessions: false
   }
 };
+const FINAL = { type: 'final', reply: { type: 'answer', text: 'ok' } };
 
 function fetchReturning(body: unknown, status = 200): typeof fetch {
   return (async () =>
@@ -28,12 +29,12 @@ describe('postAssistantMessage', () => {
     let seen: { url: string; init?: RequestInit } | undefined;
     const fetchFn = (async (url: string, init?: RequestInit) => {
       seen = { url, init };
-      return new Response(JSON.stringify({ type: 'reply', text: 'ok' }));
+      return new Response(JSON.stringify(FINAL));
     }) as unknown as typeof fetch;
 
     expect(await postAssistantMessage(REQUEST, fetchFn)).toEqual({
       success: true,
-      data: { type: 'reply', text: 'ok' }
+      data: FINAL
     });
     expect(seen?.url).toBe('/api/assistant');
     expect(seen?.init?.method).toBe('POST');
@@ -55,7 +56,7 @@ describe('postAssistantMessage', () => {
       (
         await postAssistantMessage(
           REQUEST,
-          fetchReturning({ type: 'tool_call', call: { tool: 'proposeSession', args: {} } })
+          fetchReturning({ type: 'final', reply: { type: 'proposal', text: null } })
         )
       ).success
     ).toBe(false);

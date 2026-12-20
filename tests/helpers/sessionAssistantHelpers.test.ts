@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import type { ProposeSession } from '../../shared/assistant-tools';
 import type {
   ChargingSessionRecord,
   LocationRecord,
@@ -74,8 +74,14 @@ function data(overrides: Partial<AssistantData> = {}): AssistantData {
   };
 }
 
-function resolve(args: ProposeSessionArgs, overrides: Partial<AssistantData> = {}) {
-  return resolveProposal(args, data(overrides), NOW);
+type ProposedFields = ProposeSession['session'];
+
+function add(session: ProposedFields, overrides: Partial<AssistantData> = {}) {
+  return resolveProposal({ type: 'add', session }, data(overrides), NOW);
+}
+
+function update(session: ProposedFields, overrides: Partial<AssistantData> = {}) {
+  return resolveProposal({ type: 'update', session }, data(overrides), NOW);
 }
 
 function defaultedLabels(message: AssistantMessage): string[] | undefined {
@@ -131,9 +137,9 @@ describe('buildSessionContext', () => {
   });
 });
 
-describe('resolveProposal create', () => {
+describe('resolveProposal add', () => {
   it('fills defaults, marks them and shows names on the card', () => {
-    const message = resolve({ action: 'create', energyKwh: 30, notes: 'Milano' });
+    const message = add({ energyKwh: 30, notes: 'Milano' });
 
     expect(message).toMatchObject({
       role: 'assistant',
@@ -159,13 +165,11 @@ describe('resolveProposal create', () => {
       ['Notes', 'Milano']
     ]);
     expect(message.card?.sessionId).toBeUndefined();
-    expect(message.card?.args).toEqual({ action: 'create', energyKwh: 30, notes: 'Milano' });
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When', 'Gas price']);
   });
 
   it('looks up the ids the model gave and uses that location rate', () => {
-    const message = resolve({
-      action: 'create',
+    const message = add({
       energyKwh: 12,
       locationId: '33334',
       chargedAt: '2026-11-27T23:50'
@@ -183,10 +187,10 @@ describe('resolveProposal create', () => {
   });
 
   it('names a single filled-in field and leaves gas price out of the callout', () => {
-    const args = { action: 'create', energyKwh: 12, locationId: '33334', ratePerKwh: 0.2 } as const;
-    const single = resolve({ ...args, vehicleId: toShortId(MACH_E.id) });
-    const complete = resolve({
-      ...args,
+    const fields = { energyKwh: 12, locationId: '33334', ratePerKwh: 0.2 };
+    const single = add({ ...fields, vehicleId: toShortId(MACH_E.id) });
+    const complete = add({
+      ...fields,
       vehicleId: toShortId(MACH_E.id),
       chargedAt: '2026-11-27T23:50'
     });
@@ -196,23 +200,22 @@ describe('resolveProposal create', () => {
     expect(complete.card?.callout).toBeUndefined();
   });
 
-  it('stays a create when the model also sends a session id', () => {
-    const message = resolve({ action: 'create', energyKwh: 5, sessionId: toShortId(SESSION.id) });
+  it('stays an add when the model also sends a session id', () => {
+    const message = add({ energyKwh: 5, id: toShortId(SESSION.id) });
 
     expect(message.card).toBeDefined();
     expect(message.card?.sessionId).toBeUndefined();
   });
 
   it('does not mark a free rate the model gave as defaulted', () => {
-    const message = resolve({ action: 'create', energyKwh: 5, ratePerKwh: 0 });
+    const message = add({ energyKwh: 5, ratePerKwh: 0 });
 
     expect(message.card?.session.ratePerKwh).toBe(0);
     expect(defaultedLabels(message)).not.toContain('Rate');
   });
 
   it('fills odometer and gas price the model gave, gas price in cents', () => {
-    const message = resolve({
-      action: 'create',
+    const message = add({
       energyKwh: 38,
       ratePerKwh: 0.45,
       odometer: 44023,
@@ -228,10 +231,12 @@ describe('resolveProposal create', () => {
   });
 
   it('asks for energy when it is missing', () => {
-    expect(resolve({ action: 'create', locationId: '11112' })).toMatchObject({
+    expect(add({ locationId: '11112' })).toMatchObject({
       role: 'assistant',
       text: 'How many kWh did you add?'
     });
+    // The model may send a proposal with no session at all
+    expect(add(undefined)).toMatchObject({ text: 'How many kWh did you add?' });
   });
 
   it('asks which vehicle for an unknown id or when no default is clear', () => {
@@ -241,11 +246,9 @@ describe('resolveProposal create', () => {
       preferences: { recentSessionsLimit: 10, assistantIsEnabled: true }
     };
 
-    expect(
-      resolve({ action: 'create', energyKwh: 5, vehicleId: 'zzzzz' }, twoVehicles)
-    ).toMatchObject(which);
-    expect(resolve({ action: 'create', energyKwh: 5 }, twoVehicles)).toMatchObject(which);
-    expect(resolve({ action: 'create', energyKwh: 5 }, { vehicles: [] })).toMatchObject({
+    expect(add({ energyKwh: 5, vehicleId: 'zzzzz' }, twoVehicles)).toMatchObject(which);
+    expect(add({ energyKwh: 5 }, twoVehicles)).toMatchObject(which);
+    expect(add({ energyKwh: 5 }, { vehicles: [] })).toMatchObject({
       text: 'Add a vehicle in Settings first.'
     });
   });
@@ -256,27 +259,21 @@ describe('resolveProposal create', () => {
       preferences: { recentSessionsLimit: 10, assistantIsEnabled: true }
     };
 
-    expect(resolve({ action: 'create', energyKwh: 5, vehicleId: 'a' }, twoVehicles)).toMatchObject({
+    expect(add({ energyKwh: 5, vehicleId: 'a' }, twoVehicles)).toMatchObject({
       text: 'Which vehicle: Mach-E, Model 3?'
     });
     expect(
-      resolve(
-        { action: 'create', energyKwh: 5, vehicleId: 'A1B2C' },
-        { vehicles: [MACH_E, MODEL_3] }
-      ).card?.session.vehicleId
+      add({ energyKwh: 5, vehicleId: 'A1B2C' }, { vehicles: [MACH_E, MODEL_3] }).card?.session
+        .vehicleId
     ).toBe(MACH_E.id);
     expect(
-      resolve(
-        { action: 'create', energyKwh: 5, vehicleId: MODEL_3.id },
-        { vehicles: [MACH_E, MODEL_3] }
-      ).card?.session.vehicleId
+      add({ energyKwh: 5, vehicleId: MODEL_3.id }, { vehicles: [MACH_E, MODEL_3] }).card?.session
+        .vehicleId
     ).toBe(MODEL_3.id);
   });
 
   it('asks again when the date does not exist', () => {
-    expect(
-      resolve({ action: 'create', energyKwh: 5, chargedAt: '2026-02-30T10:00' })
-    ).toMatchObject({
+    expect(add({ energyKwh: 5, chargedAt: '2026-02-30T10:00' })).toMatchObject({
       text: 'I could not read that date. When was it?'
     });
   });
@@ -284,7 +281,7 @@ describe('resolveProposal create', () => {
 
 describe('resolveProposal update', () => {
   it('changes only the given fields of a session in view', () => {
-    const message = resolve({ action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 });
+    const message = update({ id: toShortId(SESSION.id), energyKwh: 40 });
 
     expect(message).toMatchObject({
       card: {
@@ -304,8 +301,8 @@ describe('resolveProposal update', () => {
   });
 
   it('keeps stored ids and rate when the vehicle and location are no longer listed', () => {
-    const message = resolve(
-      { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
+    const message = update(
+      { id: toShortId(SESSION.id), energyKwh: 40 },
       { vehicles: [], locations: [] }
     );
 
@@ -317,10 +314,9 @@ describe('resolveProposal update', () => {
   });
 
   it('keeps the stored odometer and gas price unless the model changes them', () => {
-    const kept = resolve({ action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 });
-    const changed = resolve({
-      action: 'update',
-      sessionId: toShortId(SESSION.id),
+    const kept = update({ id: toShortId(SESSION.id), energyKwh: 40 });
+    const changed = update({
+      id: toShortId(SESSION.id),
       odometer: 12050
     });
 
@@ -329,7 +325,7 @@ describe('resolveProposal update', () => {
   });
 
   it('keeps the stored energy when the model only changes notes', () => {
-    const message = resolve({ action: 'update', sessionId: toShortId(SESSION.id), notes: 'work' });
+    const message = update({ id: toShortId(SESSION.id), notes: 'work' });
 
     expect(message.card?.session).toMatchObject({ energyKwh: SESSION.energyKwh, notes: 'work' });
   });
@@ -339,14 +335,11 @@ describe('resolveProposal update', () => {
       text: 'Which session? I can only change sessions shown in your list.'
     };
 
-    expect(resolve({ action: 'update', sessionId: 'zzzzz', energyKwh: 40 })).toMatchObject(
-      question
-    );
-    expect(resolve({ action: 'update', energyKwh: 40 })).toMatchObject(question);
-    expect(
-      resolve({ action: 'update', sessionId: 'abcde', energyKwh: 40 }, { sessions: [] })
-    ).toMatchObject(question);
-    expect(resolve({ action: 'update', sessionId: 'abc', energyKwh: 40 })).toMatchObject(question);
+    expect(update({ id: 'zzzzz', energyKwh: 40 })).toMatchObject(question);
+    expect(update({ energyKwh: 40 })).toMatchObject(question);
+    expect(update(undefined)).toMatchObject(question);
+    expect(update({ id: 'abcde', energyKwh: 40 }, { sessions: [] })).toMatchObject(question);
+    expect(update({ id: 'abc', energyKwh: 40 })).toMatchObject(question);
   });
 
   it('asks the user to narrow the filters when the session may be past the context cap', () => {
@@ -355,8 +348,8 @@ describe('resolveProposal update', () => {
       id: `${`${i}`.padStart(5, '0')}000-0000-4000-8000-000000000000`
     }));
     // The target sits past the cap, so the model never saw it and it cannot be changed
-    const message = resolve(
-      { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
+    const message = update(
+      { id: toShortId(SESSION.id), energyKwh: 40 },
       { sessions: [...filler, SESSION] }
     );
 
@@ -364,10 +357,8 @@ describe('resolveProposal update', () => {
       text: 'Which session? I can only change the newest 30 sessions in your list, so narrow the filters to find an older one.'
     });
     expect(
-      resolve(
-        { action: 'update', sessionId: toShortId(SESSION.id), energyKwh: 40 },
-        { sessions: [SESSION, ...filler] }
-      ).card?.sessionId
+      update({ id: toShortId(SESSION.id), energyKwh: 40 }, { sessions: [SESSION, ...filler] }).card
+        ?.sessionId
     ).toBe(SESSION.id);
   });
 });
