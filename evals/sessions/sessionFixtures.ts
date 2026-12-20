@@ -1,4 +1,8 @@
-import type { ProposeSession } from '../../shared/assistant-tools';
+import {
+  sessionResponseSchema,
+  type ProposeSession,
+  type SessionResponse
+} from '../../shared/assistant-tools';
 import type { SessionsRequest } from '../../shared/assistant-types';
 import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
 import { DEFAULT_LOCATIONS } from '../../app/data/constants';
@@ -110,7 +114,10 @@ export function withCard(
   cardState: CardState
 ): AssistantMessage[] {
   const card = resolveProposal(proposeSession, DATA, NOW);
-  const reply = { type: 'proposal', text: null, proposeSession } as const;
+  const modelReply: SessionResponse = { type: 'proposal', text: null, proposeSession };
+  // Parsed like the Worker parses the model's reply, so the history replays the fields in the
+  // schema's order as the app does, not in the order a case wrote them
+  const reply = sessionResponseSchema.parse(modelReply);
 
   return [createMessage('user', userText), { ...card, cardState, reply }];
 }
