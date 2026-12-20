@@ -1,56 +1,59 @@
+import type { ErrorCode } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
-import {
-  MAX_ASSISTANT_TEXT_CHARS,
-  toolCallSchema,
-  type ErrorCode,
-  type ToolDefinition
-} from '../../shared/assistant-tools';
+import type { AreaDefinition } from './area-types';
 import { parseJson } from './jsonUtils';
 import type { LlmOutput } from './llm-types';
+
+// Without structured output the model often wraps its JSON in a markdown code fence
+const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return { type: 'error', code };
 }
 
-// One tool call per reply keeps v1 single turn, so any extra calls are ignored. The model's text
-// alongside a call becomes the card's lead-in
-export function toAssistantResponse(output: LlmOutput, tools: ToolDefinition[]): AssistantResponse {
-  const text = output.text.trim();
-  const [call] = output.toolCalls;
-
-  if (!call) {
-    return text ? { type: 'reply', text } : createErrorResponse('model_error');
+// Every model response must be a final reply the area's schema accepts, so prose or a malformed
+// proposal never reaches the app. No area offers tools yet, so a tool call is a bad response too
+export function toAssistantResponse(output: LlmOutput, area: AreaDefinition): AssistantResponse {
+  if (output.toolCalls.length) {
+    return createErrorResponse('model_error');
   }
 
-  // Only the area's own tools count, even though the schema knows every tool
-  const tool = tools.find((candidate) => candidate.name === call.name);
-  // A tool with no arguments can arrive as an empty string
-  const json = parseJson(call.rawArgs.trim() || '{}');
-  const parsed =
-    tool && json.success
-      ? toolCallSchema.safeParse({ tool: tool.name, args: dropNulls(json.data) })
-      : undefined;
+  const json = parseJson(stripCodeFence(output.text.trim()));
+  const parsed = json.success ? area.finalSchema.safeParse(dropSessionNulls(json.data)) : undefined;
 
   if (!parsed?.success) {
     return createErrorResponse('model_error');
   }
 
-  return {
-    type: 'tool_call',
-    call: parsed.data,
-    // Left out when empty, so a client never shows a blank lead-in
-    ...(text && { text: text.slice(0, MAX_ASSISTANT_TEXT_CHARS) })
-  };
+  return { type: 'final', reply: parsed.data };
 }
 
-// Models often send null for a field they mean to leave out,
-// which an optional schema field would reject
-function dropNulls(value: unknown): unknown {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return value;
+function stripCodeFence(text: string): string {
+  return text.match(CODE_FENCE)?.[1] ?? text;
+}
+
+// Models often send null for a session field they mean to leave out, which an optional field would
+// reject. Only the session's fields, since a proposal's null text is a real value
+function dropSessionNulls(reply: unknown): unknown {
+  if (!isRecord(reply) || !isRecord(reply.proposeSession)) {
+    return reply;
   }
 
+  const { session } = reply.proposeSession;
+
+  if (!isRecord(session)) {
+    return reply;
+  }
+
+  return { ...reply, proposeSession: { ...reply.proposeSession, session: dropNulls(session) } };
+}
+
+function dropNulls(value: Record<string, unknown>): Record<string, unknown> {
   // != null keeps 0, false and empty strings, which are real values
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field != null));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }

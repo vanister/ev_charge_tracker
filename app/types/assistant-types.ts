@@ -1,4 +1,4 @@
-import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import type { SessionResponse } from '../../shared/assistant-tools';
 import type { AssistantArea, Turn } from '../../shared/assistant-types';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type { UserPreferences } from './preference-types';
@@ -23,8 +23,6 @@ export type ApprovalCard = {
   sessionId?: string;
   session: ResolvedSession;
   rows: ApprovalRow[];
-  // What the model sent, replayed in the history so it can revise the proposal without decoding display text
-  args: ProposeSessionArgs;
   // The app's note on the fields it filled in, kept apart so a model lead-in never replaces it
   callout?: string;
 };
@@ -38,6 +36,9 @@ export type AssistantMessage = {
   text: string;
   card?: ApprovalCard;
   cardState?: CardState;
+  // What the model sent, replayed in the history so it can revise a proposal without decoding
+  // display text. A proposal the app turned into a question is kept as that question
+  reply?: SessionResponse;
 };
 
 // What one round trip adds to the conversation
@@ -60,6 +61,6 @@ export type AssistantData = {
 // A page's assistant setup, built from the page's own data
 export type ClientAssistantArea = {
   area: AssistantArea;
-  // Builds the request from the page's data, posts it and resolves any tool call
+  // Builds the request from the page's data, posts it and resolves any proposal
   requestReply: (message: string, history: Turn[]) => Promise<AssistantReply>;
 };

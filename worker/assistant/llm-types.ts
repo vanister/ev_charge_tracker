@@ -22,6 +22,8 @@ export type LlmInput = {
   messages: LlmMessage[];
   tools: LlmTool[];
   maxTokens: number;
+  // The JSON schema the final reply must match, sent as response_format when set
+  responseSchema?: Record<string, unknown>;
 };
 
 export type LlmToolCall = {

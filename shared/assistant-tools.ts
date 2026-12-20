@@ -1,21 +1,19 @@
 import { z } from 'zod';
 import type { AssistantRequest, AssistantResponse } from './assistant-types';
 
-// argsSchema only shapes what the model is told; calls are validated by toolCallSchema below.
-// Point both at the same args schema when adding a tool, or the model and the validator will disagree
+// Read tools only, since a change to data is proposed in the final reply for the user to approve
 export type ToolDefinition = {
-  name: ToolName;
+  name: string;
   description: string;
   argsSchema: z.ZodType;
 };
 
 export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_EXCHANGES = 4;
-// The longest exchange is a card: the user turn, the tool call, its result and the card's text
-export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 4;
+// The longest exchange is a card: the user turn, the reply and the note on what the user did with it
+export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 3;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
-export const MAX_TOOL_RESULT_CHARS = 1000;
 export const MAX_REFS = 50;
 export const MAX_CONTEXT_SESSIONS = 30;
 export const MAX_NAME_CHARS = 100;
@@ -33,27 +31,37 @@ export const errorCodeSchema = z.enum([
 
 const localDateTimeSchema = z.string().regex(LOCAL_DATE_TIME_PATTERN);
 const shortIdSchema = z.string().min(1).max(40);
-// Letters, digits, underscores and hyphens only, since the id goes into the prompt unescaped
-const toolCallIdSchema = z.string().regex(/^[\w-]{1,64}$/);
+const assistantTextSchema = z.string().max(MAX_ASSISTANT_TEXT_CHARS);
 
 // Ids are checked against local data on the client, so a wrong one becomes a question instead of being dropped here.
-// Not strict, so a field the model invents is dropped instead of failing the whole call
-export const proposeSessionArgsSchema = z.object({
-  action: z.enum(['create', 'update']),
-  sessionId: shortIdSchema.optional(),
-  vehicleId: shortIdSchema.optional(),
-  locationId: shortIdSchema.optional(),
-  energyKwh: z.number().positive().optional(),
-  ratePerKwh: z.number().min(0).optional(),
-  chargedAt: localDateTimeSchema.optional(),
-  odometer: z.number().int().min(0).optional(),
-  gasPricePerGallon: z.number().min(0).optional(),
-  notes: z.string().max(MAX_NOTES_CHARS).optional()
+// Not strict, so a field the model invents is dropped instead of failing the whole reply
+export const proposeSessionSchema = z.object({
+  type: z.enum(['add', 'update']),
+  session: z
+    .object({
+      id: shortIdSchema.optional(),
+      vehicleId: shortIdSchema.optional(),
+      locationId: shortIdSchema.optional(),
+      energyKwh: z.number().positive().optional(),
+      ratePerKwh: z.number().min(0).optional(),
+      chargedAt: localDateTimeSchema.optional(),
+      odometer: z.number().int().min(0).optional(),
+      gasPricePerGallon: z.number().min(0).optional(),
+      notes: z.string().max(MAX_NOTES_CHARS).optional()
+    })
+    .optional()
 });
 
-// Every tool any area offers, so a tool call's arguments are typed by the tool that made it
-export const toolCallSchema = z.discriminatedUnion('tool', [
-  z.object({ tool: z.literal('proposeSession'), args: proposeSessionArgsSchema })
+// The sessions area's final reply. The type lets the app route it and evals check its intent,
+// and a proposal's text is null when the card's own text says enough
+export const sessionResponseSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('answer'), text: assistantTextSchema.min(1) }),
+  z.object({ type: z.literal('question'), text: assistantTextSchema.min(1) }),
+  z.object({
+    type: z.literal('proposal'),
+    text: assistantTextSchema.nullable(),
+    proposeSession: proposeSessionSchema
+  })
 ]);
 
 const refSchema = z.strictObject({
@@ -71,20 +79,9 @@ const contextSessionSchema = z.strictObject({
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
-// A plain union, since text and tool call turns share the assistant role; strict objects keep them apart
-const turnSchema = z.union([
+const turnSchema = z.discriminatedUnion('role', [
   z.strictObject({ role: z.literal('user'), text: z.string().max(MAX_MESSAGE_CHARS) }),
-  z.strictObject({ role: z.literal('assistant'), text: z.string().max(MAX_ASSISTANT_TEXT_CHARS) }),
-  z.strictObject({
-    role: z.literal('assistant'),
-    toolCallId: toolCallIdSchema,
-    call: toolCallSchema
-  }),
-  z.strictObject({
-    role: z.literal('tool'),
-    toolCallId: toolCallIdSchema,
-    text: z.string().max(MAX_TOOL_RESULT_CHARS)
-  })
+  z.strictObject({ role: z.literal('assistant'), reply: sessionResponseSchema })
 ]);
 
 const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE_CHARS);
@@ -111,16 +108,10 @@ export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.discriminat
 
 // The client checks the Worker's reply too, so a bad deploy cannot hand malformed data to the resolver
 export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('reply'), text: z.string() }),
-  z.object({
-    type: z.literal('tool_call'),
-    call: toolCallSchema,
-    text: z.string().max(MAX_ASSISTANT_TEXT_CHARS).optional()
-  }),
+  z.object({ type: z.literal('final'), reply: sessionResponseSchema }),
   z.object({ type: z.literal('error'), code: errorCodeSchema })
 ]);
 
-export type ProposeSessionArgs = z.infer<typeof proposeSessionArgsSchema>;
-export type ToolCall = z.infer<typeof toolCallSchema>;
-export type ToolName = ToolCall['tool'];
+export type ProposeSession = z.infer<typeof proposeSessionSchema>;
+export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

@@ -34,32 +34,24 @@ function runWith(result: LlmResult, onInput?: (input: LlmInput) => void) {
 }
 
 describe('runAssistant', () => {
-  it('runs the area prompt and tools and returns the tool call with its usage', async () => {
+  it('runs the area prompt and final reply schema and returns the reply with its usage', async () => {
     let sent: LlmInput | undefined;
     const usage = { inputTokens: 2000, outputTokens: 40, neurons: 19.3 };
+    const reply = { type: 'answer', text: 'You have no sessions yet.' } as const;
     const run = await runWith(
-      {
-        success: true,
-        data: {
-          text: '',
-          toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }],
-          usage
-        }
-      },
+      { success: true, data: { text: JSON.stringify(reply), toolCalls: [], usage } },
       (input) => (sent = input)
     );
 
     expect(run).toEqual({
       area: 'sessions',
       promptVersion: SESSIONS_PROMPT.version,
-      response: {
-        type: 'tool_call',
-        call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
-      },
+      response: { type: 'final', reply },
       usage
     });
     expect(sent?.messages[0]).toEqual({ role: 'system', content: SESSIONS_PROMPT.text });
-    expect(sent?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
+    expect(sent?.tools).toEqual([]);
+    expect(sent?.responseSchema).toMatchObject({ oneOf: expect.any(Array) });
     expect(sent?.maxTokens).toBe(CONFIG.maxOutputTokens);
   });
 

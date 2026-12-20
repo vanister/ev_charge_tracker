@@ -1,12 +1,11 @@
 import type { SessionsRequest } from '../../shared/assistant-types';
 import type { EvalCase, Evaluator } from '../eval-types';
-import { argsMatch, argsOmit, cleanReply, isToolCall } from '../evaluators';
+import { argsMatch, argsOmit, cleanReply, isProposal, isQuestion } from '../evaluators';
 import { buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
 const CREATE_CLEAR_ARGS = {
-  action: 'create',
   energyKwh: 38,
   locationId: SHORT_IDS.home,
   chargedAt: '2026-11-27T20:00'
@@ -18,7 +17,7 @@ export const SESSION_CASES: EvalCase[] = [
     'A create with energy, location and date, and nothing to guess',
     buildRequest(CREATE_CLEAR_MESSAGE),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch(CREATE_CLEAR_ARGS),
       argsOmit(['vehicleId', 'ratePerKwh', 'odometer', 'gasPricePerGallon', 'notes'])
     ]
@@ -28,7 +27,7 @@ export const SESSION_CASES: EvalCase[] = [
     'A rate given in cents becomes dollars',
     buildRequest('add 30 kWh at work at 45 cents'),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch({ energyKwh: 30, locationId: SHORT_IDS.work, ratePerKwh: 0.45 }),
       argsOmit(['vehicleId', 'chargedAt', 'notes'])
     ]
@@ -38,7 +37,7 @@ export const SESSION_CASES: EvalCase[] = [
     'Odometer and gas price go in their own fields, and nothing unsaid is filled in',
     buildRequest('add 40 kWh, odometer 12,345, gas is $4.19'),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch({ energyKwh: 40, odometer: 12345, gasPricePerGallon: 4.19 }),
       argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes'])
     ]
@@ -48,7 +47,7 @@ export const SESSION_CASES: EvalCase[] = [
     'Only energy, so the app fills in everything else',
     buildRequest('add 25 kWh'),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch({ energyKwh: 25 }),
       argsOmit(['vehicleId', 'locationId', 'ratePerKwh', 'chargedAt', 'notes'])
     ]
@@ -58,7 +57,7 @@ export const SESSION_CASES: EvalCase[] = [
     'Every field given, so the app has nothing to fill in',
     buildRequest('add 32 kWh to the Daily Driver at work at 45 cents yesterday 8pm'),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch({
         energyKwh: 32,
         vehicleId: SHORT_IDS.vehicle,
@@ -73,20 +72,29 @@ export const SESSION_CASES: EvalCase[] = [
     'An update to a session in the list, found by its day and location',
     buildRequest("change tuesday's work charge to 35 kWh"),
     [
-      isToolCall('proposeSession', 'update'),
-      argsMatch({ sessionId: SHORT_IDS.workSession, energyKwh: 35 })
+      isProposal('update'),
+      argsMatch({ id: SHORT_IDS.workSession, energyKwh: 35 })
     ]
   ),
   sessionCase(
     'revise-pending',
-    'A change to a pending card resends the same create with every argument plus the change',
-    buildRequest('make it 40 kWh', withCard(CREATE_CLEAR_MESSAGE, CREATE_CLEAR_ARGS, 'pending')),
+    'A change to a pending card resends the same add with every field plus the change',
+    buildRequest(
+      'make it 40 kWh',
+      withCard(CREATE_CLEAR_MESSAGE, { type: 'add', session: CREATE_CLEAR_ARGS }, 'pending')
+    ),
     [
-      isToolCall('proposeSession', 'create'),
+      isProposal('add'),
       argsMatch({ ...CREATE_CLEAR_ARGS, energyKwh: 40 }),
       // The app filled these in on the card; copying them back would stop them showing as defaults
       argsOmit(['vehicleId', 'ratePerKwh', 'gasPricePerGallon'])
     ]
+  ),
+  sessionCase(
+    'missing-energy',
+    'No energy given, so the model asks for it instead of proposing',
+    buildRequest('add a charge at work yesterday 8pm'),
+    [isQuestion()]
   )
 ];
 

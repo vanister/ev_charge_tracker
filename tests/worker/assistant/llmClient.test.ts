@@ -21,6 +21,12 @@ describe('parseWorkersAiResponse', () => {
     });
   });
 
+  it('turns a response already parsed from structured output back into JSON text', () => {
+    const raw = { response: { type: 'answer', text: 'Hi' } };
+
+    expect(parseWorkersAiResponse(raw)?.text).toBe('{"type":"answer","text":"Hi"}');
+  });
+
   it('reads the OpenAI style choices shape with string arguments', () => {
     const raw = {
       choices: [
@@ -102,6 +108,22 @@ describe('createWorkersAiClient', () => {
       chat_template_kwargs: { enable_thinking: false }
     });
     expect(sent.inputs).not.toHaveProperty('stream');
+    expect(sent.inputs).not.toHaveProperty('response_format');
+  });
+
+  it('sends the response schema as response_format when one is set', async () => {
+    let sent: Record<string, unknown> = {};
+    const ai = {
+      run: async (_model: string, inputs: Record<string, unknown>) => {
+        sent = inputs;
+        return { response: 'ok' };
+      }
+    } as unknown as Ai;
+    const responseSchema = { type: 'object' };
+
+    await createWorkersAiClient(ai, 'model-x').run({ ...INPUT, responseSchema });
+
+    expect(sent.response_format).toEqual({ type: 'json_schema', json_schema: responseSchema });
   });
 
   it('maps a thrown quota error and an unreadable response', async () => {

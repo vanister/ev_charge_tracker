@@ -1,17 +1,14 @@
-import type { ErrorCode, ToolCall } from './assistant-tools';
+import type { ErrorCode, SessionResponse } from './assistant-tools';
 
 export type AssistantArea = 'sessions';
 
 // The first few characters of a record id, which the model copies more reliably than a full uuid
 export type ShortId = string;
 
-// A tool call is replayed as the call the model made and a tool result with what became of it,
-// so the model sees its own calls in the standard shape instead of a text description it might copy
-export type Turn =
-  | { role: 'user'; text: string }
-  | { role: 'assistant'; text: string }
-  | { role: 'assistant'; toolCallId: string; call: ToolCall }
-  | { role: 'tool'; toolCallId: string; text: string };
+// An assistant turn replays the JSON the model wrote, so it sees its own replies in the shape it
+// must answer in. What the user did with a card rides in a user turn as a note, since a field the
+// model never wrote would be copied into its next reply
+export type Turn = { role: 'user'; text: string } | { role: 'assistant'; reply: SessionResponse };
 
 export type ContextRef = {
   id: ShortId;
@@ -50,6 +47,5 @@ export type SessionsRequest = {
 export type AssistantRequest = SessionsRequest;
 
 export type AssistantResponse =
-  | { type: 'reply'; text: string }
-  | { type: 'tool_call'; call: ToolCall; text?: string }
+  | { type: 'final'; reply: SessionResponse }
   | { type: 'error'; code: ErrorCode };

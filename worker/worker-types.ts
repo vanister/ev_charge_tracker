@@ -7,4 +7,5 @@ export type Env = {
   ASSISTANT_MODEL?: string;
   ASSISTANT_MAX_OUTPUT_TOKENS?: string;
   ASSISTANT_MAX_REQUEST_BYTES?: string;
+  ASSISTANT_STRUCTURED_OUTPUT?: string;
 };

@@ -4,7 +4,7 @@ import { AREAS } from './areaRegistry';
 import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
 import type { LlmErrorKind } from './llm-types';
-import { toLlmTools } from './llmClient';
+import { toLlmTools, toModelSchema } from './llmClient';
 import type { AssistantDeps, AssistantRun } from './run-assistant-types';
 
 const LLM_ERROR_CODES: Record<LlmErrorKind, ErrorCode> = {
@@ -23,14 +23,15 @@ export async function runAssistant(
   const result = await deps.llm.run({
     messages: buildPrompt(request),
     tools: toLlmTools(area.tools),
-    maxTokens: deps.config.maxOutputTokens
+    maxTokens: deps.config.maxOutputTokens,
+    responseSchema: deps.config.structuredOutput ? toModelSchema(area.finalSchema) : undefined
   });
 
   return {
     area: request.area,
     promptVersion: area.prompt.version,
     response: result.success
-      ? toAssistantResponse(result.data, area.tools)
+      ? toAssistantResponse(result.data, area)
       : createErrorResponse(LLM_ERROR_CODES[result.error]),
     usage: result.success ? result.data.usage : undefined
   };

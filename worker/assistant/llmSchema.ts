@@ -19,9 +19,9 @@ const usageSchema = z
   .catch(undefined);
 
 // The documented Workers AI shape is { response, tool_calls }; the OpenAI-style choices shape is
-// tolerated too
+// tolerated too. With response_format set, response can arrive as the already parsed JSON object
 export const workersAiResponseSchema = z.object({
-  response: z.string().nullish(),
+  response: z.union([z.string(), z.record(z.string(), z.unknown())]).nullish(),
   tool_calls: z.array(rawToolCallSchema).nullish(),
   choices: z
     .array(

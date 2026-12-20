@@ -6,7 +6,7 @@ import {
   MAX_NOTES_CHARS,
   MAX_REFS,
   SHORT_ID_LENGTH,
-  type ProposeSessionArgs
+  type ProposeSession
 } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type {
@@ -64,17 +64,18 @@ export function buildSessionContext(
   };
 }
 
-// A create fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
+// An add fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
 export function resolveProposal(
-  args: ProposeSessionArgs,
+  proposal: ProposeSession,
   data: AssistantData,
   now: number
 ): AssistantMessage {
-  const isUpdate = args.action === 'update';
+  const args = proposal.session ?? {};
+  const isUpdate = proposal.type === 'update';
   // Only the sessions the model was shown can be changed
   const existing =
-    isUpdate && args.sessionId
-      ? findByShortId(data.sessions.slice(0, MAX_CONTEXT_SESSIONS), args.sessionId)
+    isUpdate && args.id
+      ? findByShortId(data.sessions.slice(0, MAX_CONTEXT_SESSIONS), args.id)
       : undefined;
 
   if (isUpdate && !existing) {
@@ -141,11 +142,10 @@ export function resolveProposal(
         gasPriceCents: args.gasPricePerGallon == null
       };
 
-  return toCardMessage(args, existing?.id, session, defaulted, data);
+  return toCardMessage(existing?.id, session, defaulted, data);
 }
 
 function toCardMessage(
-  args: ProposeSessionArgs,
   sessionId: string | undefined,
   session: ResolvedSession,
   defaulted: Defaulted,
@@ -193,7 +193,7 @@ function toCardMessage(
   const callout = describeDefaults(defaulted);
 
   return createMessage('assistant', callout ?? APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value), args, callout },
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value), callout },
     cardState: 'pending'
   });
 }

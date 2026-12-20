@@ -1,4 +1,4 @@
-import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import type { ProposeSession } from '../../shared/assistant-tools';
 import type { SessionsRequest } from '../../shared/assistant-types';
 import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
 import { DEFAULT_LOCATIONS } from '../../app/data/constants';
@@ -99,16 +99,16 @@ export function buildRequest(message: string, history: AssistantMessage[] = []):
   );
 }
 
-// A user message and the card the app made from the model's call, as the panel holds them
+// A user message and the card the app made from the model's proposal, as the panel holds them
 export function withCard(
   userText: string,
-  args: ProposeSessionArgs,
+  proposeSession: ProposeSession,
   cardState: CardState
 ): AssistantMessage[] {
-  const card = resolveProposal(args, DATA, NOW);
+  const card = resolveProposal(proposeSession, DATA, NOW);
+  const reply = { type: 'proposal', text: null, proposeSession } as const;
 
-  // A fixed id, since it becomes the tool call id in the prompt
-  return [createMessage('user', userText), { ...card, id: 'card-1', cardState }];
+  return [createMessage('user', userText), { ...card, cardState, reply }];
 }
 
 // Fails the run at load, since every case built on a missing location would be scored wrong

@@ -1,10 +1,4 @@
-import { proposeSessionArgsSchema, type ToolDefinition } from '../../../shared/assistant-tools';
+import type { ToolDefinition } from '../../../shared/assistant-tools';
 
-export const SESSION_TOOLS: ToolDefinition[] = [
-  {
-    name: 'proposeSession',
-    description:
-      'Propose adding a charging session, or changing one listed in the context. Refer to vehicles, locations and sessions by their id from the context.',
-    argsSchema: proposeSessionArgsSchema
-  }
-];
+// Empty until the tool loop adds findSessions. Proposals are part of the final reply, not a tool
+export const SESSION_TOOLS: ToolDefinition[] = [];
