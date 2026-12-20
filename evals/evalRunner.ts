@@ -64,9 +64,9 @@ async function runWithDeps(
   }
 }
 
-// The time is in the name so several runs on one day are all kept
+// The time to the second is in the name, so runs started in the same minute are all kept
 async function writeReport(suite: string, report: EvalReport): Promise<string> {
-  const stamp = report.startedAt.slice(0, 16).replace(':', '');
+  const stamp = report.startedAt.slice(0, 19).replaceAll(':', '');
   const model = report.model.split('/').at(-1);
   const path = `${RESULTS_DIR}/${stamp}-${suite}-p${report.promptVersion}-${model}.json`;
 
