@@ -84,6 +84,10 @@ export function formatDateGroupHeader(timestamp: number, prefs?: DateTimeFormatP
   return format(timestamp, `EEEE, ${resolveDatePattern(prefs?.dateFormat)}`);
 }
 
+export function formatWeekday(timestamp: number): string {
+  return format(timestamp, 'EEEE');
+}
+
 export function getMonthKey(timestamp: Date | number): string {
   return format(timestamp, 'yyyy-MM');
 }

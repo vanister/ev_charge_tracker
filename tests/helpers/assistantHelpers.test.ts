@@ -10,6 +10,8 @@ const CARD: ApprovalCard = {
 
 const CONTEXT = {
   now: '2026-11-28T09:30',
+  weekday: 'Saturday',
+  defaults: {},
   timeZone: 'UTC',
   vehicles: [],
   locations: [],

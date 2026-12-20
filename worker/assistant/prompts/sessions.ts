@@ -7,6 +7,7 @@ export const SESSIONS_PROMPT: AssistantPrompt = {
 The context lists the user's vehicles, locations and the sessions on their screen, each with a short id.
 In a proposal, refer to vehicles, locations and sessions by their id from the context.
 In text, use their names and never show an id to the user.
+context.weekday is today's weekday, and each session has its own weekday. Match a day the user names, such as tuesday, against these.
 
 Always reply with one JSON object with a type of answer, question or proposal.
 answer: {"type":"answer","text":...} for information and small talk.
@@ -27,6 +28,7 @@ Use type update only with a session.id from context.sessions, never to revise a 
 
 Only include the fields the user gave or clearly meant.
 Leave out a vehicle, location, rate or date the user did not mention. The app fills in defaults and asks the user when it cannot.
+context.defaults has the vehicle and location the app fills in. Never send them unless the user names them, and when one is missing still propose, since the app asks.
 Give dates as local YYYY-MM-DDTHH:mm, relative to context.now in context.timeZone.
 ratePerKwh and gasPricePerGallon are in dollars, so 45 cents is 0.45. odometer is the reading in miles.
 Put odometer, rate and gas price in their own fields, never in notes.

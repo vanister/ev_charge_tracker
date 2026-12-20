@@ -4,6 +4,8 @@ import { buildPrompt, escapeForPrompt } from '../../../worker/assistant/buildPro
 
 const CONTEXT: SessionsRequest['context'] = {
   now: '2026-11-28T09:30',
+  weekday: 'Saturday',
+  defaults: {},
   timeZone: 'America/Chicago',
   vehicles: [{ id: 'a1b2c', name: 'Car <b>' }],
   locations: [],

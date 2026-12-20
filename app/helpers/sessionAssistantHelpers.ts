@@ -16,7 +16,7 @@ import type {
   ResolvedSession,
   SessionField
 } from '../types/assistant-types';
-import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
+import { formatDateTime, formatWeekday, timestampToDatetimeLocal } from '../utilities/dateUtils';
 import { formatEnergy, formatGasPrice, formatOdometer, formatRate } from '../utilities/formatUtils';
 import { clampText, createMessage } from './assistantHelpers';
 import { getVehicleDisplayName } from './sessionHelpers';
@@ -48,8 +48,12 @@ export function buildSessionContext(
   now: number,
   timeZone: string
 ): SessionContext {
+  const defaultVehicle = preferOrOnly(data.vehicles, data.preferences.lastVehicleId);
+  const defaultLocation = preferOrOnly(data.locations, data.preferences.lastLocationId);
+
   return {
     now: timestampToDatetimeLocal(now),
+    weekday: formatWeekday(now),
     timeZone,
     vehicles: data.vehicles.slice(0, MAX_REFS).map((vehicle) => ({
       id: toShortId(vehicle.id),
@@ -59,6 +63,11 @@ export function buildSessionContext(
       id: toShortId(location.id),
       name: clampText(location.name, MAX_NAME_CHARS)
     })),
+    // The same defaults the resolver fills in, so the model and the card agree
+    defaults: {
+      vehicleId: defaultVehicle && toShortId(defaultVehicle.id),
+      locationId: defaultLocation && toShortId(defaultLocation.id)
+    },
     sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession),
     hasMoreSessions: hasMoreSessions(data)
   };
@@ -236,6 +245,7 @@ function toContextSession(session: ChargingSessionRecord): ContextSession {
     energyKwh: session.energyKwh,
     ratePerKwh: session.ratePerKwh,
     chargedAt: timestampToDatetimeLocal(session.chargedAt),
+    weekday: formatWeekday(session.chargedAt),
     notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
   };
 }

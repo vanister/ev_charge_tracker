@@ -22,15 +22,26 @@ export type ContextSession = {
   energyKwh: number;
   ratePerKwh: number;
   chargedAt: string;
+  // Small models get weekdays wrong, so a day the user names is matched against this
+  weekday: string;
   notes?: string;
+};
+
+// What the app fills in when the user names no vehicle or location, so the model leaves them out
+// instead of asking. Missing when there is no clear default, and the app asks then
+export type ContextDefaults = {
+  vehicleId?: ShortId;
+  locationId?: ShortId;
 };
 
 // Dates are local date-time strings (YYYY-MM-DDTHH:mm) plus timeZone, so the model never does timestamp math
 export type SessionContext = {
   now: string;
+  weekday: string;
   timeZone: string;
   vehicles: ContextRef[];
   locations: ContextRef[];
+  defaults: ContextDefaults;
   // Only the sessions on screen in the list, which are the only ones the assistant may change
   sessions: ContextSession[];
   // The list shows more sessions than fit, so the model can tell a missing session from a hidden one

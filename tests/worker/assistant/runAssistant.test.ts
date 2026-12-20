@@ -15,6 +15,8 @@ const REQUEST: AssistantRequest = {
   history: [],
   context: {
     now: '2026-11-28T09:30',
+    weekday: 'Saturday',
+    defaults: {},
     timeZone: 'UTC',
     vehicles: [],
     locations: [],

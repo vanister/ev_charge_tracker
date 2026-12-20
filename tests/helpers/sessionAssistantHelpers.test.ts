@@ -89,9 +89,11 @@ function defaultedLabels(message: AssistantMessage): string[] | undefined {
 }
 
 describe('buildSessionContext', () => {
-  it('sends short ids, names and the sessions in view with local dates', () => {
+  it('sends short ids, names, defaults and the sessions in view with local dates', () => {
     expect(buildSessionContext(data(), NOW, TZ)).toEqual({
       now: '2026-11-28T09:30',
+      weekday: 'Saturday',
+      defaults: { vehicleId: 'a1b2c', locationId: '11112' },
       timeZone: TZ,
       vehicles: [{ id: 'a1b2c', name: 'Mach-E' }],
       locations: [
@@ -106,10 +108,26 @@ describe('buildSessionContext', () => {
           energyKwh: 30,
           ratePerKwh: 0.125,
           chargedAt: '2026-11-27T20:00',
+          weekday: 'Friday',
           notes: 'overnight'
         }
       ],
       hasMoreSessions: false
+    });
+  });
+
+  it('defaults to the only record or the last used one, and leaves out an unclear default', () => {
+    const noLastUsed = { recentSessionsLimit: 10, assistantIsEnabled: true };
+    const context = buildSessionContext(
+      data({ vehicles: [MACH_E, MODEL_3], preferences: noLastUsed }),
+      NOW,
+      TZ
+    );
+
+    expect(context.defaults).toEqual({ vehicleId: undefined, locationId: undefined });
+    expect(buildSessionContext(data({ preferences: noLastUsed }), NOW, TZ).defaults).toEqual({
+      vehicleId: 'a1b2c',
+      locationId: undefined
     });
   });
 

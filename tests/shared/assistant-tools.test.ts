@@ -7,6 +7,8 @@ import {
 
 const CONTEXT = {
   now: '2026-11-28T09:30',
+  weekday: 'Saturday',
+  defaults: {},
   timeZone: 'America/Chicago',
   vehicles: [],
   locations: [],
@@ -51,7 +53,8 @@ describe('assistant tools schemas', () => {
       locationId: '01234',
       energyKwh: 1,
       ratePerKwh: 0.1,
-      chargedAt: '2026-11-28T09:30'
+      chargedAt: '2026-11-28T09:30',
+      weekday: 'Saturday'
     };
     const sessions = Array.from({ length: 31 }, () => session);
 
