@@ -108,10 +108,11 @@ describe('createWorkersAiClient', () => {
       chat_template_kwargs: { enable_thinking: false }
     });
     expect(sent.inputs).not.toHaveProperty('stream');
+    expect(sent.inputs).not.toHaveProperty('tools');
     expect(sent.inputs).not.toHaveProperty('response_format');
   });
 
-  it('sends the response schema as response_format when one is set', async () => {
+  it('sends tools and the response schema as response_format when they are set', async () => {
     let sent: Record<string, unknown> = {};
     const ai = {
       run: async (_model: string, inputs: Record<string, unknown>) => {
@@ -120,9 +121,11 @@ describe('createWorkersAiClient', () => {
       }
     } as unknown as Ai;
     const responseSchema = { type: 'object' };
+    const tools = [{ name: 'findSessions', description: 'Find sessions', parameters: {} }];
 
-    await createWorkersAiClient(ai, 'model-x').run({ ...INPUT, responseSchema });
+    await createWorkersAiClient(ai, 'model-x').run({ ...INPUT, tools, responseSchema });
 
+    expect(sent.tools).toEqual(tools);
     expect(sent.response_format).toEqual({ type: 'json_schema', json_schema: responseSchema });
   });
 

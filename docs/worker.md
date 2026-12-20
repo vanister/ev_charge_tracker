@@ -32,7 +32,7 @@ method check (405)
   → assistantRequestSchema (zod, strict, a union on area so each area's context is checked)
   → runAssistant           the assistant's turn, with no HTTP in it (shared with the evals):
       → buildPrompt         system prompt + history as sent (user text escaped, assistant turns as the model's own reply JSON, prompt-safe) + newest user turn with escaped <context>, adjacent user turns joined into one
-      → LlmClient.run       one call, no streaming, tools for the request's area only (AREAS[area]), the area's finalSchema as response_format unless structured output is off
+      → LlmClient.run       one call, no streaming, tools for the request's area only (AREAS[area]) and left out when it has none, since Workers AI can reject an empty array, the area's finalSchema as response_format unless structured output is off
       → toAssistantResponse final ({ reply }, the model's JSON checked against the area's finalSchema) | error (an error carries only its code; the client has its own text)
   → JSON response
 ```

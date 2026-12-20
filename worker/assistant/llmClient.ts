@@ -90,7 +90,8 @@ function runModel(ai: Ai, modelName: string, input: LlmInput): Promise<unknown> 
 
   return run(modelName, {
     messages: input.messages,
-    tools: input.tools,
+    // Workers AI can reject an empty tools array with a 400, so an area with no tools sends none
+    ...(input.tools.length && { tools: input.tools }),
     max_tokens: input.maxTokens,
     // Thinking tokens cost neurons and add delay
     chat_template_kwargs: { enable_thinking: false },
