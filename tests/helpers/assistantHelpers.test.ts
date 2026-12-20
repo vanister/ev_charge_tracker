@@ -136,12 +136,13 @@ describe('toHistory', () => {
     expect(history[0]).toEqual({ role: 'user', text: 'q2' });
   });
 
-  it('replays a pending card as the model reply with no note', () => {
+  it('notes that a pending card is not approved yet, so a revision is not sent as an update', () => {
     const messages = [createMessage('user', 'add 30'), cardMessage(CARD)];
 
     expect(toHistory(messages)).toEqual([
       { role: 'user', text: 'add 30' },
-      { role: 'assistant', reply: PROPOSAL }
+      { role: 'assistant', reply: PROPOSAL },
+      { role: 'user', text: '[The user has not approved it yet.]' }
     ]);
   });
 

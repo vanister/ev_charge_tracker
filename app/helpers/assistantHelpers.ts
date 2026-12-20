@@ -23,10 +23,10 @@ import { generateId } from '../utilities/dataUtils';
 
 const NO_REPLY: AssistantReply = { isDisabled: false };
 
-type SettledCardState = Exclude<CardState, 'pending'>;
-
-// A pending card has no outcome yet, so it gets no note
-const CARD_OUTCOMES: Record<SettledCardState, string> = {
+// A pending card gets a note too, or the model takes its own proposal as saved and revises it with
+// an update
+const CARD_OUTCOMES: Record<CardState, string> = {
+  pending: 'The user has not approved it yet.',
   approved: 'The user approved it and it is saved.',
   discarded: 'The user discarded it.',
   replaced: 'A newer proposal replaced it.'
@@ -130,14 +130,13 @@ function toReplayedReply(message: AssistantMessage): SessionResponse {
 // What the user did with a card rides in a user turn, since a field in the replayed JSON that the
 // model never wrote would be copied into its next reply
 function toOutcomeNotes(message: AssistantMessage): Turn[] {
-  const cardState = message.cardState ?? 'pending';
-
-  if (!message.card || cardState === 'pending') {
+  if (!message.card) {
     return [];
   }
 
   // The clamp leaves room for the brackets that mark the turn as an app note
-  const note = clampText(describeOutcome(message.card, cardState), MAX_MESSAGE_CHARS - 2);
+  const outcome = describeOutcome(message.card, message.cardState ?? 'pending');
+  const note = clampText(outcome, MAX_MESSAGE_CHARS - 2);
 
   return [{ role: 'user', text: `[${note}]` }];
 }
@@ -145,7 +144,7 @@ function toOutcomeNotes(message: AssistantMessage): Turn[] {
 // Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them
 // in again. They come last because they hold stored names of any length, so the clamp trims them
 // before the outcome
-function describeOutcome(card: ApprovalCard, cardState: SettledCardState): string {
+function describeOutcome(card: ApprovalCard, cardState: CardState): string {
   const defaults = card.rows
     .filter((row) => row.isDefaulted)
     .map((row) => `${row.label}: ${row.value}`)
