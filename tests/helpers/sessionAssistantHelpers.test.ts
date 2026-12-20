@@ -92,7 +92,7 @@ describe('buildSessionContext', () => {
   it('sends short ids, names, defaults and the sessions in view with local dates', () => {
     expect(buildSessionContext(data(), NOW, TZ)).toEqual({
       now: '2026-11-28T09:30',
-      weekday: 'Saturday',
+      dayOfWeek: 'Saturday',
       defaults: { vehicleId: 'a1b2c', locationId: '11112' },
       timeZone: TZ,
       vehicles: [{ id: 'a1b2c', name: 'Mach-E' }],
@@ -108,7 +108,7 @@ describe('buildSessionContext', () => {
           energyKwh: 30,
           ratePerKwh: 0.125,
           chargedAt: '2026-11-27T20:00',
-          weekday: 'Friday',
+          dayOfWeek: 'Friday',
           notes: 'overnight'
         }
       ],

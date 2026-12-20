@@ -7,7 +7,7 @@ import {
 
 const CONTEXT = {
   now: '2026-11-28T09:30',
-  weekday: 'Saturday',
+  dayOfWeek: 'Saturday',
   defaults: {},
   timeZone: 'America/Chicago',
   vehicles: [],
@@ -54,7 +54,7 @@ describe('assistant tools schemas', () => {
       energyKwh: 1,
       ratePerKwh: 0.1,
       chargedAt: '2026-11-28T09:30',
-      weekday: 'Saturday'
+      dayOfWeek: 'Saturday'
     };
     const sessions = Array.from({ length: 31 }, () => session);
 

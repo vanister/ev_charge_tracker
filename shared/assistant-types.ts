@@ -23,7 +23,7 @@ export type ContextSession = {
   ratePerKwh: number;
   chargedAt: string;
   // Small models get weekdays wrong, so a day the user names is matched against this
-  weekday: string;
+  dayOfWeek: string;
   notes?: string;
 };
 
@@ -37,7 +37,7 @@ export type ContextDefaults = {
 // Dates are local date-time strings (YYYY-MM-DDTHH:mm) plus timeZone, so the model never does timestamp math
 export type SessionContext = {
   now: string;
-  weekday: string;
+  dayOfWeek: string;
   timeZone: string;
   vehicles: ContextRef[];
   locations: ContextRef[];

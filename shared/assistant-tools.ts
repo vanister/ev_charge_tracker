@@ -70,8 +70,8 @@ const refSchema = z.strictObject({
   name: z.string().max(MAX_NAME_CHARS)
 });
 
-// The longest English weekday is Wednesday
-const weekdaySchema = z.string().max(9);
+// The longest English day of the week is Wednesday
+const dayOfWeekSchema = z.string().max(9);
 
 const contextSessionSchema = z.strictObject({
   id: shortIdSchema,
@@ -80,7 +80,7 @@ const contextSessionSchema = z.strictObject({
   energyKwh: z.number(),
   ratePerKwh: z.number(),
   chargedAt: localDateTimeSchema,
-  weekday: weekdaySchema,
+  dayOfWeek: dayOfWeekSchema,
   notes: z.string().max(MAX_NOTES_CHARS).optional()
 });
 
@@ -94,7 +94,7 @@ const historySchema = z.array(turnSchema).max(MAX_HISTORY_TURNS);
 
 const sessionContextSchema = z.strictObject({
   now: localDateTimeSchema,
-  weekday: weekdaySchema,
+  dayOfWeek: dayOfWeekSchema,
   timeZone: z.string().max(64),
   vehicles: z.array(refSchema).max(MAX_REFS),
   locations: z.array(refSchema).max(MAX_REFS),

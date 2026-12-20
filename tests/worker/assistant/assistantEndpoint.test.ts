@@ -16,7 +16,7 @@ const REQUEST: AssistantRequest = {
   history: [],
   context: {
     now: '2026-11-28T09:30',
-    weekday: 'Saturday',
+    dayOfWeek: 'Saturday',
     defaults: {},
     timeZone: 'UTC',
     vehicles: [],
@@ -145,7 +145,7 @@ describe('handleAssistantRequest', () => {
       energyKwh: 123.456,
       ratePerKwh: 0.123,
       chargedAt: '2026-11-28T09:30',
-      weekday: 'Wednesday',
+      dayOfWeek: 'Wednesday',
       notes: 'z'.repeat(200)
     };
     const body = {
@@ -157,7 +157,7 @@ describe('handleAssistantRequest', () => {
       })),
       context: {
         ...REQUEST.context,
-        weekday: 'Wednesday',
+        dayOfWeek: 'Wednesday',
         defaults: { vehicleId: id, locationId: id },
         vehicles: Array(50).fill(ref),
         locations: Array(50).fill(ref),

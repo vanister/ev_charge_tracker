@@ -53,7 +53,7 @@ export function buildSessionContext(
 
   return {
     now: timestampToDatetimeLocal(now),
-    weekday: formatWeekday(now),
+    dayOfWeek: formatWeekday(now),
     timeZone,
     vehicles: data.vehicles.slice(0, MAX_REFS).map((vehicle) => ({
       id: toShortId(vehicle.id),
@@ -245,7 +245,7 @@ function toContextSession(session: ChargingSessionRecord): ContextSession {
     energyKwh: session.energyKwh,
     ratePerKwh: session.ratePerKwh,
     chargedAt: timestampToDatetimeLocal(session.chargedAt),
-    weekday: formatWeekday(session.chargedAt),
+    dayOfWeek: formatWeekday(session.chargedAt),
     notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
   };
 }
