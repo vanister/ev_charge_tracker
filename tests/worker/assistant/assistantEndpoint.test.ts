@@ -41,7 +41,8 @@ function fakeLlm(result: LlmResult, onInput?: (input: LlmInput) => void): LlmCli
   };
 }
 
-const OK_LLM = fakeLlm({ success: true, data: { text: 'Hello', toolCalls: [] } });
+const ANSWER = { type: 'answer', text: 'Hello' };
+const OK_LLM = fakeLlm({ success: true, data: { text: JSON.stringify(ANSWER), toolCalls: [] } });
 
 function deps(llm: LlmClient = OK_LLM, config: Partial<AssistantConfig> = {}): AssistantDeps {
   return { llm, config: { ...readAssistantConfig(fakeEnv()), ...config } };
@@ -66,16 +67,15 @@ describe('handleAssistantRequest', () => {
     logSpy.mockRestore();
   });
 
-  it('returns one JSON response with no caching for a tool call', async () => {
+  it('returns one JSON response with no caching for a proposal', async () => {
     let llmInput: LlmInput | undefined;
+    const proposal = {
+      type: 'proposal',
+      text: null,
+      proposeSession: { type: 'add', session: { energyKwh: 30 } }
+    };
     const llm = fakeLlm(
-      {
-        success: true,
-        data: {
-          text: '',
-          toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
-        }
-      },
+      { success: true, data: { text: JSON.stringify(proposal), toolCalls: [] } },
       (input) => (llmInput = input)
     );
 
@@ -84,11 +84,9 @@ describe('handleAssistantRequest', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toContain('application/json');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(await response.json()).toEqual({
-      type: 'tool_call',
-      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
-    });
-    expect(llmInput?.tools.map((tool) => tool.name)).toEqual(['proposeSession']);
+    expect(await response.json()).toEqual({ type: 'final', reply: proposal });
+    expect(llmInput?.tools).toEqual([]);
+    expect(llmInput?.responseSchema).toBeDefined();
     expect(llmInput?.maxTokens).toBe(512);
   });
 
@@ -150,7 +148,10 @@ describe('handleAssistantRequest', () => {
     const body = {
       ...REQUEST,
       message: 'm'.repeat(500),
-      history: Array.from({ length: 16 }, () => ({ role: 'assistant', text: 'a'.repeat(2000) })),
+      history: Array.from({ length: 12 }, () => ({
+        role: 'assistant',
+        reply: { type: 'answer', text: 'a'.repeat(2000) }
+      })),
       context: {
         ...REQUEST.context,
         vehicles: Array(50).fill(ref),
@@ -160,7 +161,7 @@ describe('handleAssistantRequest', () => {
     };
     const response = await handleAssistantRequest(post(body), fakeEnv(), deps());
 
-    expect(await response.json()).toEqual({ type: 'reply', text: 'Hello' });
+    expect(await response.json()).toEqual({ type: 'final', reply: ANSWER });
   });
 
   it('rejects bad json, bad shapes, long messages and a missing message', async () => {
@@ -200,10 +201,12 @@ describe('handleAssistantRequest', () => {
     const llm = fakeLlm({
       success: true,
       data: {
-        text: '',
-        toolCalls: [
-          { name: 'proposeSession', rawArgs: '{"action":"create","notes":"private note"}' }
-        ],
+        text: JSON.stringify({
+          type: 'proposal',
+          text: null,
+          proposeSession: { type: 'add', session: { notes: 'private note' } }
+        }),
+        toolCalls: [],
         usage: { inputTokens: 1234, outputTokens: 56, neurons: 7.89 }
       }
     });
@@ -216,7 +219,7 @@ describe('handleAssistantRequest', () => {
 
     expect(JSON.parse(line)).toMatchObject({
       area: 'sessions',
-      outcome: 'tool_call',
+      outcome: 'proposal',
       model: '@cf/google/gemma-4-26b-a4b-it'
     });
     expect(JSON.parse(line)).toHaveProperty('promptVersion', SESSIONS_PROMPT.version);

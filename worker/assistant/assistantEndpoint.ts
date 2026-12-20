@@ -59,15 +59,15 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
   return { area, promptVersion, response };
 }
 
-// Only the outcome and versions are logged, never message text, history, context, tool arguments
-// or usage
+// Only the outcome and versions are logged, never message text, history, context, reply fields
+// or usage. A final reply logs its type, since answers, questions and proposals fail differently
 function logRequest(handled: Handled, model: string): void {
   const { response } = handled;
 
   console.log(
     JSON.stringify({
       area: handled.area ?? 'unknown',
-      outcome: response.type === 'error' ? response.code : response.type,
+      outcome: response.type === 'error' ? response.code : response.reply.type,
       promptVersion: handled.promptVersion,
       model
     })
