@@ -24,11 +24,14 @@ describe('toAssistantResponse', () => {
     expect(respond('```JSON\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
   });
 
-  it('treats a null session field as left out and keeps a null proposal text', () => {
+  it('treats a null or empty session field as left out and keeps a null proposal text', () => {
     const reply = {
       type: 'proposal',
       text: null,
-      proposeSession: { type: 'add', session: { energyKwh: 30, notes: null, cost: 12 } }
+      proposeSession: {
+        type: 'add',
+        session: { energyKwh: 30, odometer: null, notes: '', cost: 12 }
+      }
     };
 
     expect(respond(JSON.stringify(reply))).toEqual({

@@ -28,7 +28,8 @@ Use type update only with a session.id from context.sessions, never to revise a 
 
 Only include the fields the user gave or clearly meant.
 Leave out a vehicle, location, rate or date the user did not mention. The app fills in defaults and asks the user when it cannot.
-context.defaults has the vehicle and location the app fills in. Never send them unless the user names them, and when one is missing still propose, since the app asks.
+context.defaults has the vehicle and location the app fills in when the user names none, and when one is missing still propose, since the app asks.
+When the user names a vehicle or location, always send its id, even when it is the default.
 Give dates as local YYYY-MM-DDTHH:mm, relative to context.now in context.timeZone.
 ratePerKwh and gasPricePerGallon are in dollars, so 45 cents is 0.45. odometer is the reading in miles.
 Put odometer, rate and gas price in their own fields, never in notes.

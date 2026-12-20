@@ -34,7 +34,8 @@ function stripCodeFence(text: string): string {
 }
 
 // Models often send null for a session or a session field they mean to leave out, which an optional
-// field would reject. Only inside proposeSession, since a proposal's null text is a real value
+// field would reject, and an empty string for a field such as notes. Only inside proposeSession,
+// since a proposal's null text is a real value
 function dropSessionNulls(reply: unknown): unknown {
   if (!isRecord(reply) || !isRecord(reply.proposeSession)) {
     return reply;
@@ -47,12 +48,17 @@ function dropSessionNulls(reply: unknown): unknown {
     return { ...reply, proposeSession };
   }
 
-  return { ...reply, proposeSession: { ...proposeSession, session: dropNulls(session) } };
+  return { ...reply, proposeSession: { ...proposeSession, session: dropEmptyFields(session) } };
 }
 
 function dropNulls(value: Record<string, unknown>): Record<string, unknown> {
   // != null keeps 0, false and empty strings, which are real values
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field != null));
+}
+
+// No session field means anything as an empty string, while 0 is a real rate or price
+function dropEmptyFields(value: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(dropNulls(value)).filter(([, field]) => field !== ''));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
