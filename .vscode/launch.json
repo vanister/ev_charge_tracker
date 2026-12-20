@@ -1,0 +1,189 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Eval: smoke (sessions:create-clear, k = 1)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--import",
+        "tsx"
+      ],
+      "program": "${workspaceFolder}/evals/index.ts",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "EVAL_SUITES": "sessions",
+        "EVAL_CASES": "create-clear",
+        "EVAL_K": "1"
+      },
+      "console": "internalConsole",
+      "skipFiles": [
+        "<node_internals>/**",
+        "${workspaceFolder}/node_modules/**"
+      ],
+      "autoAttachChildProcesses": false
+    },
+    {
+      "name": "Eval: pick options (all)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--import",
+        "tsx"
+      ],
+      "program": "${workspaceFolder}/evals/index.ts",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "EVAL_SUITES": "${input:evalSuites}",
+        "EVAL_CASES": "${input:evalCases}",
+        "EVAL_K": "${input:evalK}",
+        "EVAL_VERBOSE": "${input:evalVerbose}",
+        "EVAL_FORCE": "${input:evalForce}",
+        "ASSISTANT_STRUCTURED_OUTPUT": "${input:structuredOutput}",
+        "CLOUDFLARE_INCLUDE_PROCESS_ENV": "true"
+      },
+      "console": "internalConsole",
+      "skipFiles": [
+        "<node_internals>/**",
+        "${workspaceFolder}/node_modules/**"
+      ],
+      "autoAttachChildProcesses": false
+    },
+    {
+      "name": "Eval: run (evals/.env)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--import",
+        "tsx"
+      ],
+      "program": "${workspaceFolder}/evals/index.ts",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "skipFiles": [
+        "<node_internals>/**",
+        "${workspaceFolder}/node_modules/**"
+      ],
+      "autoAttachChildProcesses": false
+    },
+    {
+      "name": "Eval: current file (scratch scripts)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--import",
+        "tsx"
+      ],
+      "program": "${file}",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "skipFiles": [
+        "<node_internals>/**",
+        "${workspaceFolder}/node_modules/**"
+      ],
+      "autoAttachChildProcesses": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "evalSuites",
+      "type": "pickString",
+      "description": "EVAL_SUITES: suite to run",
+      "options": [
+        {
+          "label": "sessions",
+          "value": "sessions"
+        },
+        {
+          "label": "all suites",
+          "value": ""
+        }
+      ],
+      "default": "sessions"
+    },
+    {
+      "id": "evalCases",
+      "type": "pickString",
+      "description": "EVAL_CASES: case to run",
+      "options": [
+        {
+          "label": "all cases",
+          "value": ""
+        },
+        "create-clear",
+        "rate-cents",
+        "odometer-gas",
+        "create-sparse",
+        "create-complete",
+        "update-listed",
+        "revise-pending",
+        "first-use-sparse",
+        "missing-energy"
+      ],
+      "default": ""
+    },
+    {
+      "id": "evalK",
+      "type": "pickString",
+      "description": "EVAL_K: trials per case",
+      "options": [
+        "1",
+        "3",
+        "5"
+      ],
+      "default": "1"
+    },
+    {
+      "id": "structuredOutput",
+      "type": "pickString",
+      "description": "ASSISTANT_STRUCTURED_OUTPUT: send the reply schema as response_format",
+      "options": [
+        {
+          "label": "on",
+          "value": "true"
+        },
+        {
+          "label": "off",
+          "value": "false"
+        }
+      ],
+      "default": "true"
+    },
+    {
+      "id": "evalVerbose",
+      "type": "pickString",
+      "description": "EVAL_VERBOSE: show failing conversations and responses",
+      "options": [
+        {
+          "label": "on",
+          "value": "1"
+        },
+        {
+          "label": "off",
+          "value": "0"
+        }
+      ],
+      "default": "1"
+    },
+    {
+      "id": "evalForce",
+      "type": "pickString",
+      "description": "EVAL_FORCE: run even when the estimate is over the 1,000 neuron cap",
+      "options": [
+        {
+          "label": "off",
+          "value": "0"
+        },
+        {
+          "label": "on",
+          "value": "1"
+        }
+      ],
+      "default": "0"
+    }
+  ]
+}
