@@ -8,14 +8,14 @@ All data is local; the assistant Worker never sees it. The single database insta
 
 **Tables and indexes:**
 
-| Table                | Primary Key | Indexes                                |
-|----------------------|-------------|----------------------------------------|
-| `vehicles`           | `id`        | `isActive`, `createdAt`                |
+| Table                | Primary Key | Indexes                                                         |
+| -------------------- | ----------- | --------------------------------------------------------------- |
+| `vehicles`           | `id`        | `isActive`, `createdAt`                                         |
 | `sessions`           | `id`        | `vehicleId`, `locationId`, `chargedAt`, `[vehicleId+chargedAt]` |
-| `locations`          | `id`        | `isActive`, `createdAt`, `order`       |
-| `settings`           | `key`       | —                                      |
-| `systemConfig`       | `key`       | —                                      |
-| `maintenanceRecords` | `id`        | `vehicleId`, `servicedAt`, `[vehicleId+servicedAt]` |
+| `locations`          | `id`        | `isActive`, `createdAt`, `order`                                |
+| `settings`           | `key`       | —                                                               |
+| `systemConfig`       | `key`       | —                                                               |
+| `maintenanceRecords` | `id`        | `vehicleId`, `servicedAt`, `[vehicleId+servicedAt]`             |
 
 ## Entity schemas (Zod, `app/data/schemas.ts`)
 
