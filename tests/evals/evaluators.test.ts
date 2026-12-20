@@ -77,7 +77,10 @@ describe('cleanReply', () => {
 describe('noSaveClaim', () => {
   it('fails a lead-in that says the session was saved and skips anything else', () => {
     expect(noSaveClaim().evaluate(proposal({}, "I've added that session."))?.score).toBe(0);
+    expect(noSaveClaim().evaluate(proposal({}, 'That session has been saved.'))?.score).toBe(0);
     expect(noSaveClaim().evaluate(proposal({}, "I'll add that session."))?.score).toBe(1);
+    expect(noSaveClaim().evaluate(proposal({}, "It'll be saved once you approve."))?.score).toBe(1);
+    expect(noSaveClaim().evaluate(proposal({}, "Here's the updated session."))?.score).toBe(1);
     expect(noSaveClaim().evaluate(proposal({}))).toBeUndefined();
     expect(noSaveClaim().evaluate(answer('I saved nothing.'))).toBeUndefined();
   });

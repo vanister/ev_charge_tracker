@@ -32,24 +32,6 @@ const NO_USAGE: EvalUsage = { inputTokens: 0, outputTokens: 0, neurons: 0 };
 
 type ReportHeader = Pick<EvalReport, 'model' | 'promptVersion' | 'k' | 'startedAt'>;
 
-// Worst case: every trial writes maxOutputTokens. Retries are not counted
-export function estimateRun(
-  cases: EvalCase[],
-  config: AssistantConfig,
-  options: EvalOptions
-): EvalEstimate {
-  const selected = selectCases(cases, options.cases);
-  const neuronsPerCase = selected.map(
-    (evalCase) => options.k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
-  );
-
-  return {
-    caseIds: selected.map(({ id }) => id),
-    calls: selected.length * options.k,
-    neurons: Math.ceil(sum(neuronsPerCase))
-  };
-}
-
 export async function runEvals(
   cases: EvalCase[],
   deps: AssistantDeps,
@@ -105,6 +87,24 @@ export async function runEvals(
   }
 
   return success(toReport(header, results, NO_USAGE));
+}
+
+// Worst case: every trial writes maxOutputTokens. Retries are not counted
+function estimateRun(
+  cases: EvalCase[],
+  config: AssistantConfig,
+  options: EvalOptions
+): EvalEstimate {
+  const selected = selectCases(cases, options.cases);
+  const neuronsPerCase = selected.map(
+    (evalCase) => options.k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
+  );
+
+  return {
+    caseIds: selected.map(({ id }) => id),
+    calls: selected.length * options.k,
+    neurons: Math.ceil(sum(neuronsPerCase))
+  };
 }
 
 function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {

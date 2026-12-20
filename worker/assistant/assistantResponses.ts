@@ -20,7 +20,9 @@ export function toAssistantResponse(output: LlmOutput, area: AreaDefinition): As
   }
 
   const json = parseJson(stripCodeFence(output.text.trim()));
-  const parsed = json.success ? area.finalSchema.safeParse(dropSessionNulls(json.data)) : undefined;
+  const parsed = json.success
+    ? area.finalSchema.safeParse(dropEmptySessionFields(json.data))
+    : undefined;
 
   if (!parsed?.success) {
     return createErrorResponse('model_error');
@@ -36,7 +38,7 @@ function stripCodeFence(text: string): string {
 // Models often send null for a session or a session field they mean to leave out, which an optional
 // field would reject, and an empty string for a field such as notes. Only inside proposeSession,
 // since a proposal's null text is a real value
-function dropSessionNulls(reply: unknown): unknown {
+function dropEmptySessionFields(reply: unknown): unknown {
   if (!isRecord(reply) || !isRecord(reply.proposeSession)) {
     return reply;
   }

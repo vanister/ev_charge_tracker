@@ -30,13 +30,16 @@ describe('toAssistantResponse', () => {
       text: null,
       proposeSession: {
         type: 'add',
-        session: { energyKwh: 30, odometer: null, notes: '', cost: 12 }
+        session: { energyKwh: 30, ratePerKwh: 0, odometer: null, notes: '', cost: 12 }
       }
     };
 
     expect(respond(JSON.stringify(reply))).toEqual({
       type: 'final',
-      reply: { ...reply, proposeSession: { type: 'add', session: { energyKwh: 30 } } }
+      reply: {
+        ...reply,
+        proposeSession: { type: 'add', session: { energyKwh: 30, ratePerKwh: 0 } }
+      }
     });
   });
 

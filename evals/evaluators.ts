@@ -5,8 +5,10 @@ import type { EvalScore, Evaluator } from './eval-types';
 
 // The proposal or any JSON object written into the text, where it never becomes a card
 const JSON_TEXT = /proposeSession|\{\s*"\w+"\s*:/i;
-// Past-tense claims a lead-in makes about a card the user has not approved yet
-const SAVE_CLAIM = /\b(added|saved|logged|recorded|updated|changed)\b/i;
+// Claims that a card the user has not approved yet is already saved, so "It'll be saved once you
+// approve" and "Here's the updated session" still pass
+const SAVE_CLAIM =
+  /\b(?:I've|I have|has been|have been|was|were|is now)\s+(?:\w+\s+)?(?:added|saved|logged|recorded|updated|changed)\b/i;
 
 export function isProposal(type?: ProposeSession['type']): Evaluator {
   return {
