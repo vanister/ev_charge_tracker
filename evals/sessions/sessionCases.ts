@@ -71,10 +71,7 @@ export const SESSION_CASES: EvalCase[] = [
     'update-listed',
     'An update to a session in the list, found by its day and location',
     buildRequest("change tuesday's work charge to 35 kWh"),
-    [
-      isProposal('update'),
-      argsMatch({ id: SHORT_IDS.workSession, energyKwh: 35 })
-    ]
+    [isProposal('update'), argsMatch({ id: SHORT_IDS.workSession, energyKwh: 35 })]
   ),
   sessionCase(
     'revise-pending',

@@ -5,7 +5,7 @@ export type AssistantConfig = {
   maxOutputTokens: number;
   maxRequestBytes: number;
   // Sends the final reply's JSON schema as response_format. The Worker validates the reply either
-  // way, so turning it off only matters if the model stops calling tools while it is on
+  // way, so this can be turned off if the model or Workers AI mishandles response_format
   structuredOutput: boolean;
 };
 
@@ -22,7 +22,10 @@ export function readAssistantConfig(env: Env): AssistantConfig {
       env.ASSISTANT_MAX_OUTPUT_TOKENS,
       DEFAULT_MAX_OUTPUT_TOKENS
     ),
-    maxRequestBytes: readPositiveInteger(env.ASSISTANT_MAX_REQUEST_BYTES, DEFAULT_MAX_REQUEST_BYTES),
+    maxRequestBytes: readPositiveInteger(
+      env.ASSISTANT_MAX_REQUEST_BYTES,
+      DEFAULT_MAX_REQUEST_BYTES
+    ),
     structuredOutput: env.ASSISTANT_STRUCTURED_OUTPUT !== 'false'
   };
 }

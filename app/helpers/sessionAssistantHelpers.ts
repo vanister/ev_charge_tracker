@@ -64,7 +64,8 @@ export function buildSessionContext(
   };
 }
 
-// An add fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
+// An add fills gaps from preferences and defaults, an update keeps the stored value for any field
+// the model left out
 export function resolveProposal(
   proposal: ProposeSession,
   data: AssistantData,

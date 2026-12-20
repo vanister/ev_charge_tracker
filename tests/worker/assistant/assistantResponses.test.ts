@@ -18,10 +18,10 @@ describe('toAssistantResponse', () => {
   });
 
   it('reads JSON wrapped in a code fence', () => {
-    expect(respond('```json\n{"type":"question","text":"How many kWh?"}\n```')).toEqual({
-      type: 'final',
-      reply: { type: 'question', text: 'How many kWh?' }
-    });
+    const final = { type: 'final', reply: { type: 'question', text: 'How many kWh?' } };
+
+    expect(respond('```json\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
+    expect(respond('```JSON\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
   });
 
   it('treats a null session field as left out and keeps a null proposal text', () => {
@@ -37,6 +37,15 @@ describe('toAssistantResponse', () => {
     });
   });
 
+  it('treats a null session as left out, so the app asks for what is missing', () => {
+    const reply = { type: 'proposal', text: null, proposeSession: { type: 'add', session: null } };
+
+    expect(respond(JSON.stringify(reply))).toEqual({
+      type: 'final',
+      reply: { ...reply, proposeSession: { type: 'add' } }
+    });
+  });
+
   it('returns a model error for prose, a wrong type, a bad session field or a tool call', () => {
     const proposal = (session: unknown) =>
       JSON.stringify({ type: 'proposal', text: null, proposeSession: { type: 'add', session } });
@@ -44,12 +53,10 @@ describe('toAssistantResponse', () => {
     expect(respond('How many kWh?')).toEqual(MODEL_ERROR);
     expect(respond('{"type":"reply","text":"Hi"}')).toEqual(MODEL_ERROR);
     expect(respond('{"type":"answer","text":""}')).toEqual(MODEL_ERROR);
+    expect(respond('{"type":"answer","text":"   "}')).toEqual(MODEL_ERROR);
     expect(respond(proposal({ chargedAt: 'yesterday' }))).toEqual(MODEL_ERROR);
     expect(
-      toAssistantResponse(
-        { text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] },
-        AREA
-      )
+      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] }, AREA)
     ).toEqual(MODEL_ERROR);
   });
 });

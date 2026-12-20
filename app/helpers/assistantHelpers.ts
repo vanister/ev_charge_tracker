@@ -142,8 +142,9 @@ function toOutcomeNotes(message: AssistantMessage): Turn[] {
   return [{ role: 'user', text: `[${note}]` }];
 }
 
-// Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them in again.
-// They come last because they hold stored names of any length, so the clamp trims them before the outcome
+// Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them
+// in again. They come last because they hold stored names of any length, so the clamp trims them
+// before the outcome
 function describeOutcome(card: ApprovalCard, cardState: SettledCardState): string {
   const defaults = card.rows
     .filter((row) => row.isDefaulted)

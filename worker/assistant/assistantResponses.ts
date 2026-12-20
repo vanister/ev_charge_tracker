@@ -5,7 +5,7 @@ import { parseJson } from './jsonUtils';
 import type { LlmOutput } from './llm-types';
 
 // Without structured output the model often wraps its JSON in a markdown code fence
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
+const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
@@ -33,20 +33,21 @@ function stripCodeFence(text: string): string {
   return text.match(CODE_FENCE)?.[1] ?? text;
 }
 
-// Models often send null for a session field they mean to leave out, which an optional field would
-// reject. Only the session's fields, since a proposal's null text is a real value
+// Models often send null for a session or a session field they mean to leave out, which an optional
+// field would reject. Only inside proposeSession, since a proposal's null text is a real value
 function dropSessionNulls(reply: unknown): unknown {
   if (!isRecord(reply) || !isRecord(reply.proposeSession)) {
     return reply;
   }
 
-  const { session } = reply.proposeSession;
+  const proposeSession = dropNulls(reply.proposeSession);
+  const { session } = proposeSession;
 
   if (!isRecord(session)) {
-    return reply;
+    return { ...reply, proposeSession };
   }
 
-  return { ...reply, proposeSession: { ...reply.proposeSession, session: dropNulls(session) } };
+  return { ...reply, proposeSession: { ...proposeSession, session: dropNulls(session) } };
 }
 
 function dropNulls(value: Record<string, unknown>): Record<string, unknown> {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AssistantRequest } from '../../../shared/assistant-types';
-import { readAssistantConfig } from '../../../worker/assistant/assistantConfig';
+import {
+  readAssistantConfig,
+  type AssistantConfig
+} from '../../../worker/assistant/assistantConfig';
 import type { LlmInput, LlmResult } from '../../../worker/assistant/llm-types';
 import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
 import { runAssistant } from '../../../worker/assistant/runAssistant';
@@ -22,7 +25,11 @@ const REQUEST: AssistantRequest = {
 
 const CONFIG = readAssistantConfig({} as Env);
 
-function runWith(result: LlmResult, onInput?: (input: LlmInput) => void) {
+function runWith(
+  result: LlmResult,
+  onInput?: (input: LlmInput) => void,
+  config: AssistantConfig = CONFIG
+) {
   const llm = {
     run: async (input: LlmInput) => {
       onInput?.(input);
@@ -30,7 +37,7 @@ function runWith(result: LlmResult, onInput?: (input: LlmInput) => void) {
     }
   };
 
-  return runAssistant(REQUEST, { llm, config: CONFIG });
+  return runAssistant(REQUEST, { llm, config });
 }
 
 describe('runAssistant', () => {
@@ -53,6 +60,19 @@ describe('runAssistant', () => {
     expect(sent?.tools).toEqual([]);
     expect(sent?.responseSchema).toMatchObject({ oneOf: expect.any(Array) });
     expect(sent?.maxTokens).toBe(CONFIG.maxOutputTokens);
+  });
+
+  it('sends no response schema when structured output is off', async () => {
+    let sent: LlmInput | undefined;
+    const text = JSON.stringify({ type: 'answer', text: 'Hi' });
+
+    await runWith({ success: true, data: { text, toolCalls: [] } }, (input) => (sent = input), {
+      ...CONFIG,
+      structuredOutput: false
+    });
+
+    expect(sent).toBeDefined();
+    expect(sent?.responseSchema).toBeUndefined();
   });
 
   it('maps each LLM error kind to its error code with no usage', async () => {

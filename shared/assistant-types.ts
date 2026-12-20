@@ -47,5 +47,4 @@ export type SessionsRequest = {
 export type AssistantRequest = SessionsRequest;
 
 export type AssistantResponse =
-  | { type: 'final'; reply: SessionResponse }
-  | { type: 'error'; code: ErrorCode };
+  { type: 'final'; reply: SessionResponse } | { type: 'error'; code: ErrorCode };

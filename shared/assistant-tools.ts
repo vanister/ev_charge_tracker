@@ -10,7 +10,8 @@ export type ToolDefinition = {
 
 export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_EXCHANGES = 4;
-// The longest exchange is a card: the user turn, the reply and the note on what the user did with it
+// The longest exchange is a card: the user turn, the reply and the note on what the user did with
+// it
 export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 3;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
@@ -55,8 +56,8 @@ export const proposeSessionSchema = z.object({
 // The sessions area's final reply. The type lets the app route it and evals check its intent,
 // and a proposal's text is null when the card's own text says enough
 export const sessionResponseSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('answer'), text: assistantTextSchema.min(1) }),
-  z.object({ type: z.literal('question'), text: assistantTextSchema.min(1) }),
+  z.object({ type: z.literal('answer'), text: assistantTextSchema.trim().min(1) }),
+  z.object({ type: z.literal('question'), text: assistantTextSchema.trim().min(1) }),
   z.object({
     type: z.literal('proposal'),
     text: assistantTextSchema.nullable(),

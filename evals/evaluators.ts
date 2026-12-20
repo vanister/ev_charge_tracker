@@ -157,7 +157,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isReplyType(type: SessionResponse['type']): Evaluator {
+function isReplyType(type: 'answer' | 'question'): Evaluator {
   return {
     name: type === 'answer' ? 'isAnswer' : 'isQuestion',
     evaluate: ({ response }) =>

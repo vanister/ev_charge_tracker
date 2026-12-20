@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import type { SessionResponse, ToolDefinition } from '../../shared/assistant-tools';
 
-// Bump the version whenever the prompt text, its area's tools or its final reply change, so logs can
-// tell them apart
+// Bump the version whenever the prompt text, its area's tools or its final reply change, so logs
+// can tell them apart
 export type AssistantPrompt = {
   version: number;
   text: string;

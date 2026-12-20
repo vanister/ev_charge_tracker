@@ -8,7 +8,8 @@ export type EvalScore = { score: number; reason?: string };
 
 export interface Evaluator {
   name: string;
-  // undefined when there is nothing to judge, such as no text on a proposal, so the trial leaves it out
+  // undefined when there is nothing to judge, such as no text on a proposal, so the trial leaves it
+  // out
   evaluate(run: AssistantRun): EvalScore | undefined;
 }
 

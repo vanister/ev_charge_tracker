@@ -109,8 +109,10 @@ function formatReply(reply: SessionResponse): string {
   }
 
   const { type, session } = reply.proposeSession;
+  const proposal = `proposal ${type} ${JSON.stringify(session ?? {})}`;
 
-  return `proposal ${type} ${JSON.stringify(session ?? {})}`;
+  // The lead-in is shown too, since cleanReply fails a proposal on its text
+  return reply.text ? `${proposal} ${shorten(reply.text)}` : proposal;
 }
 
 function shorten(text: string): string {
