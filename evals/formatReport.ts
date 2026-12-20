@@ -1,4 +1,5 @@
 import { styleText } from 'node:util';
+import type { SessionResponse } from '../shared/assistant-tools';
 import type { AssistantResponse } from '../shared/assistant-types';
 import type { EvalCaseResult, EvalReport, EvalTurn, EvalUsage } from './eval-types';
 
@@ -94,24 +95,22 @@ function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
 }
 
 function formatTurn(turn: EvalTurn): string {
-  if (turn.role === 'tool') {
-    return `${turn.name} ${JSON.stringify(turn.args)}`;
-  }
-
-  return shorten(turn.message);
+  return turn.role === 'assistant' ? formatReply(turn.reply) : shorten(turn.message);
 }
 
-// Tool args are shown in full, since a wrong or extra field is usually why a case failed
 function formatResponse(response: AssistantResponse): string {
-  if (response.type === 'tool_call') {
-    return `tool ${response.call.tool} ${JSON.stringify(response.call.args)}`;
+  return response.type === 'error' ? `error ${response.code}` : formatReply(response.reply);
+}
+
+// A proposal's session is shown in full, since a wrong or extra field is usually why a case failed
+function formatReply(reply: SessionResponse): string {
+  if (reply.type !== 'proposal') {
+    return `${reply.type} ${shorten(reply.text)}`;
   }
 
-  if (response.type === 'error') {
-    return `error ${response.code}`;
-  }
+  const { type, session } = reply.proposeSession;
 
-  return `reply ${shorten(response.text)}`;
+  return `proposal ${type} ${JSON.stringify(session ?? {})}`;
 }
 
 function shorten(text: string): string {

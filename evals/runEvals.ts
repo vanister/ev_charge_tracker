@@ -7,7 +7,7 @@ import { createErrorResponse } from '../worker/assistant/assistantResponses';
 import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
 import type { LlmUsage } from '../worker/assistant/llm-types';
-import { toLlmTools } from '../worker/assistant/llmClient';
+import { toLlmTools, toModelSchema } from '../worker/assistant/llmClient';
 import type { AssistantDeps, AssistantRun } from '../worker/assistant/run-assistant-types';
 import { runAssistant } from '../worker/assistant/runAssistant';
 import type {
@@ -113,10 +113,13 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
   return cases.filter(({ id }) => filters.some((filter) => id.includes(filter)));
 }
 
-// The same messages and tools the model receives, measured in characters
+// The same messages, tools and reply schema the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
-  const tools = toLlmTools(AREAS[request.area].tools);
-  const chars = JSON.stringify(buildPrompt(request)).length + JSON.stringify(tools).length;
+  const area = AREAS[request.area];
+  const tools = toLlmTools(area.tools);
+  const chars = [buildPrompt(request), tools, toModelSchema(area.finalSchema)]
+    .map((part) => JSON.stringify(part).length)
+    .reduce((total, length) => total + length, 0);
 
   return chars / CHARS_PER_TOKEN;
 }
@@ -181,20 +184,13 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
 }
 
 function toConversation(request: AssistantRequest): EvalTurn[] {
-  return [...request.history.flatMap(toEvalTurns), { role: 'user', message: request.message }];
+  return [...request.history.map(toEvalTurn), { role: 'user', message: request.message }];
 }
 
-// Tool results are the app's notes to the model, so only the call itself is kept
-function toEvalTurns(turn: Turn): EvalTurn[] {
-  if (turn.role === 'tool') {
-    return [];
-  }
-
-  if ('call' in turn) {
-    return [{ role: 'tool', name: turn.call.tool, args: turn.call.args }];
-  }
-
-  return [{ role: turn.role, message: turn.text }];
+function toEvalTurn(turn: Turn): EvalTurn {
+  return turn.role === 'assistant'
+    ? { role: 'assistant', reply: turn.reply }
+    : { role: 'user', message: turn.text };
 }
 
 function toReport(

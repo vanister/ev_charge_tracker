@@ -1,3 +1,4 @@
+import type { SessionResponse } from '../shared/assistant-tools';
 import type { AssistantRequest, AssistantResponse } from '../shared/assistant-types';
 import type { LlmUsage } from '../worker/assistant/llm-types';
 import type { AssistantRun } from '../worker/assistant/run-assistant-types';
@@ -7,7 +8,7 @@ export type EvalScore = { score: number; reason?: string };
 
 export interface Evaluator {
   name: string;
-  // undefined when there is nothing to judge, such as no text on a tool call, so the trial leaves it out
+  // undefined when there is nothing to judge, such as no text on a proposal, so the trial leaves it out
   evaluate(run: AssistantRun): EvalScore | undefined;
 }
 
@@ -46,16 +47,15 @@ export type EvalTrial = {
 };
 
 export type EvalTurn =
-  | { role: 'user' | 'assistant'; message: string }
-  | { role: 'tool'; name: string; args: Record<string, unknown> };
+  { role: 'user'; message: string } | { role: 'assistant'; reply: SessionResponse };
 
 export type EvalCaseResult = {
   id: string;
   score: number;
   passed: boolean;
   usage: EvalUsage;
-  // The back and forth, with tool calls as a name and args, ending with this case's message. Tool
-  // results, the system prompt and the context are left out
+  // The back and forth, with the model's replies as it wrote them and the app's notes as user
+  // turns, ending with this case's message. The system prompt and the context are left out
   conversation: EvalTurn[];
   trials: EvalTrial[];
 };
