@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProposeSession } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
-import type { AssistantRun } from '../../worker/assistant/run-assistant-types';
+import type { AssistantRunResult } from '../../worker/assistant/run-assistant-types';
 import {
   allOf,
   anyOf,
@@ -103,20 +103,20 @@ describe('anyOf and allOf', () => {
   });
 });
 
-function run(response: AssistantResponse): AssistantRun {
+function run(response: AssistantResponse): AssistantRunResult {
   return { area: 'sessions', promptVersion: 1, response };
 }
 
-function answer(text: string): AssistantRun {
+function answer(text: string): AssistantRunResult {
   return run({ type: 'final', reply: { type: 'answer', text } });
 }
 
-function question(text: string): AssistantRun {
+function question(text: string): AssistantRunResult {
   return run({ type: 'final', reply: { type: 'question', text } });
 }
 
 // Fields are loose here since evaluators compare whatever the model sent
-function proposal(session: Record<string, unknown>, text: string | null = null): AssistantRun {
+function proposal(session: Record<string, unknown>, text: string | null = null): AssistantRunResult {
   const proposeSession = { type: 'add', session } as ProposeSession;
 
   return run({ type: 'final', reply: { type: 'proposal', text, proposeSession } });

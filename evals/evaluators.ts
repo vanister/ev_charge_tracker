@@ -1,6 +1,6 @@
 import type { ProposeSession, SessionResponse } from '../shared/assistant-tools';
 import type { AssistantResponse } from '../shared/assistant-types';
-import type { AssistantRun } from '../worker/assistant/run-assistant-types';
+import type { AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import type { EvalScore, Evaluator } from './eval-types';
 
 // The proposal or any JSON object written into the text, where it never becomes a card
@@ -211,7 +211,7 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
 }
 
 // An evaluator with nothing to judge is left out, as the trial does
-function judgeAll(evaluators: Evaluator[], run: AssistantRun): EvalScore[] {
+function judgeAll(evaluators: Evaluator[], run: AssistantRunResult): EvalScore[] {
   return evaluators
     .map((evaluator) => evaluator.evaluate(run))
     .filter((result): result is EvalScore => !!result);
@@ -241,7 +241,7 @@ function finalReply(response: AssistantResponse): SessionResponse | undefined {
 }
 
 // A proposal with no session fields still has args, so argsMatch scores it field by field
-function proposedSession({ response }: AssistantRun): Record<string, unknown> | undefined {
+function proposedSession({ response }: AssistantRunResult): Record<string, unknown> | undefined {
   const reply = finalReply(response);
 
   return reply?.type === 'proposal' ? (reply.proposeSession.session ?? {}) : undefined;

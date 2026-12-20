@@ -3,9 +3,9 @@ import type { ErrorCode } from '../../shared/assistant-tools';
 import { AREAS } from './areaRegistry';
 import { createErrorResponse, toAssistantResponse } from './assistantResponses';
 import { buildPrompt } from './buildPrompt';
-import type { LlmErrorKind } from './llm-types';
+import type { LlmErrorKind, LlmInput } from './llm-types';
 import { toLlmTools, toModelSchema } from './llmClient';
-import type { AssistantDeps, AssistantRun } from './run-assistant-types';
+import type { AssistantDeps, AssistantRunResult } from './run-assistant-types';
 
 const LLM_ERROR_CODES: Record<LlmErrorKind, ErrorCode> = {
   quota: 'quota_exhausted',
@@ -18,21 +18,27 @@ const LLM_ERROR_CODES: Record<LlmErrorKind, ErrorCode> = {
 export async function runAssistant(
   request: AssistantRequest,
   deps: AssistantDeps
-): Promise<AssistantRun> {
+): Promise<AssistantRunResult> {
   const area = AREAS[request.area];
-  const result = await deps.llm.run({
+  const input: LlmInput = {
     messages: buildPrompt(request),
     tools: toLlmTools(area.tools),
     maxTokens: deps.config.maxOutputTokens,
     responseSchema: deps.config.structuredOutput ? toModelSchema(area.finalSchema) : undefined
-  });
+  };
 
-  return {
+  const result = await deps.llm.run(input);
+  const usage = result.success ? result.data.usage : undefined;
+  const llmResponse = result.success
+    ? toAssistantResponse(result.data, area)
+    : createErrorResponse(LLM_ERROR_CODES[result.error]);
+
+  const assistantRun: AssistantRunResult = {
     area: request.area,
     promptVersion: area.prompt.version,
-    response: result.success
-      ? toAssistantResponse(result.data, area)
-      : createErrorResponse(LLM_ERROR_CODES[result.error]),
-    usage: result.success ? result.data.usage : undefined
+    response: llmResponse,
+    usage: usage
   };
+
+  return assistantRun;
 }

@@ -1,7 +1,7 @@
 import type { SessionResponse } from '../shared/assistant-tools';
 import type { AssistantRequest, AssistantResponse } from '../shared/assistant-types';
 import type { LlmUsage } from '../worker/assistant/llm-types';
-import type { AssistantRun } from '../worker/assistant/run-assistant-types';
+import type { AssistantRunResult } from '../worker/assistant/run-assistant-types';
 
 // Reason explains anything below 1, so a report shows why a trial lost points
 export type EvalScore = { score: number; reason?: string };
@@ -10,7 +10,7 @@ export interface Evaluator {
   name: string;
   // undefined when there is nothing to judge, such as no text on a proposal, so the trial leaves it
   // out
-  evaluate(run: AssistantRun): EvalScore | undefined;
+  evaluate(run: AssistantRunResult): EvalScore | undefined;
 }
 
 export type EvalCase = {

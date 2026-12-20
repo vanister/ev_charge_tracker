@@ -8,7 +8,7 @@ import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
 import type { LlmUsage } from '../worker/assistant/llm-types';
 import { toLlmTools, toModelSchema } from '../worker/assistant/llmClient';
-import type { AssistantDeps, AssistantRun } from '../worker/assistant/run-assistant-types';
+import type { AssistantDeps, AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import { runAssistant } from '../worker/assistant/runAssistant';
 import type {
   EvalCase,
@@ -165,7 +165,7 @@ function toFailedTrial(error: unknown): EvalTrial {
 }
 
 // A busy model is a capacity blip rather than the prompt's fault, so it gets one more try
-async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRun> {
+async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRunResult> {
   const run = await runAssistant(request, deps);
 
   // todo - consider adding a backoff delay
