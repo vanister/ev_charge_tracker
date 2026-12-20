@@ -31,6 +31,9 @@ export type EvalOptions = {
   // The core never prints, so entry points report progress their own way, such as an MCP
   // progress notification
   onProgress?: (progress: EvalProgress) => void;
+  // Called once before any model call, even when the estimate is over the cap, so a caller can
+  // show what the run would spend
+  onEstimate?: (estimate: EvalEstimate) => void;
 };
 
 export type EvalEstimate = { caseIds: string[]; calls: number; neurons: number };

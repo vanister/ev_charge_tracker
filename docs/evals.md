@@ -21,13 +21,13 @@ flowchart LR
 
 `npm run eval` needs `wrangler login` once; no token or account id lives in the repo. Options come from the shell or `evals/.env` (gitignored; copy `evals/.env.example`), and a variable set in the shell wins over the file:
 
-| Option | Default | Meaning |
-|---|---|---|
-| `EVAL_SUITES` | all | Suite names, comma separated |
-| `EVAL_CASES` | all | Case ids or parts of them, comma separated; `revise` runs revise-pending |
-| `EVAL_K` | 3 | Trials per case |
-| `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
-| `EVAL_VERBOSE` | off | `1` shows each failing case's conversation and what the model sent back |
+| Option         | Default | Meaning                                                                  |
+| -------------- | ------- | ------------------------------------------------------------------------ |
+| `EVAL_SUITES`  | all     | Suite names, comma separated                                             |
+| `EVAL_CASES`   | all     | Case ids or parts of them, comma separated; `revise` runs revise-pending |
+| `EVAL_K`       | 3       | Trials per case                                                          |
+| `EVAL_FORCE`   | off     | `1` runs a suite whose estimate is over the cap                          |
+| `EVAL_VERBOSE` | off     | `1` shows each failing case's conversation and what the model sent back  |
 
 The assistant config comes from the Worker's vars through `getPlatformProxy`, so `ASSISTANT_STRUCTURED_OUTPUT=false` in `.dev.vars` runs the evals without `response_format`.
 
@@ -62,15 +62,15 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 ## Suites
 
-| Suite | Cases | What it covers |
-|---|---|---|
-| `sessions` | 8 | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a question when energy is missing |
+| Suite      | Cases | What it covers                                                                                                                                                          |
+| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions` | 8     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a question when energy is missing |
 
 ## The core stays wrappable
 
 The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) takes options and an LLM and returns `Result<EvalReport>`, so an MCP stdio server can wrap it later:
 
-- it never prints, since a stdio server owns stdout; progress goes through `onProgress`
+- it never prints, since a stdio server owns stdout; the estimate goes through `onEstimate` and progress through `onProgress`
 - it never reads env; only the entry points (`index.ts`, `report.ts`) do, through `evalCli.ts`
 - it validates its own options (k a whole number of at least 1, a cap that isn't `NaN`), since an MCP caller passes user input
 - `formatReport` is plain text unless asked for color or verbose output, so an MCP tool gets no escape codes

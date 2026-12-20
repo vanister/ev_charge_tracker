@@ -68,6 +68,8 @@ export async function runEvals(
 
   const estimate = estimateRun(cases, deps.config, options);
 
+  options.onEstimate?.(estimate);
+
   // Written as not-within so a NaN cap refuses instead of passing
   if (!(estimate.neurons <= options.maxNeurons) && !options.force) {
     return failure(
