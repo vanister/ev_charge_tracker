@@ -21,6 +21,8 @@ const format = readFormatOptions(process.env, !!process.stdout.isTTY);
 // One suite at a time, so their spending and output never interleave
 for (const suite of suites.length ? suites : Object.keys(SUITES)) {
   const cases = SUITES[suite];
+  /* q - we know what the cases are so why not filter them out insteading of carrying the
+         full case list with us? */
   const result = await runSuite(suite, cases, options, format);
 
   if (!result.success) {
