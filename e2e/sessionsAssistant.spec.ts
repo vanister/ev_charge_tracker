@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ChargingSessionRecord } from '../app/data/data-types';
+import type { AssistantResponse } from '../shared/assistant-types';
 import { mockAssistant, seedData, TEST_VEHICLE_ID } from './e2eFixtures';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,13 +8,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // The assistant refers to records by the first five characters of their id
 const HOME_SHORT_ID = 'loc-h';
 
-const CREATE_RESPONSE = {
-  type: 'tool_call',
-  call: {
-    tool: 'proposeSession',
-    args: { action: 'create', energyKwh: 30, locationId: HOME_SHORT_ID }
-  }
-} as const;
+const ADD_RESPONSE = proposalAdding(30);
 
 test.beforeEach(async ({ page }) => {
   await seedData(page, createSessions());
@@ -21,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('approving a proposal adds the session to the list', async ({ page }) => {
-  await mockAssistant(page, CREATE_RESPONSE);
+  await mockAssistant(page, ADD_RESPONSE);
   await sendMessage(page, 'Charged 30 kWh at home');
 
   await expect(page.getByText('New session')).toBeVisible();
@@ -33,7 +28,7 @@ test('approving a proposal adds the session to the list', async ({ page }) => {
 });
 
 test('discarding a proposal leaves the list alone', async ({ page }) => {
-  await mockAssistant(page, CREATE_RESPONSE);
+  await mockAssistant(page, ADD_RESPONSE);
   await sendMessage(page, 'Charged 30 kWh at home');
 
   await page.getByRole('button', { name: 'Discard' }).click();
@@ -43,22 +38,27 @@ test('discarding a proposal leaves the list alone', async ({ page }) => {
 });
 
 test('a revision replaces the earlier proposal', async ({ page }) => {
-  await mockAssistant(page, CREATE_RESPONSE);
+  await mockAssistant(page, ADD_RESPONSE);
   await sendMessage(page, 'Charged 30 kWh at home');
   await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 
-  await mockAssistant(page, {
-    type: 'tool_call',
-    call: {
-      tool: 'proposeSession',
-      args: { action: 'create', energyKwh: 35, locationId: HOME_SHORT_ID }
-    }
-  });
+  await mockAssistant(page, proposalAdding(35));
   await sendMessage(page, 'Make it 35 kWh');
 
   await expect(page.getByText('Replaced by a newer proposal')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(1);
 });
+
+function proposalAdding(energyKwh: number): AssistantResponse {
+  return {
+    type: 'final',
+    reply: {
+      type: 'proposal',
+      text: null,
+      proposeSession: { type: 'add', session: { energyKwh, locationId: HOME_SHORT_ID } }
+    }
+  };
+}
 
 async function sendMessage(page: Page, text: string) {
   const input = page.getByLabel('Message the assistant');
