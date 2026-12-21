@@ -116,7 +116,10 @@ function question(text: string): AssistantRunResult {
 }
 
 // Fields are loose here since evaluators compare whatever the model sent
-function proposal(session: Record<string, unknown>, text: string | null = null): AssistantRunResult {
+function proposal(
+  session: Record<string, unknown>,
+  text: string | null = null
+): AssistantRunResult {
   const proposeSession = { type: 'add', session } as ProposeSession;
 
   return run({ type: 'final', reply: { type: 'proposal', text, proposeSession } });

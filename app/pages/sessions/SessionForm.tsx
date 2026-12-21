@@ -30,7 +30,10 @@ export function SessionForm(props: SessionFormProps) {
         disabled={props.isLoading}
         options={[
           { value: '', text: 'Select a vehicle' },
-          ...props.vehicles.map((vehicle) => ({ value: vehicle.id, text: getVehicleDisplayName(vehicle) }))
+          ...props.vehicles.map((vehicle) => ({
+            value: vehicle.id,
+            text: getVehicleDisplayName(vehicle)
+          }))
         ]}
       />
 
@@ -120,7 +123,9 @@ export function SessionForm(props: SessionFormProps) {
       <div className="bg-background border-default rounded-lg border p-4">
         <div className="flex items-center justify-between">
           <span className="text-body-secondary text-sm font-medium">Estimated Cost:</span>
-          <span className="text-primary text-lg font-semibold">{formatCost(props.calculatedCost)}</span>
+          <span className="text-primary text-lg font-semibold">
+            {formatCost(props.calculatedCost)}
+          </span>
         </div>
       </div>
 

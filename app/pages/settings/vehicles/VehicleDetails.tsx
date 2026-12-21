@@ -117,7 +117,9 @@ export function VehicleDetails() {
       icon: '🚗'
     };
 
-    const result = isEditMode ? await updateVehicle(id!, vehicleInput) : await createVehicle(vehicleInput);
+    const result = isEditMode
+      ? await updateVehicle(id!, vehicleInput)
+      : await createVehicle(vehicleInput);
 
     if (!result.success) {
       setFormState((draft) => {
@@ -148,7 +150,10 @@ export function VehicleDetails() {
       <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="bg-surface border-default rounded-lg border p-6 text-center">
           <p className="text-body-secondary mb-4">Vehicle not found</p>
-          <button onClick={handleCancel} className="text-primary hover:text-primary-hover font-medium">
+          <button
+            onClick={handleCancel}
+            className="text-primary hover:text-primary-hover font-medium"
+          >
             Back to Settings
           </button>
         </div>
@@ -169,10 +174,22 @@ export function VehicleDetails() {
 
       <FormFooter>
         <div className="flex gap-3">
-          <Button type="button" variant="secondary" fullWidth onClick={handleCancel} disabled={formState.isLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={handleCancel}
+            disabled={formState.isLoading}
+          >
             Cancel
           </Button>
-          <Button form="vehicle-form" type="submit" variant="primary" fullWidth disabled={formState.isLoading}>
+          <Button
+            form="vehicle-form"
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={formState.isLoading}
+          >
             {formState.isLoading ? 'Saving...' : isEditMode ? 'Save Changes' : 'Add Vehicle'}
           </Button>
         </div>

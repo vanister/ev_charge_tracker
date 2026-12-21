@@ -7,7 +7,11 @@ import { useToast } from '../../hooks/useToast';
 import { FormFooter } from '../../components/FormFooter';
 import { Button } from '../../components/Button';
 import { GasComparisonForm, type GasComparisonFormData } from './GasComparisonForm';
-import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_COMPARISON_MPG, DEFAULT_MI_PER_KWH } from '../../constants';
+import {
+  DEFAULT_GAS_PRICE_CENTS,
+  DEFAULT_COMPARISON_MPG,
+  DEFAULT_MI_PER_KWH
+} from '../../constants';
 
 type GasComparisonDetailsState = GasComparisonFormData & {
   isLoading: boolean;
@@ -114,10 +118,22 @@ export function GasComparisonDetails() {
 
       <FormFooter>
         <div className="flex gap-3">
-          <Button type="button" variant="secondary" fullWidth onClick={handleCancel} disabled={formState.isLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={handleCancel}
+            disabled={formState.isLoading}
+          >
             Cancel
           </Button>
-          <Button form="gas-comparison-form" type="submit" variant="primary" fullWidth disabled={formState.isLoading}>
+          <Button
+            form="gas-comparison-form"
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={formState.isLoading}
+          >
             {formState.isLoading ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>

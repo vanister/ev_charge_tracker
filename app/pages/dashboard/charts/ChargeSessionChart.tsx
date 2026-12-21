@@ -10,7 +10,11 @@ type ChargeSessionChartProps = {
   activeLocations: LocationChartConfig[];
 };
 
-export function ChargeSessionChart({ bars, xAxisInterval, activeLocations }: ChargeSessionChartProps) {
+export function ChargeSessionChart({
+  bars,
+  xAxisInterval,
+  activeLocations
+}: ChargeSessionChartProps) {
   const yAxisFormatter = useCallback((v: number) => {
     if (v === 0) {
       return '';

@@ -77,20 +77,25 @@ describe('formatDate', () => {
     expect(formatDate(SAMPLE, { dateFormat: 'us-short' })).toBe('04/11/2026');
     expect(formatDate(SAMPLE, { dateFormat: 'eu-short' })).toBe('11/04/2026');
   });
-
 });
 
 describe('formatDateTime', () => {
   it('renders date with explicit 24h time preference', () => {
-    expect(formatDateTime(SAMPLE, { timeFormat: '24h', dateFormat: 'medium' })).toBe('Apr 11, 2026 13:30');
+    expect(formatDateTime(SAMPLE, { timeFormat: '24h', dateFormat: 'medium' })).toBe(
+      'Apr 11, 2026 13:30'
+    );
   });
 
   it('renders date with explicit 12h time preference', () => {
-    expect(formatDateTime(SAMPLE, { timeFormat: '12h', dateFormat: 'medium' })).toBe('Apr 11, 2026 1:30 PM');
+    expect(formatDateTime(SAMPLE, { timeFormat: '12h', dateFormat: 'medium' })).toBe(
+      'Apr 11, 2026 1:30 PM'
+    );
   });
 
   it('renders combined iso date with 24h-seconds', () => {
-    expect(formatDateTime(SAMPLE, { timeFormat: '24h-seconds', dateFormat: 'iso' })).toBe('2026-04-11 13:30:45');
+    expect(formatDateTime(SAMPLE, { timeFormat: '24h-seconds', dateFormat: 'iso' })).toBe(
+      '2026-04-11 13:30:45'
+    );
   });
 });
 

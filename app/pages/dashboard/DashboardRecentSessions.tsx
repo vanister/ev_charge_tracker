@@ -7,7 +7,10 @@ type DashboardRecentSessionsProps = {
   dateTimeFormatPrefs?: DateTimeFormatPrefs;
 };
 
-export function DashboardRecentSessions({ sessions, dateTimeFormatPrefs }: DashboardRecentSessionsProps) {
+export function DashboardRecentSessions({
+  sessions,
+  dateTimeFormatPrefs
+}: DashboardRecentSessionsProps) {
   if (sessions.length === 0) {
     return null;
   }

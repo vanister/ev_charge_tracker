@@ -24,10 +24,13 @@ export function ThemeSectionBody() {
         <button
           key={option.value}
           onClick={() => updateTheme(option.value)}
-          className={clsx('flex flex-1 flex-col items-center gap-1 rounded-lg px-4 py-2 transition-colors', {
-            'bg-primary text-white': theme === option.value,
-            'bg-surface text-body-secondary hover:bg-primary/10': theme !== option.value
-          })}
+          className={clsx(
+            'flex flex-1 flex-col items-center gap-1 rounded-lg px-4 py-2 transition-colors',
+            {
+              'bg-primary text-white': theme === option.value,
+              'bg-surface text-body-secondary hover:bg-primary/10': theme !== option.value
+            }
+          )}
         >
           <Icon name={option.icon} size="sm" />
           <span className="text-xs">{option.label}</span>

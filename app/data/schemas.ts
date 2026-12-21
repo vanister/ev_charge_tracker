@@ -9,7 +9,10 @@ const ActiveStateSchema = z.union([z.literal(0), z.literal(1)]);
 const LOCATION_COLOR_PATTERN = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+)$/i;
 
 const OAuthProviderSchema = z.enum(
-  Object.keys(OAUTH_PROVIDERS) as [keyof typeof OAUTH_PROVIDERS, ...Array<keyof typeof OAUTH_PROVIDERS>]
+  Object.keys(OAUTH_PROVIDERS) as [
+    keyof typeof OAUTH_PROVIDERS,
+    ...Array<keyof typeof OAUTH_PROVIDERS>
+  ]
 );
 
 export const VehicleRecordSchema = z.object({

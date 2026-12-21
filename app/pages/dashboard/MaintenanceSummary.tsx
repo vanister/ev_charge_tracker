@@ -26,7 +26,9 @@ export function MaintenanceSummary({ dateTimeFormatPrefs }: MaintenanceSummaryPr
 
       const dateRange = getDateRangeForTimeFilter('all');
       const records = dateRange
-        ? result.data.filter((r) => r.servicedAt >= dateRange.start && r.servicedAt <= dateRange.end)
+        ? result.data.filter(
+            (r) => r.servicedAt >= dateRange.start && r.servicedAt <= dateRange.end
+          )
         : result.data;
 
       setFilteredRecords(records);
@@ -36,7 +38,9 @@ export function MaintenanceSummary({ dateTimeFormatPrefs }: MaintenanceSummaryPr
   }, [getMaintenanceRecordList]);
 
   const lastRecord = filteredRecords[0] ?? null;
-  const lastServicedDate = lastRecord ? formatDate(lastRecord.servicedAt, dateTimeFormatPrefs) : '—';
+  const lastServicedDate = lastRecord
+    ? formatDate(lastRecord.servicedAt, dateTimeFormatPrefs)
+    : '—';
   // format the service type to be human readable
   const lastServiceType = lastRecord ? getMaintenanceTypeLabel(lastRecord.type) : undefined;
   // only show cents if cost is less than 1000 dollars to avoid cluttering the UI with unnecessary detail for large costs
@@ -45,7 +49,12 @@ export function MaintenanceSummary({ dateTimeFormatPrefs }: MaintenanceSummaryPr
 
   return (
     <div className="maintenance-summary grid grid-cols-2 gap-3">
-      <DashboardStatCard label="Last Serviced" value={lastServicedDate} icon="calendar" subtitle={lastServiceType} />
+      <DashboardStatCard
+        label="Last Serviced"
+        value={lastServicedDate}
+        icon="calendar"
+        subtitle={lastServiceType}
+      />
       <DashboardStatCard label="Total Cost" value={totalCostLabel} icon="wrench" />
     </div>
   );

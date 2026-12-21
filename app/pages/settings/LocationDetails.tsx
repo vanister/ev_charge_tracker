@@ -7,7 +7,11 @@ import { useToast } from '../../hooks/useToast';
 import { Button } from '../../components/Button';
 import { FormFooter } from '../../components/FormFooter';
 import { LocationForm } from './LocationForm';
-import { DEFAULT_LOCATION_FORM_DATA, migrateColorToHex, type LocationFormData } from './locationHelpers';
+import {
+  DEFAULT_LOCATION_FORM_DATA,
+  migrateColorToHex,
+  type LocationFormData
+} from './locationHelpers';
 import { LOCATION_COLOR_HEX } from '../../constants';
 import type { IconName } from '../../types/shared-types';
 
@@ -106,7 +110,9 @@ export function LocationDetails() {
       color: migrateColorToHex(formState.color || LOCATION_COLOR_HEX.blue),
       defaultRate: +formState.defaultRate || 0
     };
-    const result = isEditMode ? await updateLocation(id!, locationInput) : await createLocation(locationInput);
+    const result = isEditMode
+      ? await updateLocation(id!, locationInput)
+      : await createLocation(locationInput);
 
     if (!result.success) {
       setFormState((draft) => {
@@ -137,7 +143,10 @@ export function LocationDetails() {
       <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="bg-surface border-default rounded-lg border p-6 text-center">
           <p className="text-body-secondary mb-4">Location not found</p>
-          <button onClick={handleCancel} className="text-primary hover:text-primary-hover font-medium">
+          <button
+            onClick={handleCancel}
+            className="text-primary hover:text-primary-hover font-medium"
+          >
             Back to Settings
           </button>
         </div>
@@ -158,10 +167,22 @@ export function LocationDetails() {
 
       <FormFooter>
         <div className="flex gap-3">
-          <Button type="button" variant="secondary" fullWidth onClick={handleCancel} disabled={formState.isLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={handleCancel}
+            disabled={formState.isLoading}
+          >
             Cancel
           </Button>
-          <Button form="location-form" type="submit" variant="primary" fullWidth disabled={formState.isLoading}>
+          <Button
+            form="location-form"
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={formState.isLoading}
+          >
             {formState.isLoading ? 'Saving...' : isEditMode ? 'Save Changes' : 'Add Location'}
           </Button>
         </div>

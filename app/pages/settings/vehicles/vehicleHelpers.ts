@@ -19,4 +19,3 @@ export const DEFAULT_VEHICLE_FORM_DATA: VehicleFormData = {
   range: '',
   notes: ''
 };
-

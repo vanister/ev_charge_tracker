@@ -8,10 +8,20 @@ type FormTextareaProps = {
   labelClassName?: string;
 } & TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-export function FormTextarea({ id, label, required, labelClassName, className, ...textareaProps }: FormTextareaProps) {
+export function FormTextarea({
+  id,
+  label,
+  required,
+  labelClassName,
+  className,
+  ...textareaProps
+}: FormTextareaProps) {
   return (
     <div>
-      <label htmlFor={id} className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}>
+      <label
+        htmlFor={id}
+        className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}
+      >
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>

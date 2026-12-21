@@ -15,9 +15,11 @@ export function DateTimeSectionBody() {
   const [previewTime] = useState(() => Date.now());
 
   const dateLabel =
-    DATE_FORMAT_OPTIONS.find((o) => o.value === prefs.dateFormat)?.label ?? DATE_FORMAT_OPTIONS[0].label;
+    DATE_FORMAT_OPTIONS.find((o) => o.value === prefs.dateFormat)?.label ??
+    DATE_FORMAT_OPTIONS[0].label;
   const timeLabel =
-    TIME_FORMAT_OPTIONS.find((o) => o.value === prefs.timeFormat)?.label ?? TIME_FORMAT_OPTIONS[0].label;
+    TIME_FORMAT_OPTIONS.find((o) => o.value === prefs.timeFormat)?.label ??
+    TIME_FORMAT_OPTIONS[0].label;
 
   const handleDateFormatChange = async (label: string) => {
     const option = DATE_FORMAT_OPTIONS.find((o) => o.label === label);
@@ -47,11 +49,19 @@ export function DateTimeSectionBody() {
     <div className="date-time-section-body space-y-4">
       <div className="flex flex-col gap-2">
         <p className="text-body text-sm font-medium">Date format</p>
-        <ButtonRow options={DATE_FORMAT_LABELS} value={dateLabel} onChange={handleDateFormatChange} />
+        <ButtonRow
+          options={DATE_FORMAT_LABELS}
+          value={dateLabel}
+          onChange={handleDateFormatChange}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-body text-sm font-medium">Time format</p>
-        <ButtonRow options={TIME_FORMAT_LABELS} value={timeLabel} onChange={handleTimeFormatChange} />
+        <ButtonRow
+          options={TIME_FORMAT_LABELS}
+          value={timeLabel}
+          onChange={handleTimeFormatChange}
+        />
       </div>
       <p className="text-body-secondary text-xs">Preview: {preview}</p>
     </div>

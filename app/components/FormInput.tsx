@@ -8,10 +8,20 @@ type FormInputProps = {
   labelClassName?: string;
 } & InputHTMLAttributes<HTMLInputElement>;
 
-export function FormInput({ id, label, required, labelClassName, className, ...inputProps }: FormInputProps) {
+export function FormInput({
+  id,
+  label,
+  required,
+  labelClassName,
+  className,
+  ...inputProps
+}: FormInputProps) {
   return (
     <div>
-      <label htmlFor={id} className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}>
+      <label
+        htmlFor={id}
+        className={clsx('text-body mb-1 block text-sm font-medium', labelClassName)}
+      >
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>

@@ -3,7 +3,10 @@ type FullscreenLoaderProps = {
   description?: string;
 };
 
-export function FullscreenLoader({ header = 'EV Charge Tracker', description = 'Loading...' }: FullscreenLoaderProps) {
+export function FullscreenLoader({
+  header = 'EV Charge Tracker',
+  description = 'Loading...'
+}: FullscreenLoaderProps) {
   return (
     <div className="bg-background flex min-h-screen items-center justify-center">
       <div className="text-center">

@@ -7,7 +7,11 @@ type MaintenanceItemActionsProps = {
   onDelete: (id: string) => void;
 };
 
-export function MaintenanceItemActions({ recordId, onEdit, onDelete }: MaintenanceItemActionsProps) {
+export function MaintenanceItemActions({
+  recordId,
+  onEdit,
+  onDelete
+}: MaintenanceItemActionsProps) {
   const handleEdit = () => onEdit(recordId);
   const handleDelete = () => onDelete(recordId);
 

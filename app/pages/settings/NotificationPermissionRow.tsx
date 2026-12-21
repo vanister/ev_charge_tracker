@@ -19,7 +19,9 @@ export function NotificationPermissionRow() {
 
   if (permission === 'denied') {
     return (
-      <p className="text-body-secondary self-start text-xs">Notifications blocked — enable in your device settings</p>
+      <p className="text-body-secondary self-start text-xs">
+        Notifications blocked — enable in your device settings
+      </p>
     );
   }
 
