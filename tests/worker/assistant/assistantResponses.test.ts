@@ -1,96 +1,68 @@
 import { describe, expect, it } from 'vitest';
+import { AREAS } from '../../../worker/assistant/areaRegistry';
 import { toAssistantResponse } from '../../../worker/assistant/assistantResponses';
-import { SESSION_TOOLS } from '../../../worker/assistant/tools/sessionTools';
 
-const TOOLS = SESSION_TOOLS;
+const AREA = AREAS.sessions;
+const MODEL_ERROR = { type: 'error', code: 'model_error' };
+
+function respond(text: string) {
+  return toAssistantResponse({ text, toolCalls: [] }, AREA);
+}
 
 describe('toAssistantResponse', () => {
-  it('turns plain text into a reply', () => {
-    expect(toAssistantResponse({ text: ' How many kWh? ', toolCalls: [] }, TOOLS)).toEqual({
-      type: 'reply',
-      text: 'How many kWh?'
+  it('turns a JSON reply into a final response', () => {
+    expect(respond(' {"type":"answer","text":"You charged twice."} ')).toEqual({
+      type: 'final',
+      reply: { type: 'answer', text: 'You charged twice.' }
     });
   });
 
-  it('turns a valid tool call into a tool_call response and ignores any extra calls', () => {
-    const output = {
-      text: 'Logging it.',
-      toolCalls: [
-        { name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' },
-        { name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":99}' }
-      ]
+  it('reads JSON wrapped in a code fence', () => {
+    const final = { type: 'final', reply: { type: 'question', text: 'How many kWh?' } };
+
+    expect(respond('```json\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
+    expect(respond('```JSON\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
+  });
+
+  it('treats a null or empty session field as left out and keeps a null proposal text', () => {
+    const reply = {
+      type: 'proposal',
+      text: null,
+      proposeSession: {
+        type: 'add',
+        session: { energyKwh: 30, ratePerKwh: 0, odometer: null, notes: '', cost: 12 }
+      }
     };
 
-    expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'tool_call',
-      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } },
-      text: 'Logging it.'
+    expect(respond(JSON.stringify(reply))).toEqual({
+      type: 'final',
+      reply: {
+        ...reply,
+        proposeSession: { type: 'add', session: { energyKwh: 30, ratePerKwh: 0 } }
+      }
     });
   });
 
-  it('leaves out the text of a tool call when it is blank', () => {
-    const output = {
-      text: '  ',
-      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30}' }]
-    };
+  it('treats a null session as left out, so the app asks for what is missing', () => {
+    const reply = { type: 'proposal', text: null, proposeSession: { type: 'add', session: null } };
 
-    expect(toAssistantResponse(output, TOOLS)).not.toHaveProperty('text');
-  });
-
-  it('drops fields the model invents', () => {
-    const output = {
-      text: '',
-      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create","cost":12}' }]
-    };
-
-    expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'tool_call',
-      call: { tool: 'proposeSession', args: { action: 'create' } }
+    expect(respond(JSON.stringify(reply))).toEqual({
+      type: 'final',
+      reply: { ...reply, proposeSession: { type: 'add' } }
     });
   });
 
-  it('treats a null field as left out', () => {
-    const output = {
-      text: '',
-      toolCalls: [
-        { name: 'proposeSession', rawArgs: '{"action":"create","energyKwh":30,"notes":null}' }
-      ]
-    };
+  it('returns a model error for prose, a wrong type, a bad session field or a tool call', () => {
+    const proposal = (session: unknown) =>
+      JSON.stringify({ type: 'proposal', text: null, proposeSession: { type: 'add', session } });
 
-    expect(toAssistantResponse(output, TOOLS)).toEqual({
-      type: 'tool_call',
-      call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 30 } }
-    });
-  });
-
-  it('rejects a known tool that the area does not offer', () => {
-    const output = {
-      text: '',
-      toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create"}' }]
-    };
-
-    expect(toAssistantResponse(output, [])).toEqual({ type: 'error', code: 'model_error' });
-  });
-
-  it('returns a model error for empty output, an unknown tool or unusable arguments', () => {
-    const outputs = [
-      { text: '  ', toolCalls: [] },
-      { text: '', toolCalls: [{ name: 'deleteEverything', rawArgs: '{}' }] },
-      { text: '', toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"nope"}' }] },
-      {
-        text: '',
-        toolCalls: [
-          { name: 'proposeSession', rawArgs: '{"action":"create","chargedAt":"yesterday"}' }
-        ]
-      },
-      { text: '', toolCalls: [{ name: 'proposeSession', rawArgs: '{not json' }] }
-    ];
-
-    outputs.forEach((output) => {
-      expect(toAssistantResponse(output, TOOLS)).toMatchObject({
-        type: 'error',
-        code: 'model_error'
-      });
-    });
+    expect(respond('How many kWh?')).toEqual(MODEL_ERROR);
+    expect(respond('{"type":"reply","text":"Hi"}')).toEqual(MODEL_ERROR);
+    expect(respond('{"type":"answer","text":""}')).toEqual(MODEL_ERROR);
+    expect(respond('{"type":"answer","text":"   "}')).toEqual(MODEL_ERROR);
+    expect(respond(proposal({ chargedAt: 'yesterday' }))).toEqual(MODEL_ERROR);
+    expect(
+      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] }, AREA)
+    ).toEqual(MODEL_ERROR);
   });
 });

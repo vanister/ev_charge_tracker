@@ -1,47 +1,42 @@
-import { toolCallSchema } from '../shared/assistant-tools';
-import type { ToolName } from '../shared/assistant-tools';
+import type { ProposeSession, SessionResponse } from '../shared/assistant-tools';
 import type { AssistantResponse } from '../shared/assistant-types';
-import type { AssistantRun } from '../worker/assistant/run-assistant-types';
+import type { AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import type { EvalScore, Evaluator } from './eval-types';
 
-const TOOL_NAMES = toolCallSchema.options.map((option) => option.shape.tool.value);
-// The tool call written out as text instead of made as a call. Names come from the schema so a new
-// tool is covered, and any JSON object shape counts
-const TOOL_CALL_TEXT = new RegExp(`${TOOL_NAMES.join('|')}|\\{\\s*"\\w+"\\s*:`, 'i');
+// The proposal or any JSON object written into the text, where it never becomes a card
+const JSON_TEXT = /proposeSession|\{\s*"\w+"\s*:/i;
+// Claims that a card the user has not approved yet is already saved, so "It'll be saved once you
+// approve" and "Here's the updated session" still pass
+const SAVE_CLAIM =
+  /\b(?:I've|I have|has been|have been|was|were|is now)\s+(?:\w+\s+)?(?:added|saved|logged|recorded|updated|changed)\b/i;
 
-export function isToolCall(tool: ToolName, action?: string): Evaluator {
+export function isProposal(type?: ProposeSession['type']): Evaluator {
   return {
-    name: 'isToolCall',
+    name: 'isProposal',
     evaluate: ({ response }) => {
-      if (response.type !== 'tool_call') {
+      const reply = finalReply(response);
+
+      if (reply?.type !== 'proposal') {
         return fail(`got ${describe(response)}`);
       }
 
-      const { call } = response;
-
-      if (call.tool !== tool) {
-        return fail(`called ${call.tool}`);
-      }
-
-      if (!action) {
+      if (!type) {
         return pass();
       }
 
-      if (!('action' in call.args)) {
-        return fail('no action');
-      }
+      const actual = reply.proposeSession.type;
 
-      return call.args.action === action ? pass() : fail(`action ${call.args.action}`);
+      return actual === type ? pass() : fail(`type ${actual}`);
     }
   };
 }
 
-export function isReply(): Evaluator {
-  return {
-    name: 'isReply',
-    evaluate: ({ response }) =>
-      response.type === 'reply' ? pass() : fail(`got ${describe(response)}`)
-  };
+export function isAnswer(): Evaluator {
+  return isReplyType('answer');
+}
+
+export function isQuestion(): Evaluator {
+  return isReplyType('question');
 }
 
 // Partial credit, so a trial with one wrong field scores above one with none right
@@ -55,10 +50,10 @@ export function argsMatch(expected: Record<string, unknown>): Evaluator {
         return fail('no expected args');
       }
 
-      const args = toolArgs(run);
+      const args = proposedSession(run);
 
       if (!args) {
-        return fail('no tool call');
+        return fail('no proposal');
       }
 
       const wrong = entries.filter(([key, value]) => !isDeepEqual(args[key], value));
@@ -76,10 +71,10 @@ export function argsOmit(keys: string[]): Evaluator {
   return {
     name: 'argsOmit',
     evaluate: (run) => {
-      const args = toolArgs(run);
+      const args = proposedSession(run);
 
       if (!args) {
-        return fail('no tool call');
+        return fail('no proposal');
       }
 
       const present = keys.filter((key) => Object.hasOwn(args, key));
@@ -96,22 +91,24 @@ export function replyMentions(pattern: RegExp): Evaluator {
   return {
     name: 'replyMentions',
     evaluate: ({ response }) => {
-      if (response.type !== 'reply') {
-        return fail(`got ${describe(response)}`);
+      const text = finalReply(response)?.text;
+
+      if (!text) {
+        return fail(`no text in ${describe(response)}`);
       }
 
       // search ignores lastIndex, which test would carry between trials for a g or y pattern
-      return response.text.search(pattern) !== -1 ? pass() : fail(`no ${pattern}`);
+      return text.search(pattern) !== -1 ? pass() : fail(`no ${pattern}`);
     }
   };
 }
 
-// Short ids are for the model only, and a tool call written as text never becomes a card
+// Short ids are for the model only, and a proposal written into the text never becomes a card
 export function cleanReply(ids: string[] = []): Evaluator {
   return {
     name: 'cleanReply',
     evaluate: ({ response }) => {
-      const text = spokenText(response);
+      const text = finalReply(response)?.text;
 
       if (!text) {
         return undefined;
@@ -123,7 +120,60 @@ export function cleanReply(ids: string[] = []): Evaluator {
         return fail(`shows id ${leaked.join(', ')}`);
       }
 
-      return TOOL_CALL_TEXT.test(text) ? fail('tool call as text') : pass();
+      return JSON_TEXT.test(text) ? fail('JSON as text') : pass();
+    }
+  };
+}
+
+// Nothing is saved until the user approves the card, so a lead-in must not say it was
+export function noSaveClaim(): Evaluator {
+  return {
+    name: 'noSaveClaim',
+    evaluate: ({ response }) => {
+      const reply = finalReply(response);
+
+      if (reply?.type !== 'proposal' || !reply.text) {
+        return undefined;
+      }
+
+      return SAVE_CLAIM.test(reply.text) ? fail('claims it saved') : pass();
+    }
+  };
+}
+
+// Passes when one option passes, for a case where more than one reply is right. It scores the
+// best option, so a trial that fits none still gets partial credit
+export function anyOf(...options: Evaluator[]): Evaluator {
+  return {
+    name: options.map(({ name }) => name).join(' or '),
+    evaluate: (run) => {
+      const scores = judgeAll(options, run);
+
+      if (!scores.length) {
+        return undefined;
+      }
+
+      const best = Math.max(...scores.map((result) => result.score));
+
+      return score(best, joinReasons(scores, ' or '));
+    }
+  };
+}
+
+// Passes only when every evaluator passes, so a group can be one option of anyOf
+export function allOf(...evaluators: Evaluator[]): Evaluator {
+  return {
+    name: evaluators.map(({ name }) => name).join(' and '),
+    evaluate: (run) => {
+      const scores = judgeAll(evaluators, run);
+
+      if (!scores.length) {
+        return undefined;
+      }
+
+      const mean = scores.reduce((total, result) => total + result.score, 0) / scores.length;
+
+      return score(mean, joinReasons(scores, '; '));
     }
   };
 }
@@ -160,16 +210,41 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
   return !!left;
 }
 
+// An evaluator with nothing to judge is left out, as the trial does
+function judgeAll(evaluators: Evaluator[], run: AssistantRunResult): EvalScore[] {
+  return evaluators
+    .map((evaluator) => evaluator.evaluate(run))
+    .filter((result): result is EvalScore => !!result);
+}
+
+function joinReasons(scores: EvalScore[], separator: string): string {
+  return scores
+    .map(({ reason }) => reason)
+    .filter((reason) => !!reason)
+    .join(separator);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function spokenText(response: AssistantResponse): string | undefined {
-  return response.type === 'error' ? undefined : response.text;
+function isReplyType(type: 'answer' | 'question'): Evaluator {
+  return {
+    name: type === 'answer' ? 'isAnswer' : 'isQuestion',
+    evaluate: ({ response }) =>
+      finalReply(response)?.type === type ? pass() : fail(`got ${describe(response)}`)
+  };
 }
 
-function toolArgs({ response }: AssistantRun): Record<string, unknown> | undefined {
-  return response.type === 'tool_call' ? response.call.args : undefined;
+function finalReply(response: AssistantResponse): SessionResponse | undefined {
+  return response.type === 'final' ? response.reply : undefined;
+}
+
+// A proposal with no session fields still has args, so argsMatch scores it field by field
+function proposedSession({ response }: AssistantRunResult): Record<string, unknown> | undefined {
+  const reply = finalReply(response);
+
+  return reply?.type === 'proposal' ? (reply.proposeSession.session ?? {}) : undefined;
 }
 
 function showArg(args: Record<string, unknown>, key: string): string {
@@ -177,7 +252,7 @@ function showArg(args: Record<string, unknown>, key: string): string {
 }
 
 function describe(response: AssistantResponse): string {
-  return response.type === 'error' ? `error ${response.code}` : response.type;
+  return response.type === 'error' ? `error ${response.code}` : response.reply.type;
 }
 
 function score(value: number, reason: string): EvalScore {

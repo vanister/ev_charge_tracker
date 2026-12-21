@@ -1,12 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import type { Turn } from '../../../shared/assistant-types';
-import { ASSISTANT_DEFAULT_ERROR_NOTICE, DEFAULT_GAS_PRICE_CENTS } from '../../constants';
+import { DEFAULT_GAS_PRICE_CENTS } from '../../constants';
 import type { ChargingSessionRecord } from '../../data/data-types';
-import {
-  buildAssistantRequest,
-  createMessage,
-  toAssistantReply
-} from '../../helpers/assistantHelpers';
+import { buildAssistantRequest, toAssistantReply } from '../../helpers/assistantHelpers';
 import { readPreferences } from '../../helpers/preferenceHelpers';
 import { buildSessionContext, resolveProposal } from '../../helpers/sessionAssistantHelpers';
 import type {
@@ -55,13 +51,7 @@ export function useSessionsAssistantArea(
       );
       const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
-      // The Worker only sends a sessions tool to the sessions area, so any other tool is a bad
-      // response
-      return toAssistantReply(result, (call) =>
-        call.tool === 'proposeSession'
-          ? resolveProposal(call.args, data, Date.now())
-          : createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE)
-      );
+      return toAssistantReply(result, (proposal) => resolveProposal(proposal, data, Date.now()));
     },
     [loadData]
   );

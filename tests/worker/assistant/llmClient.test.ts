@@ -6,7 +6,7 @@ import {
 } from '../../../worker/assistant/llmClient';
 import type { LlmInput } from '../../../worker/assistant/llm-types';
 
-const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
+const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], maxTokens: 10 };
 
 describe('parseWorkersAiResponse', () => {
   it('reads the documented response and tool_calls shape', () => {
@@ -19,6 +19,12 @@ describe('parseWorkersAiResponse', () => {
       text: 'Logging it.',
       toolCalls: [{ name: 'proposeSession', rawArgs: '{"action":"create"}' }]
     });
+  });
+
+  it('turns a response already parsed from structured output back into JSON text', () => {
+    const raw = { response: { type: 'answer', text: 'Hi' } };
+
+    expect(parseWorkersAiResponse(raw)?.text).toBe('{"type":"answer","text":"Hi"}');
   });
 
   it('reads the OpenAI style choices shape with string arguments', () => {
@@ -102,6 +108,25 @@ describe('createWorkersAiClient', () => {
       chat_template_kwargs: { enable_thinking: false }
     });
     expect(sent.inputs).not.toHaveProperty('stream');
+    expect(sent.inputs).not.toHaveProperty('tools');
+    expect(sent.inputs).not.toHaveProperty('response_format');
+  });
+
+  it('sends tools and the response schema as response_format when they are set', async () => {
+    let sent: Record<string, unknown> = {};
+    const ai = {
+      run: async (_model: string, inputs: Record<string, unknown>) => {
+        sent = inputs;
+        return { response: 'ok' };
+      }
+    } as unknown as Ai;
+    const responseSchema = { type: 'object' };
+    const tools = [{ name: 'findSessions', description: 'Find sessions', parameters: {} }];
+
+    await createWorkersAiClient(ai, 'model-x').run({ ...INPUT, tools, responseSchema });
+
+    expect(sent.tools).toEqual(tools);
+    expect(sent.response_format).toEqual({ type: 'json_schema', json_schema: responseSchema });
   });
 
   it('maps a thrown quota error and an unreadable response', async () => {

@@ -6,7 +6,7 @@ import {
   MAX_NOTES_CHARS,
   MAX_REFS,
   SHORT_ID_LENGTH,
-  type ProposeSessionArgs
+  type ProposeSession
 } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type {
@@ -16,7 +16,7 @@ import type {
   ResolvedSession,
   SessionField
 } from '../types/assistant-types';
-import { formatDateTime, timestampToDatetimeLocal } from '../utilities/dateUtils';
+import { formatDateTime, formatWeekday, timestampToDatetimeLocal } from '../utilities/dateUtils';
 import { formatEnergy, formatGasPrice, formatOdometer, formatRate } from '../utilities/formatUtils';
 import { clampText, createMessage } from './assistantHelpers';
 import { getVehicleDisplayName } from './sessionHelpers';
@@ -48,8 +48,12 @@ export function buildSessionContext(
   now: number,
   timeZone: string
 ): SessionContext {
+  const defaultVehicle = preferOrOnly(data.vehicles, data.preferences.lastVehicleId);
+  const defaultLocation = preferOrOnly(data.locations, data.preferences.lastLocationId);
+
   return {
     now: timestampToDatetimeLocal(now),
+    dayOfWeek: formatWeekday(now),
     timeZone,
     vehicles: data.vehicles.slice(0, MAX_REFS).map((vehicle) => ({
       id: toShortId(vehicle.id),
@@ -59,22 +63,29 @@ export function buildSessionContext(
       id: toShortId(location.id),
       name: clampText(location.name, MAX_NAME_CHARS)
     })),
+    // The same defaults the resolver fills in, so the model and the card agree
+    defaults: {
+      vehicleId: defaultVehicle && toShortId(defaultVehicle.id),
+      locationId: defaultLocation && toShortId(defaultLocation.id)
+    },
     sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession),
     hasMoreSessions: hasMoreSessions(data)
   };
 }
 
-// A create fills gaps from preferences and defaults, an update keeps the stored value for any field the model left out
+// An add fills gaps from preferences and defaults, an update keeps the stored value for any field
+// the model left out
 export function resolveProposal(
-  args: ProposeSessionArgs,
+  proposal: ProposeSession,
   data: AssistantData,
   now: number
 ): AssistantMessage {
-  const isUpdate = args.action === 'update';
+  const args = proposal.session ?? {};
+  const isUpdate = proposal.type === 'update';
   // Only the sessions the model was shown can be changed
   const existing =
-    isUpdate && args.sessionId
-      ? findByShortId(data.sessions.slice(0, MAX_CONTEXT_SESSIONS), args.sessionId)
+    isUpdate && args.id
+      ? findByShortId(data.sessions.slice(0, MAX_CONTEXT_SESSIONS), args.id)
       : undefined;
 
   if (isUpdate && !existing) {
@@ -141,11 +152,10 @@ export function resolveProposal(
         gasPriceCents: args.gasPricePerGallon == null
       };
 
-  return toCardMessage(args, existing?.id, session, defaulted, data);
+  return toCardMessage(existing?.id, session, defaulted, data);
 }
 
 function toCardMessage(
-  args: ProposeSessionArgs,
   sessionId: string | undefined,
   session: ResolvedSession,
   defaulted: Defaulted,
@@ -193,7 +203,7 @@ function toCardMessage(
   const callout = describeDefaults(defaulted);
 
   return createMessage('assistant', callout ?? APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value), args, callout },
+    card: { sessionId, session, rows: rows.filter((row) => !!row.value), callout },
     cardState: 'pending'
   });
 }
@@ -235,6 +245,7 @@ function toContextSession(session: ChargingSessionRecord): ContextSession {
     energyKwh: session.energyKwh,
     ratePerKwh: session.ratePerKwh,
     chargedAt: timestampToDatetimeLocal(session.chargedAt),
+    dayOfWeek: formatWeekday(session.chargedAt),
     notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
   };
 }

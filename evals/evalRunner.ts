@@ -5,7 +5,7 @@ import type { EvalCase, EvalOptions, EvalReport } from './eval-types';
 import { RESULTS_DIR } from './evalCli';
 import { createEvalDeps, type EvalDeps } from './evalDeps';
 import { formatReport, type FormatOptions } from './formatReport';
-import { estimateRun, runEvals } from './runEvals';
+import { runEvals } from './runEvals';
 
 // The console side of a suite. Low scores are findings in the report, not failures; only a run
 // that could not finish fails
@@ -33,16 +33,14 @@ async function runWithDeps(
   deps: EvalDeps
 ): Promise<Result<EvalReport>> {
   try {
-    const estimate = estimateRun(cases, deps.config, options);
-
-    console.log(
-      `\n${suite}: ${estimate.caseIds.join(', ')}\n` +
-        `${estimate.calls} calls, about ${estimate.neurons} neurons at most ` +
-        `(cap ${options.maxNeurons})\n`
-    );
-
     const result = await runEvals(cases, deps, {
       ...options,
+      onEstimate: (estimate) =>
+        console.log(
+          `\n${suite}: ${estimate.caseIds.join(', ')}\n` +
+            `${estimate.calls} calls, about ${estimate.neurons} neurons at most ` +
+            `(cap ${options.maxNeurons})\n`
+        ),
       onProgress: ({ caseId, completed, total }) => console.log(`  ${completed}/${total} ${caseId}`)
     });
 
@@ -66,9 +64,9 @@ async function runWithDeps(
   }
 }
 
-// The time is in the name so several runs on one day are all kept
+// The time to the second is in the name, so runs started in the same minute are all kept
 async function writeReport(suite: string, report: EvalReport): Promise<string> {
-  const stamp = report.startedAt.slice(0, 16).replace(':', '');
+  const stamp = report.startedAt.slice(0, 19).replaceAll(':', '');
   const model = report.model.split('/').at(-1);
   const path = `${RESULTS_DIR}/${stamp}-${suite}-p${report.promptVersion}-${model}.json`;
 

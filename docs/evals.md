@@ -21,13 +21,15 @@ flowchart LR
 
 `npm run eval` needs `wrangler login` once; no token or account id lives in the repo. Options come from the shell or `evals/.env` (gitignored; copy `evals/.env.example`), and a variable set in the shell wins over the file:
 
-| Option | Default | Meaning |
-|---|---|---|
-| `EVAL_SUITES` | all | Suite names, comma separated |
-| `EVAL_CASES` | all | Case ids or parts of them, comma separated; `revise` runs revise-pending |
-| `EVAL_K` | 3 | Trials per case |
-| `EVAL_FORCE` | off | `1` runs a suite whose estimate is over the cap |
-| `EVAL_VERBOSE` | off | `1` shows each failing case's conversation and what the model sent back |
+| Option         | Default | Meaning                                                                  |
+| -------------- | ------- | ------------------------------------------------------------------------ |
+| `EVAL_SUITES`  | all     | Suite names, comma separated                                             |
+| `EVAL_CASES`   | all     | Case ids or parts of them, comma separated; `revise` runs revise-pending |
+| `EVAL_K`       | 3       | Trials per case                                                          |
+| `EVAL_FORCE`   | off     | `1` runs a suite whose estimate is over the cap                          |
+| `EVAL_VERBOSE` | off     | `1` shows each failing case's conversation and what the model sent back  |
+
+The assistant config comes from the Worker's vars through `getPlatformProxy`, so `ASSISTANT_STRUCTURED_OUTPUT=false` in `.dev.vars` runs the evals without `response_format`.
 
 Before calling the model, each suite prints its cases and a worst-case neuron estimate: each case's built prompt at 4 characters per token, plus `maxOutputTokens` of output, at Gemma 4 26B rates. A suite over **1,000 neurons** is refused unless forced. Real runs cost about half the estimate (about 10 neurons per call), since Workers AI reports the actual neurons. The process exits 1 when a run can't finish (over budget, no cases matched, quota ran out, Wrangler failed); low scores never fail it.
 
@@ -38,7 +40,7 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 ## Scoring
 
 - Each evaluator scores a trial from 0 to 1, with a reason when it's below 1. A trial's score is the mean of its evaluators.
-- An evaluator returns no score when it has nothing to judge, such as `cleanReply` on a tool call. The trial leaves it out of its mean and its pass check, so a wrong tool call isn't padded with free points.
+- An evaluator returns no score when it has nothing to judge, such as `cleanReply` on a proposal with `null` text. The trial leaves it out of its mean and its pass check, so a wrong proposal isn't padded with free points.
 - A trial **passes** only when every evaluator scores 1, since one wrong field is still a wrong card to the user.
 - A case runs k trials in parallel. Its score is the mean of its trials, for trends and partial credit, and it **passes** when at least 80% of its trials pass. At the default k = 3 that means all 3; at k = 5, 4 of 5.
 - `unavailable` is retried once. `quota_exhausted` stops the run, leaves the cut-short case out and sets `stopped`. A throw becomes a failed trial.
@@ -46,29 +48,31 @@ Before calling the model, each suite prints its cases and a worst-case neuron es
 
 Evaluators (`evaluators.ts`) are small factories that work for any area:
 
-- `isToolCall(tool, action?)`: checks `action` only when one is given, and fails with `no action` when the call has none, since only `proposeSession` takes one.
-- `isReply()` and `replyMentions(pattern)`.
-- `argsMatch(expected)`: the fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list items in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
-- `argsOmit(keys)`: the fraction of fields correctly left out.
-- `cleanReply(ids = [])`: every case gets it. It checks a reply's text and a tool call's lead-in. It fails text that shows one of the given short ids or writes a tool call as text: any tool name from `toolCallSchema`, ignoring case, or any JSON object shape. It has nothing to judge on a tool call with no lead-in. The sessions suite passes its context's ids.
+- `isProposal(type?)`: the final reply is a proposal, and its `proposeSession.type` is `type` when one is given.
+- `isAnswer()`, `isQuestion()` and `replyMentions(pattern)`, which reads the final reply's `text`.
+- `argsMatch(expected)`: reads the proposal's `proposeSession.session` (empty when left out). The fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list items in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
+- `argsOmit(keys)`: the fraction of session fields correctly left out.
+- `cleanReply(ids = [])`: every case gets it. It checks the final reply's `text`. It fails text that shows one of the given short ids or holds JSON: `proposeSession`, ignoring case, or any JSON object shape. It has nothing to judge on a proposal with `null` text. The sessions suite passes its context's ids.
+- `noSaveClaim()`: every sessions case gets it. It fails a proposal's text that claims the session was added, saved, logged, recorded, updated or changed, since nothing is saved until the user approves the card.
+- `anyOf(...options)` and `allOf(...evaluators)`: for a case where more than one reply is right. `anyOf` scores its best option and passes when one passes; `allOf` scores the mean and passes only when every evaluator passes, so a group can be one option. Both join the reasons of what they scored.
 
 ## Adding a case or a suite
 
 - **Case:** add an entry to the suite's cases file, such as `evals/sessions/sessionCases.ts`. Build the request with the suite's fixtures, never by hand, so it matches what the app sends.
 - **Suite:** add `evals/<area>/` with fixtures and a cases file, and one entry in `evals/suites.ts`.
-- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30), and build requests and card history with the app's own helpers. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30). `buildRequest` is a returning user, with the vehicle and Home as last used, so the context has both defaults; `buildFirstUseRequest` has nothing last used, so only the single vehicle has a default. Requests, and card history from `withCard`, are built with the app's own helpers. `withCard` parses its reply with `sessionResponseSchema` like the Worker does, so history replays a proposal's fields in the schema's order as the app does; a case's own field order would make the model copy an order structured output can't finish. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
 
 ## Suites
 
-| Suite | Cases | What it covers |
-|---|---|---|
-| `sessions` | 7 | Creates (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card |
+| Suite      | Cases | What it covers                                                                                                                                                          |
+| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions` | 9     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a first use with no location default, a question when energy is missing |
 
 ## The core stays wrappable
 
 The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) takes options and an LLM and returns `Result<EvalReport>`, so an MCP stdio server can wrap it later:
 
-- it never prints, since a stdio server owns stdout; progress goes through `onProgress`
+- it never prints, since a stdio server owns stdout; the estimate goes through `onEstimate` and progress through `onProgress`
 - it never reads env; only the entry points (`index.ts`, `report.ts`) do, through `evalCli.ts`
 - it validates its own options (k a whole number of at least 1, a cap that isn't `NaN`), since an MCP caller passes user input
 - `formatReport` is plain text unless asked for color or verbose output, so an MCP tool gets no escape codes
@@ -77,4 +81,4 @@ The core (`runEvals.ts`, `evaluators.ts`, `formatReport.ts`, `eval-types.ts`) ta
 
 ## Results and baselines
 
-Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds its `conversation`: `{ role, message }` for user and assistant turns, `{ role: 'tool', name, args }` for a tool call, ending with the case's message. Each trial holds the model's `response`. Tool results, the system prompt and the context are left out; the cases files have the full requests. Fixture data only, never user data. A baseline is one of those files, run at k = 5, copied to `evals/baselines/`, which is gitignored too, so results and baselines stay local and out of the public repo. Compare runs only at the same k and on the same fixtures.
+Each run writes the full `EvalReport` to `evals/results/<UTC time>-<suite>-p<prompt version>-<model>.json` (gitignored). Each case holds its `conversation`: `{ role: 'user', message }` for user turns, including card notes, and `{ role: 'assistant', reply }` for the model's replies, ending with the case's message. Each trial holds the model's `response`. The system prompt and the context are left out; the cases files have the full requests. Fixture data only, never user data. A baseline is one of those files, run at k = 5, copied to `evals/baselines/`, which is gitignored too, so results and baselines stay local and out of the public repo. Compare runs only at the same k and on the same fixtures.

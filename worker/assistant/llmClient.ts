@@ -24,12 +24,18 @@ export function createWorkersAiClient(ai: Ai, modelName: string): LlmClient {
 }
 
 export function toLlmTools(tools: ToolDefinition[]): LlmTool[] {
-  return tools.map((tool) => {
-    // The model's tool format has no use for the schema dialect marker
-    const { $schema: _dialect, ...parameters } = z.toJSONSchema(tool.argsSchema);
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    parameters: toModelSchema(tool.argsSchema)
+  }));
+}
 
-    return { name: tool.name, description: tool.description, parameters };
-  });
+// The model's tool and response formats have no use for the schema dialect marker
+export function toModelSchema(schema: z.ZodType): Record<string, unknown> {
+  const { $schema: _dialect, ...modelSchema } = z.toJSONSchema(schema);
+
+  return modelSchema;
 }
 
 export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
@@ -41,9 +47,13 @@ export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
 
   const message = parsed.data.choices?.[0]?.message;
   const calls = parsed.data.tool_calls ?? message?.tool_calls ?? [];
+  const response = parsed.data.response;
+  // The Worker parses the final reply from text, so a parsed object goes back to JSON text
+  const responseText =
+    typeof response === 'string' ? response : response && JSON.stringify(response);
 
   return {
-    text: parsed.data.response ?? message?.content ?? '',
+    text: responseText ?? message?.content ?? '',
     toolCalls: calls.map(toLlmToolCall).filter((call) => !!call.name),
     usage: toLlmUsage(parsed.data.usage)
   };
@@ -80,10 +90,13 @@ function runModel(ai: Ai, modelName: string, input: LlmInput): Promise<unknown> 
 
   return run(modelName, {
     messages: input.messages,
-    tools: input.tools,
+    ...(input.tools && { tools: input.tools }),
     max_tokens: input.maxTokens,
     // Thinking tokens cost neurons and add delay
-    chat_template_kwargs: { enable_thinking: false }
+    chat_template_kwargs: { enable_thinking: false },
+    ...(input.responseSchema && {
+      response_format: { type: 'json_schema', json_schema: input.responseSchema }
+    })
   });
 }
 

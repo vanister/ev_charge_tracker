@@ -7,8 +7,9 @@ import type {
 import {
   MAX_ASSISTANT_TEXT_CHARS,
   MAX_HISTORY_EXCHANGES,
-  MAX_TOOL_RESULT_CHARS,
-  type ToolCall
+  MAX_MESSAGE_CHARS,
+  type ProposeSession,
+  type SessionResponse
 } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../constants';
@@ -22,6 +23,8 @@ import { generateId } from '../utilities/dataUtils';
 
 const NO_REPLY: AssistantReply = { isDisabled: false };
 
+// A pending card gets a note too, or the model takes its own proposal as saved and revises it with
+// an update
 const CARD_OUTCOMES: Record<CardState, string> = {
   pending: 'The user has not approved it yet.',
   approved: 'The user approved it and it is saved.',
@@ -50,7 +53,8 @@ export function buildAssistantRequest(
   return { area: 'sessions', message, history, context };
 }
 
-// Only user messages that got an assistant reply are kept, so each user turn is followed by the assistant's turns
+// Only user messages that got an assistant reply are kept, so each user turn is followed by the
+// assistant's reply and any note on what the user did with its card
 export function toHistory(messages: AssistantMessage[]): Turn[] {
   return messages
     .slice(1)
@@ -59,7 +63,8 @@ export function toHistory(messages: AssistantMessage[]): Turn[] {
     .slice(-MAX_HISTORY_EXCHANGES)
     .flatMap(([message, reply]): Turn[] => [
       { role: 'user', text: message.text },
-      ...toAssistantTurns(reply)
+      { role: 'assistant', reply: toReplayedReply(reply) },
+      ...toOutcomeNotes(reply)
     ]);
 }
 
@@ -70,7 +75,7 @@ export function createFailedReply(): AssistantReply {
 // Turns a round trip into what the panel shows
 export function toAssistantReply(
   result: Result<AssistantResponse>,
-  resolve: (call: ToolCall) => AssistantMessage
+  resolve: (proposal: ProposeSession) => AssistantMessage
 ): AssistantReply {
   if (!result.success) {
     return createFailedReply();
@@ -88,54 +93,57 @@ export function toAssistantReply(
     return { ...NO_REPLY, message: createMessage('notice', notice) };
   }
 
-  if (response.type === 'reply') {
-    return { ...NO_REPLY, message: createMessage('assistant', response.text) };
+  const { reply } = response;
+
+  if (reply.type !== 'proposal') {
+    return { ...NO_REPLY, message: createMessage('assistant', reply.text, { reply }) };
   }
 
-  // Every tool call goes to the area's resolver, which turns it into an approval card or a
-  // question, so the model never changes data on its own. A tool that needs no approval adds its
-  // routing here. The model's lead-in replaces a card's fixed text but stays in front of the app's
-  // callout of the fields it filled in. A question keeps its own text, since it asks for a specific
-  // missing field
-  const resolved = resolve(response.call);
-  const message =
-    resolved.card && response.text
-      ? { ...resolved, text: [response.text, resolved.card.callout].filter(Boolean).join(' ') }
-      : resolved;
+  // Every proposal goes to the area's resolver, which turns it into an approval card or a
+  // question, so the model never changes data on its own. A question keeps its own text, since it
+  // asks for a specific missing field, and is replayed as the question it became
+  const resolved = resolve(reply.proposeSession);
 
-  return { ...NO_REPLY, message };
+  if (!resolved.card) {
+    const question = clampText(resolved.text, MAX_ASSISTANT_TEXT_CHARS);
+
+    return { ...NO_REPLY, message: { ...resolved, reply: { type: 'question', text: question } } };
+  }
+
+  // The model's lead-in replaces a card's fixed text but stays in front of the app's callout of
+  // the fields it filled in
+  const text = reply.text
+    ? [reply.text, resolved.card.callout].filter(Boolean).join(' ')
+    : resolved.text;
+
+  return { ...NO_REPLY, message: { ...resolved, text, reply } };
 }
 
-// A card is replayed as the call the model made and its outcome, then the card's text,
-// which keeps turns alternating for chat templates that expect an assistant reply after a tool
-// result
-function toAssistantTurns(message: AssistantMessage): Turn[] {
-  const text = message.text.slice(0, MAX_ASSISTANT_TEXT_CHARS);
+// The model's own JSON is replayed as it wrote it, so it sees its replies in the shape it must
+// answer in. A message without one is shown text, replayed as an answer
+function toReplayedReply(message: AssistantMessage): SessionResponse {
+  return (
+    message.reply ?? { type: 'answer', text: clampText(message.text, MAX_ASSISTANT_TEXT_CHARS) }
+  );
+}
 
+// What the user did with a card rides in a user turn, since a field in the replayed JSON that the
+// model never wrote would be copied into its next reply
+function toOutcomeNotes(message: AssistantMessage): Turn[] {
   if (!message.card) {
-    return [{ role: 'assistant', text }];
+    return [];
   }
 
-  return [
-    {
-      role: 'assistant',
-      toolCallId: message.id,
-      call: { tool: 'proposeSession', args: message.card.args }
-    },
-    {
-      role: 'tool',
-      toolCallId: message.id,
-      text: describeOutcome(message.card, message.cardState ?? 'pending').slice(
-        0,
-        MAX_TOOL_RESULT_CHARS
-      )
-    },
-    { role: 'assistant', text }
-  ];
+  // The clamp leaves room for the brackets that mark the turn as an app note
+  const outcome = describeOutcome(message.card, message.cardState ?? 'pending');
+  const note = clampText(outcome, MAX_MESSAGE_CHARS - 2);
+
+  return [{ role: 'user', text: `[${note}]` }];
 }
 
-// Defaults are listed apart from the arguments, so a revision leaves them out and the app fills them in again.
-// They come last because they hold stored names of any length, so the clamp trims them before the outcome
+// Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them
+// in again. They come last because they hold stored names of any length, so the clamp trims them
+// before the outcome
 function describeOutcome(card: ApprovalCard, cardState: CardState): string {
   const defaults = card.rows
     .filter((row) => row.isDefaulted)

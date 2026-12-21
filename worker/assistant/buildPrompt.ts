@@ -8,18 +8,23 @@ const JSON_ESCAPES: Record<string, string> = { '<': '\\u003c', '>': '\\u003e' };
 // The context rides in the newest user turn only, so the system prompt
 // never changes and older turns carry no stale data.
 // History is used as sent, since the schema caps it and trimming here
-// could cut a card's tool call from its result
+// could cut a card's reply from the note on what the user did with it
 export function buildPrompt(request: AssistantRequest): LlmMessage[] {
+  // todo - json is fine for now, but we could compact more with a different format 
+  // like csv or markdown lists
   const escapedContext = escapeForPrompt(JSON.stringify(request.context));
   const escapedMessage = escapeForPrompt(request.message);
-
-  return [
-    { role: 'system', content: AREAS[request.area].prompt.text },
+  const conversation: LlmMessage[] = [
     ...request.history.map(toLlmMessage),
     {
       role: 'user',
       content: `<context>${escapedContext}</context>\nuser message: ${escapedMessage}`
     }
+  ];
+
+  return [
+    { role: 'system', content: AREAS[request.area].prompt.text },
+    ...joinUserTurns(conversation)
   ];
 }
 
@@ -29,28 +34,31 @@ export function escapeForPrompt(text: string): string {
   return text.replace(/[<>]/g, (char) => ENTITIES[char]);
 }
 
-// Assistant and tool turns are escaped too, since cards and their outcomes carry names and notes
-// from user data
+// An assistant turn is the model's own JSON, replayed as JSON so it answers in the same shape.
+// It is escaped too, since replies carry names and notes from user data
 function toLlmMessage(turn: Turn): LlmMessage {
-  if (turn.role === 'tool') {
-    return { role: 'tool', tool_call_id: turn.toolCallId, content: escapeForPrompt(turn.text) };
+  if (turn.role === 'assistant') {
+    return { role: 'assistant', content: toPromptSafeJson(turn.reply) };
   }
 
-  if ('call' in turn) {
-    return {
-      role: 'assistant',
-      content: '',
-      tool_calls: [
-        {
-          id: turn.toolCallId,
-          type: 'function',
-          function: { name: turn.call.tool, arguments: toPromptSafeJson(turn.call.args) }
-        }
-      ]
-    };
-  }
+  return { role: 'user', content: escapeForPrompt(turn.text) };
+}
 
-  return { role: turn.role, content: escapeForPrompt(turn.text) };
+// Some chat templates require turns to alternate, so a note on what the user did with a card and
+// the user's next message become one turn
+function joinUserTurns(messages: LlmMessage[]): LlmMessage[] {
+  return messages.reduce<LlmMessage[]>((joined, message) => {
+    const last = joined.at(-1);
+
+    if (last?.role !== 'user' || message.role !== 'user') {
+      return [...joined, message];
+    }
+
+    return [
+      ...joined.slice(0, -1),
+      { role: 'user', content: `${last.content}\n\n${message.content}` }
+    ];
+  }, []);
 }
 
 // Entities would be copied back into notes on a revision, while JSON unicode escapes keep the

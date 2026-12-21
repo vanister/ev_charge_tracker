@@ -12,6 +12,7 @@ describe('readAssistantConfig', () => {
 
     expect(defaults.model).toBe('@cf/google/gemma-4-26b-a4b-it');
     expect(defaults.maxOutputTokens).toBe(512);
+    expect(defaults.structuredOutput).toBe(true);
     expect(readAssistantConfig(env({ ASSISTANT_MAX_OUTPUT_TOKENS: 'lots' })).maxOutputTokens).toBe(
       512
     );
@@ -25,10 +26,16 @@ describe('readAssistantConfig', () => {
       env({
         ASSISTANT_MODEL: 'other',
         ASSISTANT_MAX_OUTPUT_TOKENS: '256',
-        ASSISTANT_MAX_REQUEST_BYTES: '1000'
+        ASSISTANT_MAX_REQUEST_BYTES: '1000',
+        ASSISTANT_STRUCTURED_OUTPUT: 'false'
       })
     );
 
-    expect(config).toEqual({ model: 'other', maxOutputTokens: 256, maxRequestBytes: 1000 });
+    expect(config).toEqual({
+      model: 'other',
+      maxOutputTokens: 256,
+      maxRequestBytes: 1000,
+      structuredOutput: false
+    });
   });
 });

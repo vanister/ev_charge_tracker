@@ -139,10 +139,8 @@ export function MyComponent(props: MyComponentProps) {
 
 - Complete one task at a time before asking for next (unless told otherwise)
 - Mark completed tasks in the relevant task list file
-- Comments in appearance of `q[0-9]* -` format are meant for the agent to review and address
-  - `q - a single line comment`
-  - `q4 - a comment spanning up to 4 lines`
-  - Remove them after you address them
+- Comments in appearance of `q -` format are meant for the agent to review and address
+  - Multi-line questions are in `/* q - */` blocks
 
 ## Design or Plan Mode
 

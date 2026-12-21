@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
 import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
-import { assistantRequestSchema } from '../../shared/assistant-tools';
+import { assistantRequestSchema, type SessionResponse } from '../../shared/assistant-tools';
 
 const CARD: ApprovalCard = {
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
-  rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }],
-  args: { action: 'create', energyKwh: 30 }
+  rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }]
 };
 
 const CONTEXT = {
   now: '2026-11-28T09:30',
+  dayOfWeek: 'Saturday',
+  defaults: {},
   timeZone: 'UTC',
   vehicles: [],
   locations: [],
@@ -18,24 +19,38 @@ const CONTEXT = {
   hasMoreSessions: false
 };
 
-const TOOL_CALL = {
-  type: 'tool_call',
-  call: { tool: 'proposeSession', args: { action: 'create' } }
+const PROPOSAL = {
+  type: 'proposal',
+  text: null,
+  proposeSession: { type: 'add', session: { energyKwh: 30 } }
 } as const;
 
 function resolvingTo(message: AssistantMessage) {
   return () => message;
 }
 
+function final(reply: SessionResponse) {
+  return { success: true, data: { type: 'final', reply } } as const;
+}
+
+function cardMessage(card: ApprovalCard, text = 'Review it'): AssistantMessage {
+  return createMessage('assistant', text, { card, cardState: 'pending', reply: PROPOSAL });
+}
+
 describe('toAssistantReply', () => {
   const ask = resolvingTo(createMessage('assistant', 'How many kWh?'));
 
-  it('shows a reply', () => {
-    const reply = toAssistantReply({ success: true, data: { type: 'reply', text: 'Hi' } }, ask);
+  it('shows an answer or question and keeps the reply for history', () => {
+    const answer = { type: 'answer', text: 'Hi' } as const;
+    const question = { type: 'question', text: 'How many kWh?' } as const;
 
-    expect(reply).toMatchObject({
-      message: { role: 'assistant', text: 'Hi' },
+    expect(toAssistantReply(final(answer), ask)).toMatchObject({
+      message: { role: 'assistant', text: 'Hi', reply: answer },
       isDisabled: false
+    });
+    expect(toAssistantReply(final(question), ask).message).toMatchObject({
+      text: 'How many kWh?',
+      reply: question
     });
   });
 
@@ -62,47 +77,42 @@ describe('toAssistantReply', () => {
     expect(disabled).toEqual({ isDisabled: true });
   });
 
-  it('hands tool calls to the resolver', () => {
-    const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
+  it('hands a proposal to the resolver and keeps the card text when the model sent none', () => {
+    const card = cardMessage(CARD);
+    const { message } = toAssistantReply(final(PROPOSAL), resolvingTo(card));
 
-    expect(toAssistantReply({ success: true, data: TOOL_CALL }, ask).message?.text).toBe(
-      'How many kWh?'
-    );
-    expect(toAssistantReply({ success: true, data: TOOL_CALL }, resolvingTo(card)).message).toBe(
-      card
-    );
+    expect(message).toMatchObject({ text: 'Review it', card: CARD, reply: PROPOSAL });
   });
 
   it('shows the lead-in on a card and keeps the card', () => {
-    const card = createMessage('assistant', 'Review it', { card: CARD, cardState: 'pending' });
-    const data = { ...TOOL_CALL, text: 'Got it, take a look.' };
-    const { message } = toAssistantReply({ success: true, data }, resolvingTo(card));
+    const reply = { ...PROPOSAL, text: 'Got it, take a look.' };
+    const { message } = toAssistantReply(final(reply), resolvingTo(cardMessage(CARD)));
 
-    expect(message).toMatchObject({ text: 'Got it, take a look.', card: CARD });
+    expect(message).toMatchObject({ text: 'Got it, take a look.', card: CARD, reply });
   });
 
   it('keeps the app callout after the lead-in', () => {
     const callout = 'I filled in the date, so check it before you approve.';
-    const card = createMessage('assistant', callout, {
-      card: { ...CARD, callout },
-      cardState: 'pending'
-    });
-    const data = { ...TOOL_CALL, text: 'Got it.' };
+    const card = cardMessage({ ...CARD, callout }, callout);
+    const reply = { ...PROPOSAL, text: 'Got it.' };
 
-    expect(toAssistantReply({ success: true, data }, resolvingTo(card)).message?.text).toBe(
+    expect(toAssistantReply(final(reply), resolvingTo(card)).message?.text).toBe(
       `Got it. ${callout}`
     );
   });
 
-  it('keeps a question as written when the model sent a lead-in', () => {
-    const data = { ...TOOL_CALL, text: 'Sure thing.' };
+  it('keeps a resolver question as written and replays it as that question', () => {
+    const reply = { ...PROPOSAL, text: 'Sure thing.' };
 
-    expect(toAssistantReply({ success: true, data }, ask).message?.text).toBe('How many kWh?');
+    expect(toAssistantReply(final(reply), ask).message).toMatchObject({
+      text: 'How many kWh?',
+      reply: { type: 'question', text: 'How many kWh?' }
+    });
   });
 });
 
 describe('toHistory', () => {
-  it('keeps only answered user messages, skips notices and clamps assistant text', () => {
+  it('keeps only answered user messages, skips notices and clamps text without a reply', () => {
     const messages = [
       createMessage('user', 'first'),
       createMessage('notice', 'Something went wrong. Try again.'),
@@ -110,11 +120,10 @@ describe('toHistory', () => {
       createMessage('assistant', 'x'.repeat(3000)),
       createMessage('user', 'pending')
     ];
-    const history = toHistory(messages);
 
-    expect(history).toEqual([
+    expect(toHistory(messages)).toEqual([
       { role: 'user', text: 'second' },
-      { role: 'assistant', text: 'x'.repeat(2000) }
+      { role: 'assistant', reply: { type: 'answer', text: 'x'.repeat(2000) } }
     ]);
   });
 
@@ -129,79 +138,65 @@ describe('toHistory', () => {
     expect(history[0]).toEqual({ role: 'user', text: 'q2' });
   });
 
-  it('sends a card as its tool call, a tool result with its outcome and defaults, then its text', () => {
+  it('notes that a pending card is not approved yet, so a revision is not sent as an update', () => {
+    const messages = [createMessage('user', 'add 30'), cardMessage(CARD)];
+
+    expect(toHistory(messages)).toEqual([
+      { role: 'user', text: 'add 30' },
+      { role: 'assistant', reply: PROPOSAL },
+      { role: 'user', text: '[The user has not approved it yet.]' }
+    ]);
+  });
+
+  it('adds a note on what the user did with a card and the defaults the app filled in', () => {
     const card: ApprovalCard = {
       ...CARD,
       rows: [
         { label: 'Energy', value: '38.0 kWh', isDefaulted: false },
         { label: 'Gas price', value: '$3.50/gal', isDefaulted: true }
-      ],
-      args: { action: 'create', energyKwh: 38 }
+      ]
     };
-    const reply = createMessage('assistant', 'Here is what I have.', {
-      card,
-      cardState: 'pending'
-    });
+    const messages = [
+      createMessage('user', 'add 38'),
+      { ...cardMessage(card), cardState: 'approved' as const }
+    ];
 
-    expect(toHistory([createMessage('user', 'add 38'), reply])).toEqual([
+    expect(toHistory(messages)).toEqual([
       { role: 'user', text: 'add 38' },
+      { role: 'assistant', reply: PROPOSAL },
       {
-        role: 'assistant',
-        toolCallId: reply.id,
-        call: { tool: 'proposeSession', args: { action: 'create', energyKwh: 38 } }
-      },
-      {
-        role: 'tool',
-        toolCallId: reply.id,
-        text: 'The user has not approved it yet. The app filled in Gas price: $3.50/gal.'
-      },
-      { role: 'assistant', text: 'Here is what I have.' }
+        role: 'user',
+        text: '[The user approved it and it is saved. The app filled in Gas price: $3.50/gal.]'
+      }
     ]);
   });
 
-  it('reports what the user did with a card and leaves out defaults when there are none', () => {
-    const card: ApprovalCard = {
-      ...CARD,
-      sessionId: 'abcde123-0000',
-      args: { action: 'update', sessionId: 'abcde', energyKwh: 30 }
-    };
-    const messages = [
-      createMessage('user', 'make it 30'),
-      createMessage('assistant', 'Here is what I have.', { card, cardState: 'approved' })
-    ];
-
-    expect(toHistory(messages)[2]).toMatchObject({
-      role: 'tool',
-      text: 'The user approved it and it is saved.'
-    });
-  });
-
-  it('clamps a tool result with long defaults to the schema limit', () => {
+  it('clamps a note with long defaults to the message limit, brackets included', () => {
     const card: ApprovalCard = {
       ...CARD,
       rows: [{ label: 'Vehicle', value: 'x'.repeat(1500), isDefaulted: true }]
     };
     const messages = [
       createMessage('user', 'add 30'),
-      createMessage('assistant', 'Here is what I have.', { card, cardState: 'discarded' })
+      { ...cardMessage(card), cardState: 'discarded' as const }
     ];
-    const result = toHistory(messages)[2];
+    const note = toHistory(messages)[2];
 
-    expect(result.role === 'tool' && result.text).toMatch(
-      /^The user discarded it\. The app filled in/
+    expect(note.role === 'user' && note.text).toMatch(
+      /^\[The user discarded it\. The app filled in Vehicle: x+\]$/
     );
-    expect(result.role === 'tool' && result.text.length).toBe(1000);
+    expect(note.role === 'user' && note.text.length).toBe(500);
   });
 
   it('builds a history the request schema accepts', () => {
     const messages = Array.from({ length: 5 }, (_, i) => [
       createMessage('user', `add ${i}`),
-      createMessage('assistant', 'Here is what I have.', { card: CARD, cardState: 'replaced' })
+      { ...cardMessage(CARD), cardState: 'replaced' as const }
     ]).flat();
     const history = toHistory(messages);
     const request = { area: 'sessions', message: 'hi', history, context: CONTEXT };
 
-    expect(history).toHaveLength(16);
+    expect(history).toHaveLength(12);
     expect(assistantRequestSchema.safeParse(request).success).toBe(true);
   });
 });

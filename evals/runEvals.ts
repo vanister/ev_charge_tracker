@@ -7,8 +7,8 @@ import { createErrorResponse } from '../worker/assistant/assistantResponses';
 import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
 import type { LlmUsage } from '../worker/assistant/llm-types';
-import { toLlmTools } from '../worker/assistant/llmClient';
-import type { AssistantDeps, AssistantRun } from '../worker/assistant/run-assistant-types';
+import { toLlmTools, toModelSchema } from '../worker/assistant/llmClient';
+import type { AssistantDeps, AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import { runAssistant } from '../worker/assistant/runAssistant';
 import type {
   EvalCase,
@@ -32,24 +32,6 @@ const NO_USAGE: EvalUsage = { inputTokens: 0, outputTokens: 0, neurons: 0 };
 
 type ReportHeader = Pick<EvalReport, 'model' | 'promptVersion' | 'k' | 'startedAt'>;
 
-// Worst case: every trial writes maxOutputTokens. Retries are not counted
-export function estimateRun(
-  cases: EvalCase[],
-  config: AssistantConfig,
-  options: EvalOptions
-): EvalEstimate {
-  const selected = selectCases(cases, options.cases);
-  const neuronsPerCase = selected.map(
-    (evalCase) => options.k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
-  );
-
-  return {
-    caseIds: selected.map(({ id }) => id),
-    calls: selected.length * options.k,
-    neurons: Math.ceil(sum(neuronsPerCase))
-  };
-}
-
 export async function runEvals(
   cases: EvalCase[],
   deps: AssistantDeps,
@@ -66,7 +48,9 @@ export async function runEvals(
     return failure(`k must be a whole number of at least 1, got ${options.k}`);
   }
 
-  const estimate = estimateRun(cases, deps.config, options);
+  const estimate = estimateRun(selected, deps.config, options.k);
+
+  options.onEstimate?.(estimate);
 
   // Written as not-within so a NaN cap refuses instead of passing
   if (!(estimate.neurons <= options.maxNeurons) && !options.force) {
@@ -105,6 +89,20 @@ export async function runEvals(
   return success(toReport(header, results, NO_USAGE));
 }
 
+// Worst case: every trial writes maxOutputTokens. Retries are not counted
+function estimateRun(cases: EvalCase[], config: AssistantConfig, k: number): EvalEstimate {
+  const neuronsPerCase = cases.map(
+    (evalCase) => k * toNeurons(estimateInputTokens(evalCase), config.maxOutputTokens)
+  );
+  const estimate: EvalEstimate = {
+    caseIds: cases.map(({ id }) => id),
+    calls: cases.length * k,
+    neurons: Math.ceil(sum(neuronsPerCase))
+  };
+
+  return estimate;
+}
+
 function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
   if (!filters.length) {
     return cases;
@@ -113,10 +111,13 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
   return cases.filter(({ id }) => filters.some((filter) => id.includes(filter)));
 }
 
-// The same messages and tools the model receives, measured in characters
+// The same messages, tools and reply schema the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
-  const tools = toLlmTools(AREAS[request.area].tools);
-  const chars = JSON.stringify(buildPrompt(request)).length + JSON.stringify(tools).length;
+  const area = AREAS[request.area];
+  const tools = toLlmTools(area.tools ?? []);
+  const chars = [buildPrompt(request), tools, toModelSchema(area.outputSchema)]
+    .map((part) => JSON.stringify(part).length)
+    .reduce((total, length) => total + length, 0);
 
   return chars / CHARS_PER_TOKEN;
 }
@@ -160,7 +161,10 @@ function toFailedTrial(error: unknown): EvalTrial {
 }
 
 // A busy model is a capacity blip rather than the prompt's fault, so it gets one more try
-async function runWithRetry({ request }: EvalCase, deps: AssistantDeps): Promise<AssistantRun> {
+async function runWithRetry(
+  { request }: EvalCase,
+  deps: AssistantDeps
+): Promise<AssistantRunResult> {
   const run = await runAssistant(request, deps);
 
   // todo - consider adding a backoff delay
@@ -181,20 +185,13 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
 }
 
 function toConversation(request: AssistantRequest): EvalTurn[] {
-  return [...request.history.flatMap(toEvalTurns), { role: 'user', message: request.message }];
+  return [...request.history.map(toEvalTurn), { role: 'user', message: request.message }];
 }
 
-// Tool results are the app's notes to the model, so only the call itself is kept
-function toEvalTurns(turn: Turn): EvalTurn[] {
-  if (turn.role === 'tool') {
-    return [];
-  }
-
-  if ('call' in turn) {
-    return [{ role: 'tool', name: turn.call.tool, args: turn.call.args }];
-  }
-
-  return [{ role: turn.role, message: turn.text }];
+function toEvalTurn(turn: Turn): EvalTurn {
+  return turn.role === 'assistant'
+    ? { role: 'assistant', reply: turn.reply }
+    : { role: 'user', message: turn.text };
 }
 
 function toReport(

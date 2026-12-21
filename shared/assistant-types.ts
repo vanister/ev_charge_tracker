@@ -1,17 +1,14 @@
-import type { ErrorCode, ToolCall } from './assistant-tools';
+import type { ErrorCode, SessionResponse } from './assistant-tools';
 
 export type AssistantArea = 'sessions';
 
 // The first few characters of a record id, which the model copies more reliably than a full uuid
 export type ShortId = string;
 
-// A tool call is replayed as the call the model made and a tool result with what became of it,
-// so the model sees its own calls in the standard shape instead of a text description it might copy
-export type Turn =
-  | { role: 'user'; text: string }
-  | { role: 'assistant'; text: string }
-  | { role: 'assistant'; toolCallId: string; call: ToolCall }
-  | { role: 'tool'; toolCallId: string; text: string };
+// An assistant turn replays the JSON the model wrote, so it sees its own replies in the shape it
+// must answer in. What the user did with a card rides in a user turn as a note, since a field the
+// model never wrote would be copied into its next reply
+export type Turn = { role: 'user'; text: string } | { role: 'assistant'; reply: SessionResponse };
 
 export type ContextRef = {
   id: ShortId;
@@ -25,15 +22,26 @@ export type ContextSession = {
   energyKwh: number;
   ratePerKwh: number;
   chargedAt: string;
+  // Small models get weekdays wrong, so a day the user names is matched against this
+  dayOfWeek: string;
   notes?: string;
+};
+
+// What the app fills in when the user names no vehicle or location, so the model leaves them out
+// instead of asking. Missing when there is no clear default, and the app asks then
+export type ContextDefaults = {
+  vehicleId?: ShortId;
+  locationId?: ShortId;
 };
 
 // Dates are local date-time strings (YYYY-MM-DDTHH:mm) plus timeZone, so the model never does timestamp math
 export type SessionContext = {
   now: string;
+  dayOfWeek: string;
   timeZone: string;
   vehicles: ContextRef[];
   locations: ContextRef[];
+  defaults: ContextDefaults;
   // Only the sessions on screen in the list, which are the only ones the assistant may change
   sessions: ContextSession[];
   // The list shows more sessions than fit, so the model can tell a missing session from a hidden one
@@ -50,6 +58,4 @@ export type SessionsRequest = {
 export type AssistantRequest = SessionsRequest;
 
 export type AssistantResponse =
-  | { type: 'reply'; text: string }
-  | { type: 'tool_call'; call: ToolCall; text?: string }
-  | { type: 'error'; code: ErrorCode };
+  { type: 'final'; reply: SessionResponse } | { type: 'error'; code: ErrorCode };

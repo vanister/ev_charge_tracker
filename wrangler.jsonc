@@ -35,6 +35,9 @@
   },
   // keeps a dashboard flip of the kill switch from being overwritten on deploy
   "keep_vars": true,
+  // The PR comment shows the branch's stable Preview URL only when workers.dev Previews are on;
+  // without it the comment has just the per-deployment link
+  "preview_urls": true,
   "compatibility_flags": ["nodejs_compat"],
 
   // Branch Previews do not inherit the settings above,

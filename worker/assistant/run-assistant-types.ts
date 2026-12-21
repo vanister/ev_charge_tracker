@@ -6,7 +6,7 @@ import type { LlmClient, LlmUsage } from './llm-types';
 export type AssistantDeps = { llm: LlmClient; config: AssistantConfig };
 
 // One assistant turn. Usage is kept for evals and never logged
-export type AssistantRun = {
+export type AssistantRunResult = {
   area: AssistantArea;
   promptVersion: number;
   response: AssistantResponse;

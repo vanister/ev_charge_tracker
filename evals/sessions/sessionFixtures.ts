@@ -1,4 +1,8 @@
-import type { ProposeSessionArgs } from '../../shared/assistant-tools';
+import {
+  sessionResponseSchema,
+  type ProposeSession,
+  type SessionResponse
+} from '../../shared/assistant-tools';
 import type { SessionsRequest } from '../../shared/assistant-types';
 import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
 import { DEFAULT_LOCATIONS } from '../../app/data/constants';
@@ -75,13 +79,17 @@ const SESSIONS: ChargingSessionRecord[] = [
   createSession('4e8b0a1f-5c9d-4e3b-8f76-1a2c7d9e0b43', OTHER, 22.4, '2026-11-15T13:10')
 ];
 
+// A user who has logged sessions before, so the app has a vehicle and location to fill in
 const DATA: AssistantData = {
   vehicles: VEHICLES,
   locations: LOCATIONS,
   sessions: SESSIONS,
-  preferences: DEFAULT_PREFERENCES,
+  preferences: { ...DEFAULT_PREFERENCES, lastVehicleId: VEHICLE_ID, lastLocationId: HOME.id },
   defaultGasPriceCents: DEFAULT_GAS_PRICE_CENTS
 };
+
+// Nothing used yet, so only the single vehicle has a default and the app asks for the location
+const FIRST_USE_DATA: AssistantData = { ...DATA, preferences: DEFAULT_PREFERENCES };
 
 // The short ids the model sees, for expected arguments
 export const SHORT_IDS = {
@@ -92,23 +100,38 @@ export const SHORT_IDS = {
 };
 
 export function buildRequest(message: string, history: AssistantMessage[] = []): SessionsRequest {
+  return toRequest(message, history, DATA);
+}
+
+export function buildFirstUseRequest(message: string): SessionsRequest {
+  return toRequest(message, [], FIRST_USE_DATA);
+}
+
+// A user message and the card the app made from the model's proposal, as the panel holds them
+export function withCard(
+  userText: string,
+  proposeSession: ProposeSession,
+  cardState: CardState
+): AssistantMessage[] {
+  const card = resolveProposal(proposeSession, DATA, NOW);
+  const modelReply: SessionResponse = { type: 'proposal', text: null, proposeSession };
+  // Parsed like the Worker parses the model's reply, so the history replays the fields in the
+  // schema's order as the app does, not in the order a case wrote them
+  const reply = sessionResponseSchema.parse(modelReply);
+
+  return [createMessage('user', userText), { ...card, cardState, reply }];
+}
+
+function toRequest(
+  message: string,
+  history: AssistantMessage[],
+  data: AssistantData
+): SessionsRequest {
   return buildAssistantRequest(
     message,
     toHistory(history),
-    buildSessionContext(DATA, NOW, EVAL_TIME_ZONE)
+    buildSessionContext(data, NOW, EVAL_TIME_ZONE)
   );
-}
-
-// A user message and the card the app made from the model's call, as the panel holds them
-export function withCard(
-  userText: string,
-  args: ProposeSessionArgs,
-  cardState: CardState
-): AssistantMessage[] {
-  const card = resolveProposal(args, DATA, NOW);
-
-  // A fixed id, since it becomes the tool call id in the prompt
-  return [createMessage('user', userText), { ...card, id: 'card-1', cardState }];
 }
 
 // Fails the run at load, since every case built on a missing location would be scored wrong
