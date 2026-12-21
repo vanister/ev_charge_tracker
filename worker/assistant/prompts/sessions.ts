@@ -1,4 +1,4 @@
-import type { AssistantPrompt } from '../area-types';
+import type { AssistantPrompt } from '../agent-types';
 
 export const SESSIONS_PROMPT: AssistantPrompt = {
   version: 5,
