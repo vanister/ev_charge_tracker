@@ -59,7 +59,7 @@ describe('runAssistant', () => {
       usage
     });
     expect(sent?.messages[0]).toEqual({ role: 'system', content: SESSIONS_PROMPT.text });
-    expect(sent?.tools).toEqual([]);
+    expect(sent?.tools).toBeUndefined();
     expect(sent?.responseSchema).toMatchObject({ oneOf: expect.any(Array) });
     expect(sent?.maxTokens).toBe(CONFIG.maxOutputTokens);
   });

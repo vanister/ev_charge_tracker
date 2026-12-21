@@ -6,7 +6,7 @@ import {
 } from '../../../worker/assistant/llmClient';
 import type { LlmInput } from '../../../worker/assistant/llm-types';
 
-const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 10 };
+const INPUT: LlmInput = { messages: [{ role: 'user', content: 'hi' }], maxTokens: 10 };
 
 describe('parseWorkersAiResponse', () => {
   it('reads the documented response and tool_calls shape', () => {

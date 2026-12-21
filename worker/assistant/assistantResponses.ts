@@ -21,7 +21,7 @@ export function toAssistantResponse(output: LlmOutput, area: AreaDefinition): As
 
   const json = parseJson(stripCodeFence(output.text.trim()));
   const parsed = json.success
-    ? area.finalSchema.safeParse(dropEmptySessionFields(json.data))
+    ? area.outputSchema.safeParse(dropEmptySessionFields(json.data))
     : undefined;
 
   if (!parsed?.success) {

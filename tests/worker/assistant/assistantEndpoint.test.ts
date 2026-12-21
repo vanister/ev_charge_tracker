@@ -87,7 +87,7 @@ describe('handleAssistantRequest', () => {
     expect(response.headers.get('Content-Type')).toContain('application/json');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ type: 'final', reply: proposal });
-    expect(llmInput?.tools).toEqual([]);
+    expect(llmInput?.tools).toBeUndefined();
     expect(llmInput?.responseSchema).toBeDefined();
     expect(llmInput?.maxTokens).toBe(512);
   });

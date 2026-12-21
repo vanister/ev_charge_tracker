@@ -22,9 +22,9 @@ export async function runAssistant(
   const area = AREAS[request.area];
   const input: LlmInput = {
     messages: buildPrompt(request),
-    tools: toLlmTools(area.tools),
+    tools: area.tools && toLlmTools(area.tools),
     maxTokens: deps.config.maxOutputTokens,
-    responseSchema: deps.config.structuredOutput ? toModelSchema(area.finalSchema) : undefined
+    responseSchema: deps.config.structuredOutput ? toModelSchema(area.outputSchema) : undefined
   };
 
   const result = await deps.llm.run(input);

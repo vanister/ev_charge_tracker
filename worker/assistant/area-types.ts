@@ -11,8 +11,9 @@ export type AssistantPrompt = {
 // Everything the Worker needs for one assistant area
 export type AreaDefinition = {
   prompt: AssistantPrompt;
-  tools: ToolDefinition[];
+  // Left out when the area has none, so no tools go to the model
+  tools?: ToolDefinition[];
   // The shape every final reply must match, checked by the Worker and sent to the model.
   // Typed to the sessions reply while it is the only area; a new area widens it to a union
-  finalSchema: z.ZodType<SessionResponse>;
+  outputSchema: z.ZodType<SessionResponse>;
 };

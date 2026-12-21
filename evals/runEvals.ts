@@ -114,8 +114,8 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
 // The same messages, tools and reply schema the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
   const area = AREAS[request.area];
-  const tools = toLlmTools(area.tools);
-  const chars = [buildPrompt(request), tools, toModelSchema(area.finalSchema)]
+  const tools = toLlmTools(area.tools ?? []);
+  const chars = [buildPrompt(request), tools, toModelSchema(area.outputSchema)]
     .map((part) => JSON.stringify(part).length)
     .reduce((total, length) => total + length, 0);
 
