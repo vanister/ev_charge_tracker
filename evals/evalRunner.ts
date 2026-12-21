@@ -19,9 +19,13 @@ export async function runSuite(
     // A throw, such as no `wrangler login` or an unwritable results dir, still becomes a Result
     const deps = await createEvalDeps();
 
-    return await runWithDeps(suite, cases, options, format, deps);
+    const suiteResult = await runWithDeps(suite, cases, options, format, deps);
+
+    return suiteResult;
   } catch (error) {
-    return failure(toMessage(error));
+    const suiteResult = failure(toMessage(error));
+
+    return suiteResult;
   }
 }
 
@@ -52,9 +56,11 @@ async function runWithDeps(
 
     console.log(`\n${formatReport(result.data, format)}\n\nSaved ${path}\n`);
 
-    return result.data.stopped
+    const suiteResult = result.data.stopped
       ? failure(`The run stopped early: ${result.data.stopped}`)
       : success(result.data);
+
+    return suiteResult;
   } finally {
     // Closing can fail after the run is done, as under Zed's debugger ("Server is not running").
     // The run's result stands, so the failure is only reported

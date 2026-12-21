@@ -19,20 +19,26 @@ export function filterSessions(
 ): ChargingSessionRecord[] {
   const dateRange = getDateRangeForTimeFilter(filter.range, now);
 
-  return sessions.filter(
+  const filtered = sessions.filter(
     (s) =>
       (!filter.vehicleId || s.vehicleId === filter.vehicleId) &&
       (!filter.locationId || s.locationId === filter.locationId) &&
       (!dateRange || (s.chargedAt >= dateRange.start && s.chargedAt <= dateRange.end))
   );
+
+  return filtered;
 }
 
 export function createVehicleMap(vehicles: VehicleRecord[]): Map<string, VehicleRecord> {
-  return new Map<string, VehicleRecord>(vehicles.map((v) => [v.id, v]));
+  const vehicleMap = new Map<string, VehicleRecord>(vehicles.map((v) => [v.id, v]));
+
+  return vehicleMap;
 }
 
 export function createLocationMap(locations: LocationRecord[]): Map<string, LocationRecord> {
-  return new Map<string, LocationRecord>(locations.map((l) => [l.id, l]));
+  const locationMap = new Map<string, LocationRecord>(locations.map((l) => [l.id, l]));
+
+  return locationMap;
 }
 
 export function getVehicleDisplayName(vehicle: VehicleRecord): string {
@@ -71,5 +77,9 @@ export function groupSessionsByDate(
     }
   }
 
-  return Array.from(grouped.entries()).sort(([dateA], [dateB]) => dateB.localeCompare(dateA));
+  const sessionsByDate = Array.from(grouped.entries()).sort(([dateA], [dateB]) =>
+    dateB.localeCompare(dateA)
+  );
+
+  return sessionsByDate;
 }

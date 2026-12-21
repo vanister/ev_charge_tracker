@@ -5,7 +5,11 @@ import { FormFooter } from '../../components/FormFooter';
 import { OnboardingHeader } from './OnboardingHeader';
 import { OnboardingNavigationButtons } from './OnboardingNavigationButtons';
 import { GasComparisonForm, type GasComparisonFormData } from '../settings/GasComparisonForm';
-import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_COMPARISON_MPG, DEFAULT_MI_PER_KWH } from '../../constants';
+import {
+  DEFAULT_GAS_PRICE_CENTS,
+  DEFAULT_COMPARISON_MPG,
+  DEFAULT_MI_PER_KWH
+} from '../../constants';
 
 type Step4State = GasComparisonFormData & {
   isInitialized: boolean;

@@ -61,7 +61,7 @@ export function useSessionsList() {
 
   const changeTimeRange = (range: TimeFilterValue) => setFilter({ range });
 
-  return {
+  const sessionsList = {
     sessions,
     sessionsByDate,
     hasActiveFilters: !!filter.vehicleId || !!filter.locationId,
@@ -87,4 +87,6 @@ export function useSessionsList() {
       onToggle: toggleFilters
     }
   };
+
+  return sessionsList;
 }

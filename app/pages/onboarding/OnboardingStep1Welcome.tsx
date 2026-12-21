@@ -41,7 +41,13 @@ export function OnboardingStep1Welcome(props: OnboardingStep1WelcomeProps) {
       />
 
       <FormFooter>
-        <Button variant="primary" onClick={props.onContinue} disabled={isRestoring} fullWidth className="sm:w-auto">
+        <Button
+          variant="primary"
+          onClick={props.onContinue}
+          disabled={isRestoring}
+          fullWidth
+          className="sm:w-auto"
+        >
           Get Started
         </Button>
       </FormFooter>

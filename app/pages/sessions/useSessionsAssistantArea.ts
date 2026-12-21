@@ -25,7 +25,7 @@ export function useSessionsAssistantArea(
   const loadData = useCallback(async (): Promise<AssistantData> => {
     const settings = await getSettings();
 
-    return {
+    const assistantData: AssistantData = {
       vehicles: activeVehicles,
       locations: activeLocations,
       sessions: sessionsInView,
@@ -39,6 +39,8 @@ export function useSessionsAssistantArea(
         ? { dateFormat: settings.data?.dateFormat, timeFormat: settings.data?.timeFormat }
         : undefined
     };
+
+    return assistantData;
   }, [activeVehicles, activeLocations, sessionsInView, getSettings]);
 
   const requestReply = useCallback(
@@ -51,10 +53,19 @@ export function useSessionsAssistantArea(
       );
       const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
-      return toAssistantReply(result, (proposal) => resolveProposal(proposal, data, Date.now()));
+      const reply = toAssistantReply(result, (proposal) =>
+        resolveProposal(proposal, data, Date.now())
+      );
+
+      return reply;
     },
     [loadData]
   );
 
-  return useMemo(() => ({ area: 'sessions', requestReply }), [requestReply]);
+  const sessionsAssistantArea: ClientAssistantArea = useMemo(
+    () => ({ area: 'sessions', requestReply }),
+    [requestReply]
+  );
+
+  return sessionsAssistantArea;
 }

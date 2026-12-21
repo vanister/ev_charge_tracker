@@ -3,8 +3,10 @@ import type { MaintenanceRecord, VehicleRecord } from '../../data/data-types';
 import type { MaintenanceFormData } from './maintenance-types';
 import { getActiveVehicles } from './maintenanceHelpers';
 
-export function buildRecord(formData: MaintenanceFormData): Omit<MaintenanceRecord, 'id' | 'createdAt'> {
-  return {
+export function buildRecord(
+  formData: MaintenanceFormData
+): Omit<MaintenanceRecord, 'id' | 'createdAt'> {
+  const record: Omit<MaintenanceRecord, 'id' | 'createdAt'> = {
     vehicleId: formData.vehicleId,
     type: formData.type,
     description: formData.description || undefined,
@@ -16,18 +18,30 @@ export function buildRecord(formData: MaintenanceFormData): Omit<MaintenanceReco
     nextDueMileage: formData.nextDueMileage ? +formData.nextDueMileage : undefined,
     notes: formData.notes || undefined
   };
+
+  return record;
 }
 
 export function getDefaultDate(): string {
-  return getDateGroupKey(Date.now());
+  const defaultDate = getDateGroupKey(Date.now());
+
+  return defaultDate;
 }
 
 // Keeps a soft-deleted vehicle selectable when editing a record that still references it
-export function getSelectableVehicles(vehicles: VehicleRecord[], currentVehicleId: string): VehicleRecord[] {
-  return vehicles.filter((v) => v.isActive === 1 || v.id === currentVehicleId);
+export function getSelectableVehicles(
+  vehicles: VehicleRecord[],
+  currentVehicleId: string
+): VehicleRecord[] {
+  const selectableVehicles = vehicles.filter((v) => v.isActive === 1 || v.id === currentVehicleId);
+
+  return selectableVehicles;
 }
 
-export function getDefaultVehicleId(vehicles: VehicleRecord[], requestedVehicleId?: string | null): string {
+export function getDefaultVehicleId(
+  vehicles: VehicleRecord[],
+  requestedVehicleId?: string | null
+): string {
   const activeVehicles = getActiveVehicles(vehicles);
 
   if (requestedVehicleId && activeVehicles.some((v) => v.id === requestedVehicleId)) {

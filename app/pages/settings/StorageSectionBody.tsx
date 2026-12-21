@@ -31,7 +31,8 @@ export function StorageSectionBody() {
     return <p className="text-body-secondary text-sm">Storage information unavailable</p>;
   }
 
-  const storagePercent = state.storageQuota > 0 ? Math.min(100, (state.storageUsed / state.storageQuota) * 100) : null;
+  const storagePercent =
+    state.storageQuota > 0 ? Math.min(100, (state.storageUsed / state.storageQuota) * 100) : null;
 
   return (
     <>
@@ -43,7 +44,10 @@ export function StorageSectionBody() {
       </div>
       {storagePercent != null && (
         <div className="bg-border h-2 overflow-hidden rounded-full">
-          <div className="bg-primary h-full rounded-full transition-all" style={{ width: `${storagePercent}%` }} />
+          <div
+            className="bg-primary h-full rounded-full transition-all"
+            style={{ width: `${storagePercent}%` }}
+          />
         </div>
       )}
     </>

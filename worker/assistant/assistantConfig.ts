@@ -16,7 +16,7 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 512;
 const DEFAULT_MAX_REQUEST_BYTES = 96 * 1024;
 
 export function readAssistantConfig(env: Env): AssistantConfig {
-  return {
+  const assistantConfig: AssistantConfig = {
     model: env.ASSISTANT_MODEL || DEFAULT_MODEL,
     maxOutputTokens: readPositiveInteger(
       env.ASSISTANT_MAX_OUTPUT_TOKENS,
@@ -28,6 +28,8 @@ export function readAssistantConfig(env: Env): AssistantConfig {
     ),
     structuredOutput: env.ASSISTANT_STRUCTURED_OUTPUT !== 'false'
   };
+
+  return assistantConfig;
 }
 
 function readPositiveInteger(value: string | undefined, fallback: number): number {

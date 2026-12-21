@@ -86,7 +86,9 @@ export async function runEvals(
     });
   }
 
-  return success(toReport(header, results, NO_USAGE));
+  const result = success(toReport(header, results, NO_USAGE));
+
+  return result;
 }
 
 // Worst case: every trial writes maxOutputTokens. Retries are not counted
@@ -108,7 +110,9 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
     return cases;
   }
 
-  return cases.filter(({ id }) => filters.some((filter) => id.includes(filter)));
+  const selected = cases.filter(({ id }) => filters.some((filter) => id.includes(filter)));
+
+  return selected;
 }
 
 // The same messages, tools and reply schema the model receives, measured in characters
@@ -124,9 +128,11 @@ function estimateInputTokens({ request }: EvalCase): number {
 
 function runTrials(evalCase: EvalCase, deps: AssistantDeps, k: number): Promise<EvalTrial[]> {
   // todo - keep an eye on these parallel runs since workers ai might have limits we might hit
-  return Promise.all(
+  const trials = Promise.all(
     Array.from({ length: k }, () => runTrial(evalCase, deps).catch(toFailedTrial))
   );
+
+  return trials;
 }
 
 async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTrial> {
@@ -135,10 +141,12 @@ async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTr
   const scores = evalCase.evaluators.flatMap((evaluator) => {
     const result = evaluator.evaluate(run);
 
-    return result ? [{ evaluator: evaluator.name, ...result }] : [];
+    const scores = result ? [{ evaluator: evaluator.name, ...result }] : [];
+
+    return scores;
   });
 
-  return {
+  const trial: EvalTrial = {
     response: run.response,
     usage: run.usage,
     score: mean(scores.map(({ score }) => score)),
@@ -146,18 +154,22 @@ async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTr
     passed: scores.every(({ score }) => score === 1),
     scores
   };
+
+  return trial;
 }
 
 // A throw is a bug in a client or an evaluator; scoring it keeps the finished cases and the Result
 function toFailedTrial(error: unknown): EvalTrial {
   const reason = error instanceof Error ? error.message : `${error}`;
 
-  return {
+  const failedTrial: EvalTrial = {
     response: createErrorResponse('model_error'),
     score: 0,
     passed: false,
     scores: [{ evaluator: 'runTrial', score: 0, reason: `threw ${reason}` }]
   };
+
+  return failedTrial;
 }
 
 // A busy model is a capacity blip rather than the prompt's fault, so it gets one more try
@@ -168,13 +180,15 @@ async function runWithRetry(
   const run = await runAssistant(request, deps);
 
   // todo - consider adding a backoff delay
-  return isError(run.response, 'unavailable') ? runAssistant(request, deps) : run;
+  const finalRun = isError(run.response, 'unavailable') ? runAssistant(request, deps) : run;
+
+  return finalRun;
 }
 
 function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseResult {
   const passedTrials = trials.filter((trial) => trial.passed).length;
 
-  return {
+  const caseResult: EvalCaseResult = {
     id,
     score: mean(trials.map((trial) => trial.score)),
     passed: passedTrials / trials.length >= PASS_RATE,
@@ -182,16 +196,26 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
     conversation: toConversation(request),
     trials
   };
+
+  return caseResult;
 }
 
 function toConversation(request: AssistantRequest): EvalTurn[] {
-  return [...request.history.map(toEvalTurn), { role: 'user', message: request.message }];
+  const conversation: EvalTurn[] = [
+    ...request.history.map(toEvalTurn),
+    { role: 'user', message: request.message }
+  ];
+
+  return conversation;
 }
 
 function toEvalTurn(turn: Turn): EvalTurn {
-  return turn.role === 'assistant'
-    ? { role: 'assistant', reply: turn.reply }
-    : { role: 'user', message: turn.text };
+  const evalTurn: EvalTurn =
+    turn.role === 'assistant'
+      ? { role: 'assistant', reply: turn.reply }
+      : { role: 'user', message: turn.text };
+
+  return evalTurn;
 }
 
 function toReport(
@@ -202,7 +226,7 @@ function toReport(
 ): EvalReport {
   const passed = cases.filter((evalCase) => evalCase.passed).length;
 
-  return {
+  const report: EvalReport = {
     ...header,
     stopped,
     cases,
@@ -213,6 +237,8 @@ function toReport(
       ...sumUsage([...cases.map(({ usage }) => usage), unscoredUsage])
     }
   };
+
+  return report;
 }
 
 // Workers AI does not always report neurons, so they are worked out from the tokens instead
@@ -221,19 +247,23 @@ function toEvalUsage(usage?: LlmUsage): EvalUsage {
     return NO_USAGE;
   }
 
-  return {
+  const evalUsage: EvalUsage = {
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
     neurons: usage.neurons ?? toNeurons(usage.inputTokens, usage.outputTokens)
   };
+
+  return evalUsage;
 }
 
 function sumTrialUsage(trials: EvalTrial[]): EvalUsage {
-  return sumUsage(trials.map((trial) => toEvalUsage(trial.usage)));
+  const trialUsage = sumUsage(trials.map((trial) => toEvalUsage(trial.usage)));
+
+  return trialUsage;
 }
 
 function sumUsage(usages: EvalUsage[]): EvalUsage {
-  return usages.reduce(
+  const total = usages.reduce(
     (total, usage) => ({
       inputTokens: total.inputTokens + usage.inputTokens,
       outputTokens: total.outputTokens + usage.outputTokens,
@@ -241,6 +271,8 @@ function sumUsage(usages: EvalUsage[]): EvalUsage {
     }),
     NO_USAGE
   );
+
+  return total;
 }
 
 function toNeurons(inputTokens: number, outputTokens: number): number {
@@ -257,5 +289,7 @@ function mean(values: number[]): number {
 }
 
 function sum(values: number[]): number {
-  return values.reduce((total, value) => total + value, 0);
+  const total = values.reduce((total, value) => total + value, 0);
+
+  return total;
 }

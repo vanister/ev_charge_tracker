@@ -13,5 +13,7 @@ export function useImmerState<T>(initialValue: T | (() => T)) {
     });
   }, []);
 
-  return [state, setImmerState] as const;
+  const immerState = [state, setImmerState] as const;
+
+  return immerState;
 }

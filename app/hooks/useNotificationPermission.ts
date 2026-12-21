@@ -45,5 +45,7 @@ export function useNotificationPermission() {
     return result;
   }, []);
 
-  return { permission, requestPermission, isSupported };
+  const notificationPermission = { permission, requestPermission, isSupported };
+
+  return notificationPermission;
 }

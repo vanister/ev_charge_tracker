@@ -8,12 +8,14 @@ export function formatBackupReminderInterval(interval: BackupReminderInterval): 
 export function formatCost(costCents: number): string {
   const dollars = costCents / 100;
   const decimalPlaces = Math.abs(costCents) < 100_000 ? 2 : 0;
-  return new Intl.NumberFormat('en-US', {
+  const formatted = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: decimalPlaces,
     maximumFractionDigits: decimalPlaces
   }).format(dollars);
+
+  return formatted;
 }
 
 export function formatEnergy(kwh: number, decimalPlaces: number = 1): string {

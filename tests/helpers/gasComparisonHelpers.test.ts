@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_MI_PER_KWH, KWH_PER_GALLON } from '../../app/constants';
-import type { ChargingSessionRecord, VehicleRecord, SettingsRecord } from '../../app/data/data-types';
+import type {
+  ChargingSessionRecord,
+  VehicleRecord,
+  SettingsRecord
+} from '../../app/data/data-types';
 import {
   getMiPerKwh,
   calcMpge,
@@ -195,4 +199,3 @@ describe('computeGasComparison', () => {
     expect(result!.savingsCents).toBe(263);
   });
 });
-

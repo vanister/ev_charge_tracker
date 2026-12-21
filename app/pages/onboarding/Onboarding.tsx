@@ -31,17 +31,26 @@ export function Onboarding() {
 
         {/* Step 2: Edit Location Rates */}
         {currentStep === 2 && (
-          <OnboardingStep2Locations onBack={() => setCurrentStep(1)} onContinue={() => setCurrentStep(3)} />
+          <OnboardingStep2Locations
+            onBack={() => setCurrentStep(1)}
+            onContinue={() => setCurrentStep(3)}
+          />
         )}
 
         {/* Step 3: Create First Vehicle */}
         {currentStep === 3 && (
-          <OnboardingStep3Vehicle onBack={() => setCurrentStep(2)} onContinue={handleVehicleContinue} />
+          <OnboardingStep3Vehicle
+            onBack={() => setCurrentStep(2)}
+            onContinue={handleVehicleContinue}
+          />
         )}
 
         {/* Step 4: Gas Comparison Settings */}
         {currentStep === 4 && (
-          <OnboardingStep4GasComparison onBack={() => setCurrentStep(3)} onContinue={handleFinish} />
+          <OnboardingStep4GasComparison
+            onBack={() => setCurrentStep(3)}
+            onContinue={handleFinish}
+          />
         )}
       </div>
     </div>

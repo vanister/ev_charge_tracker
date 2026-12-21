@@ -29,7 +29,9 @@ export function getMaintenanceTypeLabel(type: MaintenanceType): string {
 }
 
 export function sortRecords(records: MaintenanceRecord[]): MaintenanceRecord[] {
-  return [...records].sort((a, b) => b.servicedAt - a.servicedAt);
+  const sorted = [...records].sort((a, b) => b.servicedAt - a.servicedAt);
+
+  return sorted;
 }
 
 export function groupRecordsByDate(records: MaintenanceRecord[]): MaintenanceGroup[] {
@@ -49,16 +51,20 @@ export function groupRecordsByDate(records: MaintenanceRecord[]): MaintenanceGro
     return map;
   }, new Map<string, MaintenanceRecord[]>());
 
-  return Array.from(grouped.entries())
+  const recordsByDate = Array.from(grouped.entries())
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([key, recs]) => {
       // Construct local-time date to avoid UTC parsing shifting the month back by one day
       const [year, month] = key.split('-').map(Number);
-      return {
+      const group = {
         label: formatMonthGroupLabel(new Date(year, month - 1, 1)),
         records: recs
       };
+
+      return group;
     });
+
+  return recordsByDate;
 }
 
 export function withVehicleQuery(path: string, vehicleId?: string | null): string {
@@ -66,12 +72,16 @@ export function withVehicleQuery(path: string, vehicleId?: string | null): strin
 }
 
 export function getActiveVehicles(vehicles: VehicleRecord[]): VehicleRecord[] {
-  return vehicles.filter((v) => v.isActive === 1);
+  const activeVehicles = vehicles.filter((v) => v.isActive === 1);
+
+  return activeVehicles;
 }
 
 export function filterRecordsByVehicle(
   records: MaintenanceRecord[],
   vehicleId?: string
 ): MaintenanceRecord[] {
-  return vehicleId ? records.filter((r) => r.vehicleId === vehicleId) : records;
+  const recordsByVehicle = vehicleId ? records.filter((r) => r.vehicleId === vehicleId) : records;
+
+  return recordsByVehicle;
 }

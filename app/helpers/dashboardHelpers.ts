@@ -58,7 +58,7 @@ export function buildDashboardData(input: DashboardDataInput): DashboardData {
       )
     : buildChartData(filteredSessions, locationsForChart, getChartNumDays(filter.range), now);
 
-  return {
+  const dashboardData: DashboardData = {
     filteredSessions,
     stats: computeStats(filteredSessions, locationMap, sessions, vehicleMap, settings),
     gasComparison: settings
@@ -68,4 +68,6 @@ export function buildDashboardData(input: DashboardDataInput): DashboardData {
     // Recent sessions ignore the filter on purpose
     recentSessions: buildRecentSessions(sessions, vehicleMap, locationMap, recentSessionsLimit)
   };
+
+  return dashboardData;
 }

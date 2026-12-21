@@ -22,9 +22,13 @@ export async function requestNotificationPermission(): Promise<Result<Notificati
 
   try {
     const permission = await Notification.requestPermission();
-    return success(permission);
+    const result = success(permission);
+
+    return result;
   } catch {
-    return failure('Failed to request notification permission');
+    const result = failure('Failed to request notification permission');
+
+    return result;
   }
 }
 
@@ -48,8 +52,12 @@ export async function showBackupReminderNotification(): Promise<Result<void>> {
       requireInteraction: true
     });
 
-    return success();
+    const result = success();
+
+    return result;
   } catch {
-    return failure('Failed to show notification');
+    const result = failure('Failed to show notification');
+
+    return result;
   }
 }

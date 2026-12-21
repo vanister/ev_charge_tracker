@@ -30,17 +30,21 @@ for (const suite of suites.length ? suites : Object.keys(SUITES)) {
 }
 
 function readOptions(env: NodeJS.ProcessEnv): EvalOptions {
-  return {
+  const options: EvalOptions = {
     k: env.EVAL_K ? +env.EVAL_K : DEFAULT_K,
     cases: readList(env.EVAL_CASES),
     maxNeurons: MAX_NEURONS,
     force: env.EVAL_FORCE === '1'
   };
+
+  return options;
 }
 
 function readList(value = ''): string[] {
-  return value
+  const list = value
     .split(',')
     .map((item) => item.trim())
     .filter((item) => !!item);
+
+  return list;
 }

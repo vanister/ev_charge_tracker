@@ -11,9 +11,13 @@ export function readPreferences(storage: Storage = localStorage): UserPreference
 
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
 
-    return { ...DEFAULT_PREFERENCES, ...parsed };
+    const preferences: UserPreferences = { ...DEFAULT_PREFERENCES, ...parsed };
+
+    return preferences;
   } catch {
-    return { ...DEFAULT_PREFERENCES };
+    const preferences: UserPreferences = { ...DEFAULT_PREFERENCES };
+
+    return preferences;
   }
 }
 

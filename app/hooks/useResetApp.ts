@@ -21,12 +21,18 @@ export function useResetApp() {
         await Promise.all(tables.map((t) => t.clear()));
       });
 
-      return success();
+      const result = success();
+
+      return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to reset app data.';
-      return failure(msg);
+      const result = failure(msg);
+
+      return result;
     }
   }, [db]);
 
-  return { resetApp };
+  const resetAppApi = { resetApp };
+
+  return resetAppApi;
 }

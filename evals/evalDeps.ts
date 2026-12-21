@@ -13,5 +13,7 @@ export async function createEvalDeps(): Promise<EvalDeps> {
   const config = readAssistantConfig(env);
   const llm = createWorkersAiClient(env.AI, config.model);
 
-  return { llm, config, dispose };
+  const evalDeps: EvalDeps = { llm, config, dispose };
+
+  return evalDeps;
 }

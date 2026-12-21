@@ -16,7 +16,7 @@ export function formatReport(report: EvalReport, options: FormatOptions = {}): s
   const width = Math.max(...report.cases.map(({ id }) => id.length), 4);
   const { totals } = report;
 
-  return [
+  const lines = [
     paint(
       'dim',
       `Model ${report.model}  prompt v${report.promptVersion}  k=${report.k}  ${report.startedAt}`
@@ -28,6 +28,8 @@ export function formatReport(report: EvalReport, options: FormatOptions = {}): s
     `${totals.passed}/${totals.passed + totals.failed} passed  ` +
       `score ${formatScore(totals.score, paint)}  ${formatUsage(totals)}`
   ].join('\n');
+
+  return lines;
 }
 
 type Paint = (format: Parameters<typeof styleText>[0], text: string) => string;
@@ -48,11 +50,13 @@ function formatCase(
 
   const details = verbose && !evalCase.passed ? formatTranscript(evalCase, paint) : [];
 
-  return [
+  const lines: string[] = [
     row,
     ...topReasons(evalCase).map((reason) => `${DETAIL_INDENT}${reason}`),
     ...details.map((line) => `${DETAIL_INDENT}${line}`)
   ];
+
+  return lines;
 }
 
 // The same reason across trials is shown once with its count, worst first
@@ -68,10 +72,12 @@ function topReasons(evalCase: EvalCaseResult): string[] {
     new Map<string, (typeof reasons)[number] & { count: number }>()
   );
 
-  return [...counted.values()]
+  const reasonLines = [...counted.values()]
     .sort((a, b) => a.score - b.score || b.count - a.count)
     .slice(0, MAX_REASONS)
     .map(({ text, count }) => `${text} (${count}/${evalCase.trials.length})`);
+
+  return reasonLines;
 }
 
 // What the user said, then what the model sent back; identical responses across trials are shown
@@ -84,7 +90,7 @@ function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
       new Map<string, number>()
     );
 
-  return [
+  const lines: string[] = [
     ...evalCase.conversation.map(
       (turn) => `${paint('cyan', turn.role.padEnd(LABEL_WIDTH))}${formatTurn(turn)}`
     ),
@@ -92,14 +98,21 @@ function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
       .sort(([, a], [, b]) => b - a)
       .map(([text, count]) => `${paint('yellow', `sent ×${count}`.padEnd(LABEL_WIDTH))}${text}`)
   ];
+
+  return lines;
 }
 
 function formatTurn(turn: EvalTurn): string {
-  return turn.role === 'assistant' ? formatReply(turn.reply) : shorten(turn.message);
+  const formatted = turn.role === 'assistant' ? formatReply(turn.reply) : shorten(turn.message);
+
+  return formatted;
 }
 
 function formatResponse(response: AssistantResponse): string {
-  return response.type === 'error' ? `error ${response.code}` : formatReply(response.reply);
+  const formatted =
+    response.type === 'error' ? `error ${response.code}` : formatReply(response.reply);
+
+  return formatted;
 }
 
 // A proposal's session is shown in full, since a wrong or extra field is usually why a case failed
@@ -130,15 +143,19 @@ function formatScore(score: number, paint: Paint): string {
     return paint('yellow', score.toFixed(2));
   }
 
-  return paint('red', score.toFixed(2));
+  const formatted = paint('red', score.toFixed(2));
+
+  return formatted;
 }
 
 function formatUsage(usage: EvalUsage): string {
-  return [
+  const formatted = [
     `in ${usage.inputTokens.toLocaleString('en-US')}`,
     `out ${usage.outputTokens.toLocaleString('en-US')}`,
     `${Math.round(usage.neurons).toLocaleString('en-US')} neurons`
   ].join('  ');
+
+  return formatted;
 }
 
 // The caller decides on color, so styleText is told not to check the stream itself

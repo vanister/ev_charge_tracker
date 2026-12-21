@@ -10,7 +10,13 @@ type DashboardStatCardProps = {
   action?: { label: string; to: string };
 };
 
-export function DashboardStatCard({ label, value, icon, subtitle, action }: DashboardStatCardProps) {
+export function DashboardStatCard({
+  label,
+  value,
+  icon,
+  subtitle,
+  action
+}: DashboardStatCardProps) {
   return (
     <div className="bg-surface border-default rounded-lg border p-4">
       <div className="flex items-center gap-1.5">

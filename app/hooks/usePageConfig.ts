@@ -14,5 +14,7 @@ export function usePageConfig(title: string, hideTabBar = false) {
     return () => setHideTabBar(false);
   }, [hideTabBar, setHideTabBar]);
 
-  return { updateTitle: setTitle };
+  const pageConfig = { updateTitle: setTitle };
+
+  return pageConfig;
 }

@@ -3,8 +3,12 @@ import { failure, success } from '../../shared/resultUtils';
 
 export function parseJson(text: string): Result<unknown> {
   try {
-    return success<unknown>(JSON.parse(text));
+    const result = success<unknown>(JSON.parse(text));
+
+    return result;
   } catch {
-    return failure('Invalid JSON');
+    const result = failure('Invalid JSON');
+
+    return result;
   }
 }

@@ -9,7 +9,9 @@ const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
-  return { type: 'error', code };
+  const errorResponse: AssistantResponse = { type: 'error', code };
+
+  return errorResponse;
 }
 
 // Every model response must be a final reply the area's schema accepts, so prose or a malformed
@@ -28,7 +30,9 @@ export function toAssistantResponse(output: LlmOutput, area: AreaDefinition): As
     return createErrorResponse('model_error');
   }
 
-  return { type: 'final', reply: parsed.data };
+  const assistantResponse: AssistantResponse = { type: 'final', reply: parsed.data };
+
+  return assistantResponse;
 }
 
 function stripCodeFence(text: string): string {
@@ -50,17 +54,30 @@ function dropEmptySessionFields(reply: unknown): unknown {
     return { ...reply, proposeSession };
   }
 
-  return { ...reply, proposeSession: { ...proposeSession, session: dropEmptyFields(session) } };
+  const cleaned: unknown = {
+    ...reply,
+    proposeSession: { ...proposeSession, session: dropEmptyFields(session) }
+  };
+
+  return cleaned;
 }
 
 function dropNulls(value: Record<string, unknown>): Record<string, unknown> {
   // != null keeps 0, false and empty strings, which are real values
-  return Object.fromEntries(Object.entries(value).filter(([, field]) => field != null));
+  const withoutNulls = Object.fromEntries(
+    Object.entries(value).filter(([, field]) => field != null)
+  );
+
+  return withoutNulls;
 }
 
 // No session field means anything as an empty string, while 0 is a real rate or price
 function dropEmptyFields(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(dropNulls(value)).filter(([, field]) => field !== ''));
+  const withoutEmpty = Object.fromEntries(
+    Object.entries(dropNulls(value)).filter(([, field]) => field !== '')
+  );
+
+  return withoutEmpty;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

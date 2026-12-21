@@ -25,8 +25,12 @@ export async function postAssistantMessage(
 
     const parsed = assistantResponseSchema.safeParse(await response.json());
 
-    return parsed.success ? success(parsed.data) : failure('Unexpected assistant response');
+    const result = parsed.success ? success(parsed.data) : failure('Unexpected assistant response');
+
+    return result;
   } catch {
-    return failure('Could not reach the assistant');
+    const result = failure('Could not reach the assistant');
+
+    return result;
   }
 }

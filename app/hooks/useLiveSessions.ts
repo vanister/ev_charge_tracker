@@ -38,9 +38,11 @@ export function useLiveSessions(): UseLiveSessionsResult {
     return () => subscription.unsubscribe();
   }, [db, showToast]);
 
-  return {
+  const liveSessions: UseLiveSessionsResult = {
     sessions: snapshot?.sessions ?? EMPTY_SESSIONS,
     isLoading: !snapshot,
     loadedAt: snapshot?.loadedAt ?? 0
   };
+
+  return liveSessions;
 }

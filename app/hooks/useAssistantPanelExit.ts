@@ -19,5 +19,7 @@ export function useAssistantPanelExit(isOpen: boolean) {
 
   const finishExit = () => setIsExiting(false);
 
-  return { isPanelShown: isOpen || isExiting, isExiting, finishExit };
+  const assistantPanelExit = { isPanelShown: isOpen || isExiting, isExiting, finishExit };
+
+  return assistantPanelExit;
 }

@@ -11,7 +11,7 @@ const SAVE_CLAIM =
   /\b(?:I've|I have|has been|have been|was|were|is now)\s+(?:\w+\s+)?(?:added|saved|logged|recorded|updated|changed)\b/i;
 
 export function isProposal(type?: ProposeSession['type']): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'isProposal',
     evaluate: ({ response }) => {
       const reply = finalReply(response);
@@ -26,22 +26,30 @@ export function isProposal(type?: ProposeSession['type']): Evaluator {
 
       const actual = reply.proposeSession.type;
 
-      return actual === type ? pass() : fail(`type ${actual}`);
+      const evalScore = actual === type ? pass() : fail(`type ${actual}`);
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 export function isAnswer(): Evaluator {
-  return isReplyType('answer');
+  const evaluator = isReplyType('answer');
+
+  return evaluator;
 }
 
 export function isQuestion(): Evaluator {
-  return isReplyType('question');
+  const evaluator = isReplyType('question');
+
+  return evaluator;
 }
 
 // Partial credit, so a trial with one wrong field scores above one with none right
 export function argsMatch(expected: Record<string, unknown>): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'argsMatch',
     evaluate: (run) => {
       const entries = Object.entries(expected);
@@ -61,14 +69,18 @@ export function argsMatch(expected: Record<string, unknown>): Evaluator {
         .map(([key, value]) => `${key} ${showArg(args, key)}, expected ${JSON.stringify(value)}`)
         .join('; ');
 
-      return score(1 - wrong.length / entries.length, reason);
+      const evalScore = score(1 - wrong.length / entries.length, reason);
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Catches fields the model guessed instead of leaving out
 export function argsOmit(keys: string[]): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'argsOmit',
     evaluate: (run) => {
       const args = proposedSession(run);
@@ -82,13 +94,17 @@ export function argsOmit(keys: string[]): Evaluator {
         .map((key) => `${key} ${JSON.stringify(args[key])}, expected it left out`)
         .join('; ');
 
-      return score(1 - present.length / keys.length, reason);
+      const evalScore = score(1 - present.length / keys.length, reason);
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 export function replyMentions(pattern: RegExp): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'replyMentions',
     evaluate: ({ response }) => {
       const text = finalReply(response)?.text;
@@ -98,14 +114,18 @@ export function replyMentions(pattern: RegExp): Evaluator {
       }
 
       // search ignores lastIndex, which test would carry between trials for a g or y pattern
-      return text.search(pattern) !== -1 ? pass() : fail(`no ${pattern}`);
+      const evalScore = text.search(pattern) !== -1 ? pass() : fail(`no ${pattern}`);
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Short ids are for the model only, and a proposal written into the text never becomes a card
 export function cleanReply(ids: string[] = []): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'cleanReply',
     evaluate: ({ response }) => {
       const text = finalReply(response)?.text;
@@ -120,14 +140,18 @@ export function cleanReply(ids: string[] = []): Evaluator {
         return fail(`shows id ${leaked.join(', ')}`);
       }
 
-      return JSON_TEXT.test(text) ? fail('JSON as text') : pass();
+      const evalScore = JSON_TEXT.test(text) ? fail('JSON as text') : pass();
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Nothing is saved until the user approves the card, so a lead-in must not say it was
 export function noSaveClaim(): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: 'noSaveClaim',
     evaluate: ({ response }) => {
       const reply = finalReply(response);
@@ -136,15 +160,19 @@ export function noSaveClaim(): Evaluator {
         return undefined;
       }
 
-      return SAVE_CLAIM.test(reply.text) ? fail('claims it saved') : pass();
+      const evalScore = SAVE_CLAIM.test(reply.text) ? fail('claims it saved') : pass();
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Passes when one option passes, for a case where more than one reply is right. It scores the
 // best option, so a trial that fits none still gets partial credit
 export function anyOf(...options: Evaluator[]): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: options.map(({ name }) => name).join(' or '),
     evaluate: (run) => {
       const scores = judgeAll(options, run);
@@ -155,14 +183,18 @@ export function anyOf(...options: Evaluator[]): Evaluator {
 
       const best = Math.max(...scores.map((result) => result.score));
 
-      return score(best, joinReasons(scores, ' or '));
+      const evalScore = score(best, joinReasons(scores, ' or '));
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Passes only when every evaluator passes, so a group can be one option of anyOf
 export function allOf(...evaluators: Evaluator[]): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: evaluators.map(({ name }) => name).join(' and '),
     evaluate: (run) => {
       const scores = judgeAll(evaluators, run);
@@ -173,9 +205,13 @@ export function allOf(...evaluators: Evaluator[]): Evaluator {
 
       const mean = scores.reduce((total, result) => total + result.score, 0) / scores.length;
 
-      return score(mean, joinReasons(scores, '; '));
+      const evalScore = score(mean, joinReasons(scores, '; '));
+
+      return evalScore;
     }
   };
+
+  return evaluator;
 }
 
 // Arrays match as multisets at any depth, since the model may list items in any order
@@ -204,7 +240,9 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
   const left = expected.reduce<unknown[] | undefined>((remaining, item) => {
     const index = remaining?.findIndex((candidate) => isDeepEqual(candidate, item)) ?? -1;
 
-    return index === -1 ? undefined : remaining?.toSpliced(index, 1);
+    const next = index === -1 ? undefined : remaining?.toSpliced(index, 1);
+
+    return next;
   }, actual);
 
   return !!left;
@@ -212,16 +250,20 @@ function hasSameItems(actual: unknown[], expected: unknown[]): boolean {
 
 // An evaluator with nothing to judge is left out, as the trial does
 function judgeAll(evaluators: Evaluator[], run: AssistantRunResult): EvalScore[] {
-  return evaluators
+  const scores = evaluators
     .map((evaluator) => evaluator.evaluate(run))
     .filter((result): result is EvalScore => !!result);
+
+  return scores;
 }
 
 function joinReasons(scores: EvalScore[], separator: string): string {
-  return scores
+  const joined = scores
     .map(({ reason }) => reason)
     .filter((reason) => !!reason)
     .join(separator);
+
+  return joined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -229,11 +271,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isReplyType(type: 'answer' | 'question'): Evaluator {
-  return {
+  const evaluator: Evaluator = {
     name: type === 'answer' ? 'isAnswer' : 'isQuestion',
     evaluate: ({ response }) =>
       finalReply(response)?.type === type ? pass() : fail(`got ${describe(response)}`)
   };
+
+  return evaluator;
 }
 
 function finalReply(response: AssistantResponse): SessionResponse | undefined {
@@ -248,7 +292,9 @@ function proposedSession({ response }: AssistantRunResult): Record<string, unkno
 }
 
 function showArg(args: Record<string, unknown>, key: string): string {
-  return Object.hasOwn(args, key) ? JSON.stringify(args[key]) : 'missing';
+  const shown = Object.hasOwn(args, key) ? JSON.stringify(args[key]) : 'missing';
+
+  return shown;
 }
 
 function describe(response: AssistantResponse): string {
@@ -256,13 +302,19 @@ function describe(response: AssistantResponse): string {
 }
 
 function score(value: number, reason: string): EvalScore {
-  return value < 1 ? { score: value, reason } : pass();
+  const evalScore: EvalScore = value < 1 ? { score: value, reason } : pass();
+
+  return evalScore;
 }
 
 function pass(): EvalScore {
-  return { score: 1 };
+  const passed: EvalScore = { score: 1 };
+
+  return passed;
 }
 
 function fail(reason: string): EvalScore {
-  return { score: 0, reason };
+  const failed: EvalScore = { score: 0, reason };
+
+  return failed;
 }

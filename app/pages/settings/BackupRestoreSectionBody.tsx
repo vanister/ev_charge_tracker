@@ -85,7 +85,10 @@ export function BackupRestoreSectionBody() {
       </SectionRow>
 
       <div className="flex flex-col gap-1">
-        <SectionRow title="Restore from Backup" description="Replace all existing data from a backup file">
+        <SectionRow
+          title="Restore from Backup"
+          description="Replace all existing data from a backup file"
+        >
           <RestoreBackupButton
             label="Restore"
             disabled={isExporting || isRestoring}

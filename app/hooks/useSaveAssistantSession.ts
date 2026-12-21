@@ -11,7 +11,7 @@ export function useSaveAssistantSession() {
   const { createSession, updateSession } = useSessions();
   const { showToast } = useToast();
 
-  return useCallback(
+  const saveSession = useCallback(
     async (card: ApprovalCard): Promise<Result<void>> => {
       const { sessionId, session } = card;
       const result = sessionId
@@ -32,8 +32,12 @@ export function useSaveAssistantSession() {
       });
       showToast({ message: sessionId ? 'Session updated' : 'Session added', variant: 'success' });
 
-      return success();
+      const outcome = success();
+
+      return outcome;
     },
     [createSession, updateSession, showToast]
   );
+
+  return saveSession;
 }

@@ -25,6 +25,8 @@ export default {
     }
 
     // Lets assets answer a non-navigation request that matched no file
-    return env.ASSETS.fetch(request);
+    const assetResponse = env.ASSETS.fetch(request);
+
+    return assetResponse;
   }
 };

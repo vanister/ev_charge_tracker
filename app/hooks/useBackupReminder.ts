@@ -46,8 +46,7 @@ export function useBackupReminder(dontShow = false) {
     if (overdue && !dontShow && !reminderShownRef.current) {
       reminderShownRef.current = true;
 
-      const useOsNotification =
-        isNotificationSupported() && Notification.permission === 'granted';
+      const useOsNotification = isNotificationSupported() && Notification.permission === 'granted';
 
       if (useOsNotification) {
         const notifResult = await showBackupReminderNotification();
@@ -62,7 +61,7 @@ export function useBackupReminder(dontShow = false) {
 
       await updateSettings({ lastNotificationPushedAt: Date.now() });
     }
-  }, [dontShow, getSettings, showBackupReminderToast]);
+  }, [dontShow, getSettings, updateSettings, showBackupReminderToast]);
 
   // Check on app init — runs once on mount
   useEffect(() => {
@@ -109,5 +108,7 @@ export function useBackupReminder(dontShow = false) {
     await updateSettings({ backupReminderDismissedAt: Date.now() });
   }, [updateSettings]);
 
-  return { needsReminder, dismissReminder };
+  const backupReminder = { needsReminder, dismissReminder };
+
+  return backupReminder;
 }

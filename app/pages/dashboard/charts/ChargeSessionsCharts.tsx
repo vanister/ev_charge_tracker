@@ -18,7 +18,10 @@ export function ChargeSessionsCharts({ data, stats }: ChargeSessionsChartProps) 
     [locationConfigs, bars]
   );
 
-  const sortedByKwh = useMemo(() => [...stats.byLocation].sort((a, b) => b.totalKwh - a.totalKwh), [stats.byLocation]);
+  const sortedByKwh = useMemo(
+    () => [...stats.byLocation].sort((a, b) => b.totalKwh - a.totalKwh),
+    [stats.byLocation]
+  );
 
   if (activeLocations.length === 0) {
     return (
@@ -30,7 +33,11 @@ export function ChargeSessionsCharts({ data, stats }: ChargeSessionsChartProps) 
 
   return (
     <div>
-      <ChargeSessionChart bars={bars} xAxisInterval={xAxisInterval} activeLocations={activeLocations} />
+      <ChargeSessionChart
+        bars={bars}
+        xAxisInterval={xAxisInterval}
+        activeLocations={activeLocations}
+      />
       <LocationKwhStats sortedByKwh={sortedByKwh} totalKwh={stats.totalKwh} />
     </div>
   );

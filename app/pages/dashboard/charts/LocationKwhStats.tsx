@@ -22,7 +22,8 @@ export function LocationKwhStats({ sortedByKwh, totalKwh }: LocationKwhStatsProp
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <span className="text-sm">{loc.name}</span>
               <span className="text-body-secondary shrink-0 text-xs">
-                {sessionLabel(loc.sessionCount)} · {Math.round(loc.totalKwh)} kWh · {formatCost(loc.totalCostCents)} · {pct}%
+                {sessionLabel(loc.sessionCount)} · {Math.round(loc.totalKwh)} kWh ·{' '}
+                {formatCost(loc.totalCostCents)} · {pct}%
               </span>
             </div>
             <div className="relative h-1.5 w-full overflow-hidden rounded-full">

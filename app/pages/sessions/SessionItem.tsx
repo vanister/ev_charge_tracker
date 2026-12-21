@@ -43,7 +43,9 @@ export function SessionItem(props: SessionItemProps) {
           <span className="text-body truncate font-medium">{vehicleName}</span>
         </div>
 
-        {onEdit && onDelete && <SessionItemActions sessionId={session.id} onEdit={onEdit} onDelete={onDelete} />}
+        {onEdit && onDelete && (
+          <SessionItemActions sessionId={session.id} onEdit={onEdit} onDelete={onDelete} />
+        )}
       </div>
 
       <div className="flex items-center gap-4 text-sm">

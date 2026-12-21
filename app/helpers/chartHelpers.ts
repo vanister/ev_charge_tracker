@@ -56,7 +56,8 @@ export function buildChartData(
 
     if (bar) {
       bar[session.locationId] = ((bar[session.locationId] as number) ?? 0) + session.energyKwh;
-      bar[costKey(session.locationId)] = ((bar[costKey(session.locationId)] as number) ?? 0) + session.costCents;
+      bar[costKey(session.locationId)] =
+        ((bar[costKey(session.locationId)] as number) ?? 0) + session.costCents;
     }
   }
 
@@ -69,7 +70,9 @@ export function buildChartData(
   // Aim for ~7 visible x-axis labels
   const xAxisInterval = Math.max(0, Math.floor(numDays / 7) - 1);
 
-  return { bars, locationConfigs, xAxisInterval };
+  const chartData: ChartData = { bars, locationConfigs, xAxisInterval };
+
+  return chartData;
 }
 
 export function buildMonthlyChartData(
@@ -85,7 +88,9 @@ export function buildMonthlyChartData(
     const monthKey = getMonthKey(monthDate);
     // Show year only when it differs from the current year
     const label =
-      monthDate.getFullYear() === now.getFullYear() ? formatMonthLabel(monthDate) : formatMonthLabelWithYear(monthDate);
+      monthDate.getFullYear() === now.getFullYear()
+        ? formatMonthLabel(monthDate)
+        : formatMonthLabelWithYear(monthDate);
 
     const base: ChartBarData = { dateKey: monthKey, label };
 
@@ -105,7 +110,8 @@ export function buildMonthlyChartData(
 
     if (bar) {
       bar[session.locationId] = ((bar[session.locationId] as number) ?? 0) + session.energyKwh;
-      bar[costKey(session.locationId)] = ((bar[costKey(session.locationId)] as number) ?? 0) + session.costCents;
+      bar[costKey(session.locationId)] =
+        ((bar[costKey(session.locationId)] as number) ?? 0) + session.costCents;
     }
   }
 
@@ -118,7 +124,9 @@ export function buildMonthlyChartData(
   // Monthly labels are wider; aim for ~5 visible labels to avoid overlap
   const xAxisInterval = Math.max(0, Math.floor(numMonths / 5) - 1);
 
-  return { bars, locationConfigs, xAxisInterval };
+  const monthlyChartData: ChartData = { bars, locationConfigs, xAxisInterval };
+
+  return monthlyChartData;
 }
 
 export function getChartNumDays(timeRange: TimeFilterValue): number {
@@ -134,7 +142,10 @@ export function getChartNumDays(timeRange: TimeFilterValue): number {
   }
 }
 
-export function getChartNumMonths(timeRange: TimeFilterValue, sessions: ChargingSessionRecord[]): number {
+export function getChartNumMonths(
+  timeRange: TimeFilterValue,
+  sessions: ChargingSessionRecord[]
+): number {
   if (timeRange === '3m') {
     return 3;
   }
@@ -154,5 +165,7 @@ export function getChartNumMonths(timeRange: TimeFilterValue, sessions: Charging
   const earliest = sessions.reduce((min, s) => Math.min(min, s.chargedAt), Infinity);
   const monthsElapsed = (Date.now() - earliest) / (1000 * 60 * 60 * 24 * 30.44) + 1;
 
-  return Math.min(Math.ceil(monthsElapsed), 60);
+  const chartNumMonths = Math.min(Math.ceil(monthsElapsed), 60);
+
+  return chartNumMonths;
 }

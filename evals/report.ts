@@ -41,21 +41,29 @@ async function printReport(path?: string): Promise<Result<string>> {
 
     const format = readFormatOptions(process.env, !!process.stdout.isTTY);
 
-    return success(`${file}\n\n${formatReport(withConversations(report), format)}\n`);
+    const result = success(`${file}\n\n${formatReport(withConversations(report), format)}\n`);
+
+    return result;
   } catch (error) {
-    return failure(`Could not read the report: ${error instanceof Error ? error.message : error}`);
+    const result = failure(
+      `Could not read the report: ${error instanceof Error ? error.message : error}`
+    );
+
+    return result;
   }
 }
 
 // Reports saved before the conversation was kept have none
 function withConversations(report: EvalReport): EvalReport {
-  return {
+  const reportWithConversations: EvalReport = {
     ...report,
     cases: report.cases.map((evalCase) => ({
       ...evalCase,
       conversation: evalCase.conversation ?? []
     }))
   };
+
+  return reportWithConversations;
 }
 
 // Report names start with their UTC start time, so the last one by name is the newest

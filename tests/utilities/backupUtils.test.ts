@@ -2,14 +2,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { ChargingSessionRecord, EvChargTrackerDb } from '../../app/data/data-types';
 import type { BackupFile } from '../../app/pages/settings/settings-types';
-import { exportBackup, isBackupOverdue, readBackupFile, restoreBackup } from '../../app/utilities/backupUtils';
+import {
+  exportBackup,
+  isBackupOverdue,
+  readBackupFile,
+  restoreBackup
+} from '../../app/utilities/backupUtils';
 import { DEFAULT_GAS_PRICE_CENTS } from '../../app/constants';
 
 const BACKUP_FIXTURE = JSON.parse(
   readFileSync(new URL('../__test_data__/backup-v2.json', import.meta.url), 'utf-8')
 ) as Record<string, unknown>;
 
-const toFile = (data: unknown): File => new File([JSON.stringify(data)], 'backup.json', { type: 'application/json' });
+const toFile = (data: unknown): File =>
+  new File([JSON.stringify(data)], 'backup.json', { type: 'application/json' });
 
 class MockFileReader {
   onload: ((e: unknown) => void) | null = null;
@@ -64,7 +70,9 @@ const makeDb = (overrides: Record<string, unknown> = {}) => ({
     clear: vi.fn().mockResolvedValue(undefined),
     bulkAdd: vi.fn().mockResolvedValue(undefined)
   },
-  transaction: vi.fn().mockImplementation(async (_mode: string, _tables: unknown, cb: () => Promise<void>) => cb()),
+  transaction: vi
+    .fn()
+    .mockImplementation(async (_mode: string, _tables: unknown, cb: () => Promise<void>) => cb()),
   ...overrides
 });
 
@@ -139,7 +147,17 @@ describe('readBackupFile', () => {
         s.store === 'vehicles'
           ? {
               store: 'vehicles',
-              records: [{ id: 123, make: 'Ford', model: 'Mach-E', year: 2022, icon: '🚗', createdAt: 0, isActive: 1 }]
+              records: [
+                {
+                  id: 123,
+                  make: 'Ford',
+                  model: 'Mach-E',
+                  year: 2022,
+                  icon: '🚗',
+                  createdAt: 0,
+                  isActive: 1
+                }
+              ]
             }
           : s
       )
@@ -185,7 +203,9 @@ describe('readBackupFile', () => {
     const broken = {
       ...BACKUP_FIXTURE,
       data: (BACKUP_FIXTURE.data as Record<string, unknown>[]).map((s) =>
-        s.store === 'sessions' ? { store: 'sessions', records: [{ id: 'sess-1', energyKwh: 'not-a-number' }] } : s
+        s.store === 'sessions'
+          ? { store: 'sessions', records: [{ id: 'sess-1', energyKwh: 'not-a-number' }] }
+          : s
       )
     };
     const result = await readBackupFile(toFile(broken));
@@ -196,7 +216,9 @@ describe('readBackupFile', () => {
     const broken = {
       ...BACKUP_FIXTURE,
       data: (BACKUP_FIXTURE.data as Record<string, unknown>[]).map((s) =>
-        s.store === 'settings' ? { store: 'settings', records: [{ key: 'wrong-key', onboardingComplete: true }] } : s
+        s.store === 'settings'
+          ? { store: 'settings', records: [{ key: 'wrong-key', onboardingComplete: true }] }
+          : s
       )
     };
     const result = await readBackupFile(toFile(broken));
@@ -208,11 +230,17 @@ describe('exportBackup', () => {
   it('returns a BackupFile with all 5 stores including maintenanceRecords', async () => {
     const db = makeDb({
       vehicles: {
-        toArray: vi
-          .fn()
-          .mockResolvedValue([
-            { id: 'v1', make: 'Ford', model: 'Mach-E', year: 2022, icon: '🚗', createdAt: 0, isActive: 1 }
-          ])
+        toArray: vi.fn().mockResolvedValue([
+          {
+            id: 'v1',
+            make: 'Ford',
+            model: 'Mach-E',
+            year: 2022,
+            icon: '🚗',
+            createdAt: 0,
+            isActive: 1
+          }
+        ])
       }
     });
     const result = await exportBackup(db as unknown as EvChargTrackerDb);
@@ -240,7 +268,10 @@ describe('restoreBackup', () => {
   it('returns failure when backup dbVersion is newer than db.verno', async () => {
     // Fixture has dbVersion: 2; db.verno: 1 — backup is newer, should fail
     const db = makeDb({ verno: 1 });
-    const result = await restoreBackup(db as unknown as EvChargTrackerDb, BACKUP_FIXTURE as unknown as BackupFile);
+    const result = await restoreBackup(
+      db as unknown as EvChargTrackerDb,
+      BACKUP_FIXTURE as unknown as BackupFile
+    );
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toMatch(/newer version/i);
@@ -248,7 +279,10 @@ describe('restoreBackup', () => {
 
   it('clears all stores and bulk-adds records when versions match', async () => {
     const db = makeDb({ verno: 2 }); // matches fixture dbVersion: 2
-    const result = await restoreBackup(db as unknown as EvChargTrackerDb, BACKUP_FIXTURE as unknown as BackupFile);
+    const result = await restoreBackup(
+      db as unknown as EvChargTrackerDb,
+      BACKUP_FIXTURE as unknown as BackupFile
+    );
     expect(result.success).toBe(true);
     expect(db.vehicles.clear).toHaveBeenCalled();
     expect(db.sessions.clear).toHaveBeenCalled();
@@ -263,7 +297,10 @@ describe('restoreBackup', () => {
   it('succeeds restoring an older backup into a newer db version', async () => {
     // v2 fixture into v3 db — maintenanceRecords missing from backup, restored as empty
     const db = makeDb(); // verno: 3
-    const result = await restoreBackup(db as unknown as EvChargTrackerDb, BACKUP_FIXTURE as unknown as BackupFile);
+    const result = await restoreBackup(
+      db as unknown as EvChargTrackerDb,
+      BACKUP_FIXTURE as unknown as BackupFile
+    );
     expect(result.success).toBe(true);
     expect(db.maintenanceRecords.clear).toHaveBeenCalled();
     expect(db.maintenanceRecords.bulkAdd).toHaveBeenCalledWith([]);
@@ -273,7 +310,10 @@ describe('restoreBackup', () => {
     const db = makeDb({
       transaction: vi.fn().mockRejectedValue(new Error('transaction failed'))
     });
-    const result = await restoreBackup(db as unknown as EvChargTrackerDb, BACKUP_FIXTURE as unknown as BackupFile);
+    const result = await restoreBackup(
+      db as unknown as EvChargTrackerDb,
+      BACKUP_FIXTURE as unknown as BackupFile
+    );
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toMatch(/transaction failed/);
@@ -289,7 +329,8 @@ describe('restoreBackup', () => {
     };
     await restoreBackup(db as unknown as EvChargTrackerDb, backup);
 
-    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock.calls[0][0] as ChargingSessionRecord[];
+    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as ChargingSessionRecord[];
     expect(insertedSessions.length).toBeGreaterThan(0);
     expect(insertedSessions.every((s) => s.gasPriceCents === DEFAULT_GAS_PRICE_CENTS)).toBe(true);
   });
@@ -301,13 +342,24 @@ describe('restoreBackup', () => {
       dbVersion: 5,
       data: (BACKUP_FIXTURE as unknown as BackupFile).data.map((store) =>
         store.store === 'settings'
-          ? { store: 'settings' as const, records: [{ key: 'app-settings' as const, onboardingComplete: true, backupReminderInterval: '3d' as const, gasPriceCents: 425 }] }
+          ? {
+              store: 'settings' as const,
+              records: [
+                {
+                  key: 'app-settings' as const,
+                  onboardingComplete: true,
+                  backupReminderInterval: '3d' as const,
+                  gasPriceCents: 425
+                }
+              ]
+            }
           : store
       )
     };
     await restoreBackup(db as unknown as EvChargTrackerDb, backup);
 
-    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock.calls[0][0] as ChargingSessionRecord[];
+    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as ChargingSessionRecord[];
     expect(insertedSessions.every((s) => s.gasPriceCents === 425)).toBe(true);
   });
 
@@ -334,7 +386,8 @@ describe('restoreBackup', () => {
     };
     await restoreBackup(db as unknown as EvChargTrackerDb, backup);
 
-    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock.calls[0][0] as ChargingSessionRecord[];
+    const insertedSessions = (db.sessions.bulkAdd as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as ChargingSessionRecord[];
     expect(insertedSessions[0].gasPriceCents).toBe(399);
   });
 });

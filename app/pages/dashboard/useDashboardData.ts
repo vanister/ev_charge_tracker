@@ -52,11 +52,13 @@ export function useDashboardData(filter: SessionFilter): UseDashboardDataResult 
     [sessions, now, settings, filter, vehicles, locations, preferences.recentSessionsLimit]
   );
 
-  return {
+  const dashboardData: UseDashboardDataResult = {
     ...derived,
     vehicles,
     locations,
     hasAnySessions: sessions.length > 0,
     isLoading: isLoadingSessions || settings === undefined
   };
+
+  return dashboardData;
 }
