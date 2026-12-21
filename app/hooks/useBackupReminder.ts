@@ -61,7 +61,7 @@ export function useBackupReminder(dontShow = false) {
 
       await updateSettings({ lastNotificationPushedAt: Date.now() });
     }
-  }, [dontShow, getSettings, showBackupReminderToast]);
+  }, [dontShow, getSettings, updateSettings, showBackupReminderToast]);
 
   // Check on app init — runs once on mount
   useEffect(() => {

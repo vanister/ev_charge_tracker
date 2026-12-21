@@ -8,13 +8,16 @@ type AppInitializationProviderProps = {
   storage?: StorageManager;
 };
 
-export function AppInitializationProvider({ children, storage = navigator.storage }: AppInitializationProviderProps) {
+export function AppInitializationProvider({
+  children,
+  storage = navigator.storage
+}: AppInitializationProviderProps) {
   const { db } = useDatabase();
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Prevent double initialization in React Strict Mode (development only)
-  // db and storage are stable references outside React lifecycle
+  // Prevent double initialization in React Strict Mode (development only).
+  // db and storage are stable references outside the React lifecycle, so the deps never re-run it
   const initializing = useRef(false);
 
   useEffect(() => {
@@ -42,9 +45,11 @@ export function AppInitializationProvider({ children, storage = navigator.storag
     };
 
     initialize();
-  }, []);
+  }, [db, storage]);
 
   return (
-    <AppInitializationContext.Provider value={{ isInitialized, error }}>{children}</AppInitializationContext.Provider>
+    <AppInitializationContext.Provider value={{ isInitialized, error }}>
+      {children}
+    </AppInitializationContext.Provider>
   );
 }
