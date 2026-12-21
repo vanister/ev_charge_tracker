@@ -2,7 +2,7 @@ import type { ErrorCode } from '../shared/assistant-tools';
 import type { AssistantRequest, AssistantResponse, Turn } from '../shared/assistant-types';
 import type { Result } from '../shared/result-types';
 import { failure, success } from '../shared/resultUtils';
-import { AREAS } from '../worker/assistant/areaRegistry';
+import { AGENTS } from '../worker/assistant/agentRegistry';
 import { createErrorResponse } from '../worker/assistant/assistantResponses';
 import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
@@ -63,7 +63,7 @@ export async function runEvals(
   const header: ReportHeader = {
     model: deps.config.model,
     // Every case in a suite is in the same area
-    promptVersion: AREAS[selected[0].request.area].prompt.version,
+    promptVersion: AGENTS[selected[0].request.area].prompt.version,
     k: options.k,
     startedAt: new Date().toISOString()
   };
@@ -117,9 +117,9 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
 
 // The same messages, tools and reply schema the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
-  const area = AREAS[request.area];
-  const tools = toLlmTools(area.tools ?? []);
-  const chars = [buildPrompt(request), tools, toModelSchema(area.outputSchema)]
+  const agent = AGENTS[request.area];
+  const tools = toLlmTools(agent.tools ?? []);
+  const chars = [buildPrompt(request), tools, toModelSchema(agent.outputSchema)]
     .map((part) => JSON.stringify(part).length)
     .reduce((total, length) => total + length, 0);
 

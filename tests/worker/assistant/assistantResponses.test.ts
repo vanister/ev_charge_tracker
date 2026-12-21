@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AREAS } from '../../../worker/assistant/areaRegistry';
+import { AGENTS } from '../../../worker/assistant/agentRegistry';
 import { toAssistantResponse } from '../../../worker/assistant/assistantResponses';
 
-const AREA = AREAS.sessions;
+const AGENT = AGENTS.sessions;
 const MODEL_ERROR = { type: 'error', code: 'model_error' };
 
 function respond(text: string) {
-  return toAssistantResponse({ text, toolCalls: [] }, AREA);
+  return toAssistantResponse({ text, toolCalls: [] }, AGENT);
 }
 
 describe('toAssistantResponse', () => {
@@ -62,7 +62,7 @@ describe('toAssistantResponse', () => {
     expect(respond('{"type":"answer","text":"   "}')).toEqual(MODEL_ERROR);
     expect(respond(proposal({ chargedAt: 'yesterday' }))).toEqual(MODEL_ERROR);
     expect(
-      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] }, AREA)
+      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] }, AGENT)
     ).toEqual(MODEL_ERROR);
   });
 });

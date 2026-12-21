@@ -1,6 +1,6 @@
 import type { ErrorCode } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
-import type { AreaDefinition } from './area-types';
+import type { AgentDefinition } from './agent-types';
 import { parseJson } from './jsonUtils';
 import type { LlmOutput } from './llm-types';
 
@@ -14,16 +14,16 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return errorResponse;
 }
 
-// Every model response must be a final reply the area's schema accepts, so prose or a malformed
-// proposal never reaches the app. No area offers tools yet, so a tool call is a bad response too
-export function toAssistantResponse(output: LlmOutput, area: AreaDefinition): AssistantResponse {
+// Every model response must be a final reply the agent's schema accepts, so prose or a malformed
+// proposal never reaches the app. No agent offers tools yet, so a tool call is a bad response too
+export function toAssistantResponse(output: LlmOutput, agent: AgentDefinition): AssistantResponse {
   if (output.toolCalls.length) {
     return createErrorResponse('model_error');
   }
 
   const json = parseJson(stripCodeFence(output.text.trim()));
   const parsed = json.success
-    ? area.outputSchema.safeParse(dropEmptySessionFields(json.data))
+    ? agent.outputSchema.safeParse(dropEmptySessionFields(json.data))
     : undefined;
 
   if (!parsed?.success) {

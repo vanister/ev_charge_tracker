@@ -1,5 +1,5 @@
 import type { AssistantRequest, Turn } from '../../shared/assistant-types';
-import { AREAS } from './areaRegistry';
+import { AGENTS } from './agentRegistry';
 import type { LlmMessage } from './llm-types';
 
 const ENTITIES: Record<string, string> = { '<': '&lt;', '>': '&gt;' };
@@ -23,7 +23,7 @@ export function buildPrompt(request: AssistantRequest): LlmMessage[] {
   ];
 
   const prompt: LlmMessage[] = [
-    { role: 'system', content: AREAS[request.area].prompt.text },
+    { role: 'system', content: AGENTS[request.area].prompt.text },
     ...joinUserTurns(conversation)
   ];
 
