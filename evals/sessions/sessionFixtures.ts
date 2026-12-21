@@ -100,11 +100,15 @@ export const SHORT_IDS = {
 };
 
 export function buildRequest(message: string, history: AssistantMessage[] = []): SessionsRequest {
-  return toRequest(message, history, DATA);
+  const request = toRequest(message, history, DATA);
+
+  return request;
 }
 
 export function buildFirstUseRequest(message: string): SessionsRequest {
-  return toRequest(message, [], FIRST_USE_DATA);
+  const firstUseRequest = toRequest(message, [], FIRST_USE_DATA);
+
+  return firstUseRequest;
 }
 
 // A user message and the card the app made from the model's proposal, as the panel holds them
@@ -119,7 +123,12 @@ export function withCard(
   // schema's order as the app does, not in the order a case wrote them
   const reply = sessionResponseSchema.parse(modelReply);
 
-  return [createMessage('user', userText), { ...card, cardState, reply }];
+  const messages: AssistantMessage[] = [
+    createMessage('user', userText),
+    { ...card, cardState, reply }
+  ];
+
+  return messages;
 }
 
 function toRequest(
@@ -127,11 +136,13 @@ function toRequest(
   history: AssistantMessage[],
   data: AssistantData
 ): SessionsRequest {
-  return buildAssistantRequest(
+  const request = buildAssistantRequest(
     message,
     toHistory(history),
     buildSessionContext(data, NOW, EVAL_TIME_ZONE)
   );
+
+  return request;
 }
 
 // Fails the run at load, since every case built on a missing location would be scored wrong
@@ -153,7 +164,7 @@ function createSession(
 ): ChargingSessionRecord {
   const ratePerKwh = location.defaultRate;
 
-  return {
+  const session: ChargingSessionRecord = {
     id,
     vehicleId: VEHICLE_ID,
     locationId: location.id,
@@ -162,4 +173,6 @@ function createSession(
     costCents: Math.round(energyKwh * ratePerKwh * 100),
     chargedAt: Date.parse(`${chargedAt}:00-08:00`)
   };
+
+  return session;
 }

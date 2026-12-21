@@ -15,10 +15,14 @@ export function useLocations() {
     async (id: string): Promise<Result<LocationRecord | undefined>> => {
       try {
         const location = await db.locations.get(id);
-        return success(location);
+        const result = success(location);
+
+        return result;
       } catch (err) {
         console.error('Failed to get location:', err);
-        return failure('Failed to load location');
+        const result = failure('Failed to load location');
+
+        return result;
       }
     },
     [db]
@@ -35,10 +39,14 @@ export function useLocations() {
 
       try {
         await db.locations.add(location);
-        return success(location);
+        const result = success(location);
+
+        return result;
       } catch (err) {
         console.error('Failed to create location:', err);
-        return failure('Failed to create location');
+        const result = failure('Failed to create location');
+
+        return result;
       }
     },
     [db]
@@ -56,10 +64,14 @@ export function useLocations() {
         const updated: LocationRecord = { ...existing, ...loc };
 
         await db.locations.put(updated);
-        return success(updated);
+        const result = success(updated);
+
+        return result;
       } catch (err) {
         console.error('Failed to update location:', err);
-        return failure('Failed to update location');
+        const result = failure('Failed to update location');
+
+        return result;
       }
     },
     [db]
@@ -80,19 +92,25 @@ export function useLocations() {
           return failure(result.error);
         }
 
-        return success();
+        const outcome = success();
+
+        return outcome;
       } catch (err) {
         console.error('Failed to delete location:', err);
-        return failure('Failed to delete location');
+        const outcome = failure('Failed to delete location');
+
+        return outcome;
       }
     },
     [db, updateLocation]
   );
 
-  return {
+  const locationsApi = {
     getLocation,
     createLocation,
     updateLocation,
     deleteLocation
   };
+
+  return locationsApi;
 }

@@ -18,17 +18,21 @@ export const QUOTA_ERROR_CODES = ['3036'];
 export const CAPACITY_ERROR_CODES = ['3040'];
 
 export function createWorkersAiClient(ai: Ai, modelName: string): LlmClient {
-  return {
+  const workersAiClient: LlmClient = {
     run: (input) => runWithWorkersAi(ai, modelName, input)
   };
+
+  return workersAiClient;
 }
 
 export function toLlmTools(tools: ToolDefinition[]): LlmTool[] {
-  return tools.map((tool) => ({
+  const llmTools = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,
     parameters: toModelSchema(tool.argsSchema)
   }));
+
+  return llmTools;
 }
 
 // The model's tool and response formats have no use for the schema dialect marker
@@ -52,11 +56,13 @@ export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
   const responseText =
     typeof response === 'string' ? response : response && JSON.stringify(response);
 
-  return {
+  const output: LlmOutput | undefined = {
     text: responseText ?? message?.content ?? '',
     toolCalls: calls.map(toLlmToolCall).filter((call) => !!call.name),
     usage: toLlmUsage(parsed.data.usage)
   };
+
+  return output;
 }
 
 export function classifyAiError(error: unknown): LlmErrorKind {
@@ -78,9 +84,13 @@ async function runWithWorkersAi(ai: Ai, modelName: string, input: LlmInput): Pro
     const raw = await runModel(ai, modelName, input);
     const output = parseWorkersAiResponse(raw);
 
-    return output ? success(output) : { ...failure('model'), error: 'model' };
+    const result: LlmResult = output ? success(output) : { ...failure('model'), error: 'model' };
+
+    return result;
   } catch (error) {
-    return { ...failure('model'), error: classifyAiError(error) };
+    const result: LlmResult = { ...failure('model'), error: classifyAiError(error) };
+
+    return result;
   }
 }
 
@@ -88,7 +98,7 @@ async function runWithWorkersAi(ai: Ai, modelName: string, input: LlmInput): Pro
 function runModel(ai: Ai, modelName: string, input: LlmInput): Promise<unknown> {
   const run = ai.run.bind(ai) as unknown as (model: string, inputs: unknown) => Promise<unknown>;
 
-  return run(modelName, {
+  const response = run(modelName, {
     messages: input.messages,
     ...(input.tools && { tools: input.tools }),
     max_tokens: input.maxTokens,
@@ -98,16 +108,20 @@ function runModel(ai: Ai, modelName: string, input: LlmInput): Promise<unknown> 
       response_format: { type: 'json_schema', json_schema: input.responseSchema }
     })
   });
+
+  return response;
 }
 
 function toLlmToolCall(call: RawToolCall): LlmToolCall {
   const args = call.function?.arguments ?? call.arguments;
 
-  return {
+  const llmToolCall: LlmToolCall = {
     name: call.function?.name ?? call.name ?? '',
     // Arguments arrive as JSON text or as an already parsed object depending on the model
     rawArgs: typeof args === 'string' ? args : JSON.stringify(args ?? {})
   };
+
+  return llmToolCall;
 }
 
 function toLlmUsage(usage: RawUsage): LlmUsage | undefined {
@@ -115,13 +129,17 @@ function toLlmUsage(usage: RawUsage): LlmUsage | undefined {
     return undefined;
   }
 
-  return {
+  const llmUsage: LlmUsage | undefined = {
     inputTokens: usage.prompt_tokens,
     outputTokens: usage.completion_tokens,
     neurons: usage.neurons
   };
+
+  return llmUsage;
 }
 
 function hasErrorCode(text: string, codes: string[]): boolean {
-  return codes.some((code) => new RegExp(`\\b${code}\\b`).test(text));
+  const hasCode = codes.some((code) => new RegExp(`\\b${code}\\b`).test(text));
+
+  return hasCode;
 }

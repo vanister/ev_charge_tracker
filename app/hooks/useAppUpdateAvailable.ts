@@ -30,5 +30,7 @@ export function useAppUpdateAvailable(dontToast = false) {
     });
   }, [needsUpdate, applyUpdate, showToast, dontToast]);
 
-  return { needsUpdate, applyUpdate };
+  const appUpdateAvailable = { needsUpdate, applyUpdate };
+
+  return appUpdateAvailable;
 }

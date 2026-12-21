@@ -1,4 +1,9 @@
-import type { ChargingSessionRecord, VehicleRecord, LocationRecord, SettingsRecord } from '../data/data-types';
+import type {
+  ChargingSessionRecord,
+  VehicleRecord,
+  LocationRecord,
+  SettingsRecord
+} from '../data/data-types';
 import { getVehicleDisplayName } from './sessionHelpers';
 import type { SessionWithMetadata } from './sessionHelpers';
 import type { SessionStats, LocationStat } from '../pages/dashboard/dashboard-types';
@@ -27,7 +32,7 @@ export function computeStats(
   );
   const avgMiPerKwh = totalKwh > 0 ? totalMiles / totalKwh : 0;
 
-  return {
+  const stats: SessionStats = {
     totalKwh,
     totalCostCents,
     avgRatePerKwh,
@@ -37,6 +42,8 @@ export function computeStats(
     milesIncludeEstimates,
     byLocation
   };
+
+  return stats;
 }
 
 function aggregateByLocation(
@@ -69,7 +76,9 @@ function aggregateByLocation(
     return acc;
   }, new Map());
 
-  return Array.from(grouped.values());
+  const byLocation = Array.from(grouped.values());
+
+  return byLocation;
 }
 
 function computeMilesTotals(
@@ -95,10 +104,12 @@ function computeMilesTotals(
       : measured[i]
   );
 
-  return {
+  const milesTotals: { totalMiles: number; milesIncludeEstimates: boolean } = {
     totalMiles: contributions.reduce((sum, c) => sum + c.miles, 0),
     milesIncludeEstimates: contributions.some((c) => c.estimated)
   };
+
+  return milesTotals;
 }
 
 function attributeMiles(
@@ -122,7 +133,9 @@ function attributeMiles(
     return { miles: session.odometer - priorOdometer, estimated: false };
   }
 
-  return estimateMiles(session, vehicleMap, defaultMiPerKwh);
+  const contribution = estimateMiles(session, vehicleMap, defaultMiPerKwh);
+
+  return contribution;
 }
 
 function estimateMiles(
@@ -131,10 +144,12 @@ function estimateMiles(
   defaultMiPerKwh: number | undefined
 ): MilesContribution {
   const vehicle = vehicleMap.get(session.vehicleId) ?? null;
-  return {
+  const contribution: MilesContribution = {
     miles: session.energyKwh * getMiPerKwh(vehicle, defaultMiPerKwh),
     estimated: true
   };
+
+  return contribution;
 }
 
 function findBackwardsVehicleIds(
@@ -155,7 +170,9 @@ function findBackwardsVehicleIds(
   const ids = Array.from(odometerMilesByVehicle.entries())
     .filter(([, miles]) => miles < 0)
     .map(([vehicleId]) => vehicleId);
-  return new Set(ids);
+  const backwardsVehicleIds = new Set(ids);
+
+  return backwardsVehicleIds;
 }
 
 // Maps each session id to the most recent prior odometer reading for the same vehicle,
@@ -166,7 +183,9 @@ function buildPriorOdometerMap(
   const entries = Array.from(groupByVehicle(allSessions).values()).flatMap((list) =>
     collectPriorOdometerEntries(sortByChargedAt(list))
   );
-  return new Map(entries);
+  const priorOdometerMap = new Map(entries);
+
+  return priorOdometerMap;
 }
 
 function collectPriorOdometerEntries(
@@ -191,7 +210,9 @@ function collectPriorOdometerEntries(
       ...entries,
       [session.id, lastOdometer]
     ];
-    return { lastOdometer: nextLastOdometer, entries: nextEntries };
+    const next = { lastOdometer: nextLastOdometer, entries: nextEntries };
+
+    return next;
   }, seed);
 
   return result.entries;
@@ -204,7 +225,9 @@ function buildAbsorbedSessionIds(
   const ids = Array.from(groupByVehicle(filtered).values()).flatMap((list) =>
     findAbsorbedIds(sortByChargedAt(list), priorOdometerById)
   );
-  return new Set(ids);
+  const absorbedSessionIds = new Set(ids);
+
+  return absorbedSessionIds;
 }
 
 function findAbsorbedIds(
@@ -222,7 +245,9 @@ function findAbsorbedIds(
     const nextHasFutureOdo = hasFutureOdo || sessionHasOdometer;
     const nextIds = isAbsorbed ? [session.id, ...ids] : ids;
 
-    return { hasFutureOdo: nextHasFutureOdo, ids: nextIds };
+    const next = { hasFutureOdo: nextHasFutureOdo, ids: nextIds };
+
+    return next;
   }, seed);
 
   return result.ids;
@@ -264,13 +289,15 @@ export function buildRecentSessions(
       const vehicle = vehicleMap.get(session.vehicleId)!;
       const location = locationMap.get(session.locationId)!;
 
-      return {
+      const recentSession = {
         session,
         vehicleName: getVehicleDisplayName(vehicle),
         locationName: location.name,
         locationIcon: location.icon,
         locationColor: location.color
       };
+
+      return recentSession;
     });
 
   return recentSessions;

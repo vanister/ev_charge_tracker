@@ -9,7 +9,12 @@ export type TabHighlight = {
 
 export function useTabHighlight(activeIndex: number) {
   const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const [highlight, setHighlight] = useState<TabHighlight>({ left: 0, top: 0, width: 0, height: 0 });
+  const [highlight, setHighlight] = useState<TabHighlight>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0
+  });
 
   useLayoutEffect(() => {
     const measureActiveTab = () => {
@@ -32,5 +37,7 @@ export function useTabHighlight(activeIndex: number) {
     return () => window.removeEventListener('resize', measureActiveTab);
   }, [activeIndex]);
 
-  return { tabRefs, highlight };
+  const tabHighlight = { tabRefs, highlight };
+
+  return tabHighlight;
 }

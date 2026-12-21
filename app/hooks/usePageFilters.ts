@@ -66,5 +66,7 @@ export function usePageFilters(config: PageFilterConfig) {
     [setFilter]
   );
 
-  return { filter: resolved.filter, setFilter, clearFilters };
+  const pageFilters = { filter: resolved.filter, setFilter, clearFilters };
+
+  return pageFilters;
 }

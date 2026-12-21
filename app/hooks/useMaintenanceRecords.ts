@@ -15,13 +15,21 @@ export function useMaintenanceRecords() {
     async (vehicleId?: string): Promise<Result<MaintenanceRecord[]>> => {
       try {
         const results = vehicleId
-          ? await db.maintenanceRecords.where('vehicleId').equals(vehicleId).reverse().sortBy('servicedAt')
+          ? await db.maintenanceRecords
+              .where('vehicleId')
+              .equals(vehicleId)
+              .reverse()
+              .sortBy('servicedAt')
           : await db.maintenanceRecords.orderBy('servicedAt').reverse().toArray();
 
-        return success(results);
+        const result = success(results);
+
+        return result;
       } catch (err) {
         console.error('Failed to get maintenance record list:', err);
-        return failure('Failed to load maintenance records');
+        const result = failure('Failed to load maintenance records');
+
+        return result;
       }
     },
     [db]
@@ -31,10 +39,14 @@ export function useMaintenanceRecords() {
     async (id: string): Promise<Result<MaintenanceRecord | undefined>> => {
       try {
         const record = await db.maintenanceRecords.get(id);
-        return success(record);
+        const result = success(record);
+
+        return result;
       } catch (err) {
         console.error('Failed to get maintenance record:', err);
-        return failure('Failed to load maintenance record');
+        const result = failure('Failed to load maintenance record');
+
+        return result;
       }
     },
     [db]
@@ -50,10 +62,14 @@ export function useMaintenanceRecords() {
 
       try {
         await db.maintenanceRecords.add(record);
-        return success(record);
+        const result = success(record);
+
+        return result;
       } catch (err) {
         console.error('Failed to create maintenance record:', err);
-        return failure('Failed to create maintenance record');
+        const result = failure('Failed to create maintenance record');
+
+        return result;
       }
     },
     [db]
@@ -70,10 +86,14 @@ export function useMaintenanceRecords() {
 
         const updated: MaintenanceRecord = { ...existing, ...input };
         await db.maintenanceRecords.put(updated);
-        return success(updated);
+        const result = success(updated);
+
+        return result;
       } catch (err) {
         console.error('Failed to update maintenance record:', err);
-        return failure('Failed to update maintenance record');
+        const result = failure('Failed to update maintenance record');
+
+        return result;
       }
     },
     [db]
@@ -83,20 +103,26 @@ export function useMaintenanceRecords() {
     async (id: string): Promise<Result<void>> => {
       try {
         await db.maintenanceRecords.delete(id);
-        return success();
+        const result = success();
+
+        return result;
       } catch (err) {
         console.error('Failed to delete maintenance record:', err);
-        return failure('Failed to delete maintenance record');
+        const result = failure('Failed to delete maintenance record');
+
+        return result;
       }
     },
     [db]
   );
 
-  return {
+  const maintenanceRecordsApi = {
     getMaintenanceRecordList,
     getMaintenanceRecord,
     createMaintenanceRecord,
     updateMaintenanceRecord,
     deleteMaintenanceRecord
   };
+
+  return maintenanceRecordsApi;
 }

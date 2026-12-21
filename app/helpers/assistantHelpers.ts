@@ -37,12 +37,16 @@ export function createMessage(
   text: string,
   extras: Partial<Omit<AssistantMessage, 'id' | 'role' | 'text'>> = {}
 ): AssistantMessage {
-  return { id: generateId(), role, text, ...extras };
+  const message: AssistantMessage = { id: generateId(), role, text, ...extras };
+
+  return message;
 }
 
 // The Worker rejects oversize fields, and stored names and notes have no length cap
 export function clampText(text: string, max: number): string {
-  return text.slice(0, max);
+  const clamped = text.slice(0, max);
+
+  return clamped;
 }
 
 export function buildAssistantRequest(
@@ -50,13 +54,15 @@ export function buildAssistantRequest(
   history: Turn[],
   context: SessionContext
 ): SessionsRequest {
-  return { area: 'sessions', message, history, context };
+  const assistantRequest: SessionsRequest = { area: 'sessions', message, history, context };
+
+  return assistantRequest;
 }
 
 // Only user messages that got an assistant reply are kept, so each user turn is followed by the
 // assistant's reply and any note on what the user did with its card
 export function toHistory(messages: AssistantMessage[]): Turn[] {
-  return messages
+  const history = messages
     .slice(1)
     .map((reply, index) => [messages[index], reply] as const)
     .filter(([message, reply]) => message.role === 'user' && reply.role === 'assistant')
@@ -66,10 +72,17 @@ export function toHistory(messages: AssistantMessage[]): Turn[] {
       { role: 'assistant', reply: toReplayedReply(reply) },
       ...toOutcomeNotes(reply)
     ]);
+
+  return history;
 }
 
 export function createFailedReply(): AssistantReply {
-  return { ...NO_REPLY, message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE) };
+  const failedReply: AssistantReply = {
+    ...NO_REPLY,
+    message: createMessage('notice', ASSISTANT_DEFAULT_ERROR_NOTICE)
+  };
+
+  return failedReply;
 }
 
 // Turns a round trip into what the panel shows
@@ -116,7 +129,9 @@ export function toAssistantReply(
     ? [reply.text, resolved.card.callout].filter(Boolean).join(' ')
     : resolved.text;
 
-  return { ...NO_REPLY, message: { ...resolved, text, reply } };
+  const assistantReply: AssistantReply = { ...NO_REPLY, message: { ...resolved, text, reply } };
+
+  return assistantReply;
 }
 
 // The model's own JSON is replayed as it wrote it, so it sees its replies in the shape it must
@@ -138,7 +153,9 @@ function toOutcomeNotes(message: AssistantMessage): Turn[] {
   const outcome = describeOutcome(message.card, message.cardState ?? 'pending');
   const note = clampText(outcome, MAX_MESSAGE_CHARS - 2);
 
-  return [{ role: 'user', text: `[${note}]` }];
+  const outcomeNotes: Turn[] = [{ role: 'user', text: `[${note}]` }];
+
+  return outcomeNotes;
 }
 
 // Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them

@@ -1,3 +1,5 @@
 export function generateId(generator: Crypto = crypto): string {
-  return generator.randomUUID();
+  const id = generator.randomUUID();
+
+  return id;
 }

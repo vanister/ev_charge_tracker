@@ -7,7 +7,10 @@ import {
 import type { ChargingSessionRecord, VehicleRecord, SettingsRecord } from '../data/data-types';
 import type { GasComparisonStats } from '../pages/dashboard/dashboard-types';
 
-export function getMiPerKwh(vehicle: VehicleRecord | null | undefined, defaultMiPerKwh?: number): number {
+export function getMiPerKwh(
+  vehicle: VehicleRecord | null | undefined,
+  defaultMiPerKwh?: number
+): number {
   if (!!vehicle?.range && !!vehicle?.batteryCapacity) {
     return vehicle.range / vehicle.batteryCapacity;
   }
@@ -30,7 +33,9 @@ export function calcGasCostCents(
   }
 
   const miles = totalKwh * miPerKwh;
-  return Math.round((miles / comparisonMpg) * gasPriceCents);
+  const gasCostCents = Math.round((miles / comparisonMpg) * gasPriceCents);
+
+  return gasCostCents;
 }
 
 export function computeGasComparison(
@@ -52,18 +57,29 @@ export function computeGasComparison(
   let gasPriceTotalCents = 0;
 
   for (const session of sessions) {
-    const sessionGasPriceCents = session.gasPriceCents ?? settingsGasPriceCents ?? DEFAULT_GAS_PRICE_CENTS;
-    gasCostCents += calcGasCostCents(session.energyKwh, miPerKwh, sessionGasPriceCents, comparisonMpg);
+    const sessionGasPriceCents =
+      session.gasPriceCents ?? settingsGasPriceCents ?? DEFAULT_GAS_PRICE_CENTS;
+    gasCostCents += calcGasCostCents(
+      session.energyKwh,
+      miPerKwh,
+      sessionGasPriceCents,
+      comparisonMpg
+    );
     totalCostCents += session.costCents;
     gasPriceTotalCents += sessionGasPriceCents;
   }
 
   const savingsCents = gasCostCents - totalCostCents;
-  const avgGasPriceCents = sessions.length > 0 ? Math.round(gasPriceTotalCents / sessions.length) : 0;
+  const avgGasPriceCents =
+    sessions.length > 0 ? Math.round(gasPriceTotalCents / sessions.length) : 0;
   const threshold = settings.gasSavingsThreshold ?? DEFAULT_GAS_SAVINGS_THRESHOLD;
-  const isGasMateriallyCheaper = computeIsGasMateriallyCheaper(gasCostCents, savingsCents, threshold);
+  const isGasMateriallyCheaper = computeIsGasMateriallyCheaper(
+    gasCostCents,
+    savingsCents,
+    threshold
+  );
 
-  return {
+  const gasComparison: GasComparisonStats | null = {
     miPerKwh,
     mpge,
     comparisonMpg,
@@ -72,6 +88,8 @@ export function computeGasComparison(
     avgGasPriceCents,
     isGasMateriallyCheaper
   };
+
+  return gasComparison;
 }
 
 // Returns true only when gas would have been more than the threshold fraction

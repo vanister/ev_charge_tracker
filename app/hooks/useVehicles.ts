@@ -16,10 +16,14 @@ export function useVehicles() {
     async (id: string): Promise<Result<VehicleRecord | undefined>> => {
       try {
         const vehicle = await db.vehicles.get(id);
-        return success(vehicle);
+        const result = success(vehicle);
+
+        return result;
       } catch (err) {
         console.error('Failed to get vehicle:', err);
-        return failure('Failed to load vehicle');
+        const result = failure('Failed to load vehicle');
+
+        return result;
       }
     },
     [db]
@@ -37,10 +41,14 @@ export function useVehicles() {
 
       try {
         await db.vehicles.add(vehicle);
-        return success(vehicle);
+        const result = success(vehicle);
+
+        return result;
       } catch (err) {
         console.error('Failed to create vehicle:', err);
-        return failure('Failed to create vehicle');
+        const result = failure('Failed to create vehicle');
+
+        return result;
       }
     },
     [db]
@@ -58,10 +66,14 @@ export function useVehicles() {
         const updated: VehicleRecord = { ...existing, ...input, icon: '🚗' };
 
         await db.vehicles.put(updated);
-        return success(updated);
+        const result = success(updated);
+
+        return result;
       } catch (err) {
         console.error('Failed to update vehicle:', err);
-        return failure('Failed to update vehicle');
+        const result = failure('Failed to update vehicle');
+
+        return result;
       }
     },
     [db]
@@ -82,19 +94,25 @@ export function useVehicles() {
           return failure(result.error);
         }
 
-        return success();
+        const outcome = success();
+
+        return outcome;
       } catch (err) {
         console.error('Failed to delete vehicle:', err);
-        return failure('Failed to delete vehicle');
+        const outcome = failure('Failed to delete vehicle');
+
+        return outcome;
       }
     },
     [db, updateVehicle]
   );
 
-  return {
+  const vehiclesApi = {
     getVehicle,
     createVehicle,
     updateVehicle,
     deleteVehicle
   };
+
+  return vehiclesApi;
 }

@@ -64,7 +64,9 @@ export function AssistantProvider(props: AssistantProviderProps) {
       // An unexpected throw still ends the send with a notice, so the input never stays locked
       const reply = await requestReply(message, history).catch((error) => {
         console.error('Assistant send failed:', error);
-        return createFailedReply();
+        const failedReply = createFailedReply();
+
+        return failedReply;
       });
 
       if (conversation !== conversationRef.current[area]) {

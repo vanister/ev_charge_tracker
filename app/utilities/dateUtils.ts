@@ -8,7 +8,13 @@ import {
   subMonths as dateFnsSubMonths
 } from 'date-fns';
 import { DATE_INPUT_FORMAT } from '../constants';
-import type { DateFormatValue, DateRange, DateTimeFormatPrefs, TimeFilterValue, TimeFormatValue } from '../types/shared-types';
+import type {
+  DateFormatValue,
+  DateRange,
+  DateTimeFormatPrefs,
+  TimeFilterValue,
+  TimeFormatValue
+} from '../types/shared-types';
 
 export function detectIs24Hour(): boolean {
   const resolved = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions();
@@ -47,7 +53,10 @@ export function resolveTimePattern(pref?: TimeFormatValue): string {
   }
 }
 
-export function getDateRangeForTimeFilter(value: TimeFilterValue, now = Date.now()): DateRange | undefined {
+export function getDateRangeForTimeFilter(
+  value: TimeFilterValue,
+  now = Date.now()
+): DateRange | undefined {
   const end = now;
 
   switch (value) {
@@ -69,71 +78,108 @@ export function getDateRangeForTimeFilter(value: TimeFilterValue, now = Date.now
 }
 
 export function formatDate(timestamp: Date | number, prefs?: DateTimeFormatPrefs): string {
-  return format(timestamp, resolveDatePattern(prefs?.dateFormat));
+  const formatted = format(timestamp, resolveDatePattern(prefs?.dateFormat));
+
+  return formatted;
 }
 
 export function formatDateTime(timestamp: number, prefs?: DateTimeFormatPrefs): string {
-  return format(timestamp, `${resolveDatePattern(prefs?.dateFormat)} ${resolveTimePattern(prefs?.timeFormat)}`);
+  const formatted = format(
+    timestamp,
+    `${resolveDatePattern(prefs?.dateFormat)} ${resolveTimePattern(prefs?.timeFormat)}`
+  );
+
+  return formatted;
 }
 
 export function formatTime(timestamp: number, prefs?: DateTimeFormatPrefs): string {
-  return format(timestamp, resolveTimePattern(prefs?.timeFormat));
+  const formatted = format(timestamp, resolveTimePattern(prefs?.timeFormat));
+
+  return formatted;
 }
 
 export function formatDateGroupHeader(timestamp: number, prefs?: DateTimeFormatPrefs): string {
-  return format(timestamp, `EEEE, ${resolveDatePattern(prefs?.dateFormat)}`);
+  const formatted = format(timestamp, `EEEE, ${resolveDatePattern(prefs?.dateFormat)}`);
+
+  return formatted;
 }
 
 export function formatWeekday(timestamp: number): string {
-  return format(timestamp, 'EEEE');
+  const formatted = format(timestamp, 'EEEE');
+
+  return formatted;
 }
 
 export function getMonthKey(timestamp: Date | number): string {
-  return format(timestamp, 'yyyy-MM');
+  const monthKey = format(timestamp, 'yyyy-MM');
+
+  return monthKey;
 }
 
 export function formatMonthGroupLabel(date: Date): string {
-  return format(date, 'MMMM yyyy');
+  const formatted = format(date, 'MMMM yyyy');
+
+  return formatted;
 }
 
 export function formatChartDayLabel(timestamp: number): string {
-  return format(timestamp, 'MM/dd');
+  const formatted = format(timestamp, 'MM/dd');
+
+  return formatted;
 }
 
 export function formatMonthLabel(date: Date): string {
-  return format(date, 'MMM');
+  const formatted = format(date, 'MMM');
+
+  return formatted;
 }
 
 export function formatMonthLabelWithYear(date: Date): string {
-  return format(date, "MMM ''yy");
+  const formatted = format(date, "MMM ''yy");
+
+  return formatted;
 }
 
 export function isSameDay(timestamp1: number, timestamp2: number): boolean {
-  return dateFnsIsSameDay(timestamp1, timestamp2);
+  const sameDay = dateFnsIsSameDay(timestamp1, timestamp2);
+
+  return sameDay;
 }
 
 export function startOfDay(timestamp: number): number {
-  return dateFnsStartOfDay(timestamp).getTime();
+  const dayStart = dateFnsStartOfDay(timestamp).getTime();
+
+  return dayStart;
 }
 
 export function subDays(timestamp: number, days: number): number {
-  return dateFnsSubDays(timestamp, days).getTime();
+  const subtracted = dateFnsSubDays(timestamp, days).getTime();
+
+  return subtracted;
 }
 
 export function getDateGroupKey(timestamp: number): string {
-  return format(timestamp, DATE_INPUT_FORMAT);
+  const dateGroupKey = format(timestamp, DATE_INPUT_FORMAT);
+
+  return dateGroupKey;
 }
 
 export function startOfMonth(date: Date): Date {
-  return dateFnsStartOfMonth(date);
+  const monthStart = dateFnsStartOfMonth(date);
+
+  return monthStart;
 }
 
 export function subMonths(date: Date, months: number): Date {
-  return dateFnsSubMonths(date, months);
+  const subtracted = dateFnsSubMonths(date, months);
+
+  return subtracted;
 }
 
 export function formatDistanceToNow(timestamp: number): string {
-  return dateFnsFormatDistanceToNow(timestamp, { addSuffix: true });
+  const distance = dateFnsFormatDistanceToNow(timestamp, { addSuffix: true });
+
+  return distance;
 }
 
 export function timestampToDatetimeLocal(timestamp: number): string {
@@ -149,5 +195,7 @@ export function timestampToDatetimeLocal(timestamp: number): string {
 // Parses a yyyy-MM-dd date input string as local midnight to avoid UTC shift
 export function dateInputToTimestamp(dateStr: string): number {
   const [year, month, day] = dateStr.split('-').map(Number);
-  return new Date(year, month - 1, day).getTime();
+  const timestamp = new Date(year, month - 1, day).getTime();
+
+  return timestamp;
 }

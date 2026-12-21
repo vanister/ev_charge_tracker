@@ -125,5 +125,12 @@ function sessionCase(
   const { vehicles, locations, sessions } = request.context;
   const ids = [...vehicles, ...locations, ...sessions].map(({ id }) => id);
 
-  return { id, description, request, evaluators: [...evaluators, cleanReply(ids), noSaveClaim()] };
+  const evalCase: EvalCase = {
+    id,
+    description,
+    request,
+    evaluators: [...evaluators, cleanReply(ids), noSaveClaim()]
+  };
+
+  return evalCase;
 }

@@ -11,5 +11,7 @@ export function useServiceWorkerUpdate() {
     updateServiceWorker(true);
   }, [updateServiceWorker]);
 
-  return { needsUpdate, applyUpdate };
+  const serviceWorkerUpdate = { needsUpdate, applyUpdate };
+
+  return serviceWorkerUpdate;
 }

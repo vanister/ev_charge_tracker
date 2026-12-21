@@ -35,7 +35,9 @@ export async function handleAssistantRequest(
 
   logRequest(handled, deps.config.model);
 
-  return Response.json(handled.response, { headers: RESPONSE_HEADERS });
+  const response = Response.json(handled.response, { headers: RESPONSE_HEADERS });
+
+  return response;
 }
 
 async function handleRequest(request: Request, env: Env, deps: AssistantDeps): Promise<Handled> {
@@ -56,7 +58,9 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
   const { area, promptVersion, response } = await runAssistant(parsed.data, deps);
 
   // Only the logged fields are kept, so usage can never reach the log
-  return { area, promptVersion, response };
+  const handled: Handled = { area, promptVersion, response };
+
+  return handled;
 }
 
 // Only the outcome and versions are logged, never message text, history, context, reply fields
@@ -107,5 +111,7 @@ async function readBodyWithLimit(request: Request, maxBytes: number): Promise<Re
     chunks.push(value);
   }
 
-  return success(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  const body = success(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+
+  return body;
 }

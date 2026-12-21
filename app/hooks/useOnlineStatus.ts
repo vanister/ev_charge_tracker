@@ -19,5 +19,7 @@ export function useOnlineStatus(): OnlineStatus {
     };
   }, []);
 
-  return { isOnline };
+  const onlineStatus: OnlineStatus = { isOnline };
+
+  return onlineStatus;
 }

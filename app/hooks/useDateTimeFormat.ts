@@ -45,5 +45,7 @@ export function useDateTimeFormat() {
     [updateSettings]
   );
 
-  return { prefs, updateDateFormat, updateTimeFormat };
+  const dateTimeFormat = { prefs, updateDateFormat, updateTimeFormat };
+
+  return dateTimeFormat;
 }

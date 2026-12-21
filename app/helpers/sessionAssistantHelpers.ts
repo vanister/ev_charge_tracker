@@ -40,7 +40,9 @@ const CALLOUT_FIELDS: [SessionField, string][] = [
 ];
 
 export function toShortId(id: string): ShortId {
-  return id.slice(0, SHORT_ID_LENGTH);
+  const shortId = id.slice(0, SHORT_ID_LENGTH);
+
+  return shortId;
 }
 
 export function buildSessionContext(
@@ -51,7 +53,7 @@ export function buildSessionContext(
   const defaultVehicle = preferOrOnly(data.vehicles, data.preferences.lastVehicleId);
   const defaultLocation = preferOrOnly(data.locations, data.preferences.lastLocationId);
 
-  return {
+  const sessionContext: SessionContext = {
     now: timestampToDatetimeLocal(now),
     dayOfWeek: formatWeekday(now),
     timeZone,
@@ -71,6 +73,8 @@ export function buildSessionContext(
     sessions: data.sessions.slice(0, MAX_CONTEXT_SESSIONS).map(toContextSession),
     hasMoreSessions: hasMoreSessions(data)
   };
+
+  return sessionContext;
 }
 
 // An add fills gaps from preferences and defaults, an update keeps the stored value for any field
@@ -152,7 +156,9 @@ export function resolveProposal(
         gasPriceCents: args.gasPricePerGallon == null
       };
 
-  return toCardMessage(existing?.id, session, defaulted, data);
+  const cardMessage = toCardMessage(existing?.id, session, defaulted, data);
+
+  return cardMessage;
 }
 
 function toCardMessage(
@@ -202,10 +208,12 @@ function toCardMessage(
 
   const callout = describeDefaults(defaulted);
 
-  return createMessage('assistant', callout ?? APPROVAL_PROMPT, {
+  const cardMessage = createMessage('assistant', callout ?? APPROVAL_PROMPT, {
     card: { sessionId, session, rows: rows.filter((row) => !!row.value), callout },
     cardState: 'pending'
   });
+
+  return cardMessage;
 }
 
 // Built from what the resolver filled in, since the model cannot know it and guesses wrong when
@@ -234,11 +242,13 @@ function toGasPriceCents(
     return existing ? existing.gasPriceCents : data.defaultGasPriceCents;
   }
 
-  return Math.round(gasPricePerGallon * 100);
+  const cents = Math.round(gasPricePerGallon * 100);
+
+  return cents;
 }
 
 function toContextSession(session: ChargingSessionRecord): ContextSession {
-  return {
+  const contextSession: ContextSession = {
     id: toShortId(session.id),
     vehicleId: toShortId(session.vehicleId),
     locationId: toShortId(session.locationId),
@@ -248,6 +258,8 @@ function toContextSession(session: ChargingSessionRecord): ContextSession {
     dayOfWeek: formatWeekday(session.chargedAt),
     notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
   };
+
+  return contextSession;
 }
 
 function hasMoreSessions(data: AssistantData): boolean {
@@ -263,7 +275,9 @@ function findByShortId<T extends { id: string }>(records: T[], shortId: string):
     return undefined;
   }
 
-  return records.find((record) => record.id.toLowerCase().startsWith(wanted));
+  const match = records.find((record) => record.id.toLowerCase().startsWith(wanted));
+
+  return match;
 }
 
 function preferOrOnly<T extends VehicleRecord | LocationRecord>(
@@ -277,13 +291,18 @@ function preferOrOnly<T extends VehicleRecord | LocationRecord>(
 }
 
 function askWhich(label: string, names: string[]): AssistantMessage {
-  return names.length > 0
-    ? ask(`Which ${label}: ${names.join(', ')}?`)
-    : ask(`Add a ${label} in Settings first.`);
+  const question =
+    names.length > 0
+      ? ask(`Which ${label}: ${names.join(', ')}?`)
+      : ask(`Add a ${label} in Settings first.`);
+
+  return question;
 }
 
 function ask(text: string): AssistantMessage {
-  return createMessage('assistant', text);
+  const question = createMessage('assistant', text);
+
+  return question;
 }
 
 function parseLocalDateTime(text: string): number | undefined {

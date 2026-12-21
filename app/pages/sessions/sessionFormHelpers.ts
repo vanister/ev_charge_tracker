@@ -1,13 +1,19 @@
 import { timestampToDatetimeLocal } from '../../utilities/dateUtils';
 
 export function datetimeLocalToTimestamp(datetimeStr: string): number {
-  return new Date(datetimeStr).getTime();
+  const timestamp = new Date(datetimeStr).getTime();
+
+  return timestamp;
 }
 
 export function calculateCostCents(energyKwh: number, ratePerKwh: number): number {
-  return Math.round(energyKwh * ratePerKwh * 100);
+  const costCents = Math.round(energyKwh * ratePerKwh * 100);
+
+  return costCents;
 }
 
 export function getDefaultDateTime(): string {
-  return timestampToDatetimeLocal(Date.now());
+  const defaultDateTime = timestampToDatetimeLocal(Date.now());
+
+  return defaultDateTime;
 }

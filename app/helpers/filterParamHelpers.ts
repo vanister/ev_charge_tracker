@@ -10,7 +10,9 @@ export type ValidFilterIds = { vehicleIds: string[]; locationIds: string[] };
 export type ResolvedPageFilter = { filter: FilterParams; shouldSeedUrl: boolean };
 
 export function hasFilterParams(search: URLSearchParams, keys: FilterKey[]): boolean {
-  return keys.some((key) => search.has(key));
+  const hasParams = keys.some((key) => search.has(key));
+
+  return hasParams;
 }
 
 export function parseFilterParams(
@@ -23,11 +25,13 @@ export function parseFilterParams(
   const range = config.keys.includes('range') ? read('range') : undefined;
 
   // An unknown or inactive id or a bad range is dropped, so the page widens instead of failing
-  return {
+  const filterParams: FilterParams = {
     vehicleId: vehicleId && valid.vehicleIds.includes(vehicleId) ? vehicleId : undefined,
     locationId: locationId && valid.locationIds.includes(locationId) ? locationId : undefined,
     range: TIME_FILTER_OPTIONS.find((option) => option.value === range)?.value
   };
+
+  return filterParams;
 }
 
 export function resolvePageFilter(
@@ -54,30 +58,43 @@ export function resolvePageFilter(
   );
   const filter = withRange(parsed, config, config.defaultRange);
 
-  return { filter, shouldSeedUrl: Object.values(filter).some((value) => !!value) };
+  const pageFilter: ResolvedPageFilter = {
+    filter,
+    shouldSeedUrl: Object.values(filter).some((value) => !!value)
+  };
+
+  return pageFilter;
 }
 
 export function toFilterSearch(filter: FilterParams, keys: FilterKey[]): URLSearchParams {
   const entries = FILTER_KEY_ORDER.filter((key) => keys.includes(key)).flatMap((key) => {
     const value = filter[key];
 
-    return value ? [[key, value] as [string, string]] : [];
+    const entry = value ? [[key, value] as [string, string]] : [];
+
+    return entry;
   });
 
-  return new URLSearchParams(entries);
+  const filterSearch = new URLSearchParams(entries);
+
+  return filterSearch;
 }
 
 export function toPreferenceUpdate(
   filter: FilterParams,
   config: PageFilterConfig
 ): Partial<UserPreferences> {
-  return Object.fromEntries(
+  const preferenceUpdate = Object.fromEntries(
     config.keys.flatMap((key) => {
       const prefKey = config.prefKeys[key];
 
-      return prefKey ? [[prefKey, filter[key]]] : [];
+      const entry = prefKey ? [[prefKey, filter[key]]] : [];
+
+      return entry;
     })
   );
+
+  return preferenceUpdate;
 }
 
 function withRange(
@@ -89,5 +106,7 @@ function withRange(
     return filter;
   }
 
-  return { ...filter, range: filter.range ?? fallback };
+  const rangedFilter: FilterParams = { ...filter, range: filter.range ?? fallback };
+
+  return rangedFilter;
 }

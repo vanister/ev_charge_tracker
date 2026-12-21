@@ -16,5 +16,7 @@ export function useBackup() {
 
   const restoreBackup = useCallback((backup: BackupFile) => restoreBackupUtil(db, backup), [db]);
 
-  return { exportBackup, readBackupFile, restoreBackup };
+  const backup = { exportBackup, readBackupFile, restoreBackup };
+
+  return backup;
 }

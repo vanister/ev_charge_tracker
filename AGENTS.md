@@ -37,6 +37,8 @@
 - Write loops as functional pipelines
 - Favor immutability and determinism over pure performance
 - Use blank lines to separate the logical steps of a function; don't remove them to save space
+- End a function by returning a named `const`, not an inline object, array or call, so the value can be inspected before it returns, as in [runAssistant](./worker/assistant/runAssistant.ts)
+  - Early guard returns and one-line arrow callbacks such as `.map((s) => s.id)` are fine inline
 - Organize each file in this order: constants and static values, then public (exported) members, then private (non-exported) members
 
 ## Project Rules

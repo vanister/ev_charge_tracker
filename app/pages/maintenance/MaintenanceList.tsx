@@ -97,7 +97,10 @@ export function MaintenanceList() {
 
   const getRecordVehicleName = (record: MaintenanceRecord) => {
     const vehicle = vehicleMap.get(record.vehicleId);
-    return showVehicleNames && vehicle ? getVehicleDisplayName(vehicle) : undefined;
+    const recordVehicleName =
+      showVehicleNames && vehicle ? getVehicleDisplayName(vehicle) : undefined;
+
+    return recordVehicleName;
   };
 
   if (!state.isLoading && state.records.length === 0) {

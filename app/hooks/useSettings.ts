@@ -11,10 +11,14 @@ export function useSettings() {
   const getSettings = useCallback(async (): Promise<Result<SettingsRecord | undefined>> => {
     try {
       const settings = await db.settings.get(SETTINGS_KEY);
-      return success(settings);
+      const result = success(settings);
+
+      return result;
     } catch (err) {
       console.error('Failed to get settings:', err);
-      return failure('Failed to load settings');
+      const result = failure('Failed to load settings');
+
+      return result;
     }
   }, [db]);
 
@@ -29,10 +33,14 @@ export function useSettings() {
             Object.assign(settings, updates);
           });
 
-        return success(true);
+        const result = success(true);
+
+        return result;
       } catch (err) {
         console.error('Failed to update settings:', err);
-        return failure('Failed to update settings');
+        const result = failure('Failed to update settings');
+
+        return result;
       }
     },
     [db]
@@ -44,9 +52,11 @@ export function useSettings() {
     await updateSettings({ onboardingComplete: true, backupReminderDismissedAt: Date.now() });
   }, [updateSettings]);
 
-  return {
+  const settingsApi = {
     getSettings,
     updateSettings,
     completeOnboarding
   };
+
+  return settingsApi;
 }

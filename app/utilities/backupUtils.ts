@@ -11,7 +11,11 @@ import type {
 import type { BackupFile } from '../pages/settings/settings-types';
 import { BACKUP_FILE_VERSION } from '../data/constants';
 import { BackupFileSchema } from '../data/backup-schema';
-import { BACKUP_REMINDER_INTERVAL_MS, DEFAULT_GAS_PRICE_CENTS, type BackupReminderInterval } from '../constants';
+import {
+  BACKUP_REMINDER_INTERVAL_MS,
+  DEFAULT_GAS_PRICE_CENTS,
+  type BackupReminderInterval
+} from '../constants';
 
 export async function exportBackup(db: EvChargTrackerDb): Promise<Result<BackupFile>> {
   try {
@@ -23,7 +27,7 @@ export async function exportBackup(db: EvChargTrackerDb): Promise<Result<BackupF
       db.maintenanceRecords.toArray()
     ]);
 
-    return success({
+    const result = success({
       dbVersion: db.verno,
       fileVersion: BACKUP_FILE_VERSION,
       timestamp: Date.now(),
@@ -35,14 +39,18 @@ export async function exportBackup(db: EvChargTrackerDb): Promise<Result<BackupF
         { store: 'maintenanceRecords' as const, records: maintenanceRecords }
       ]
     });
+
+    return result;
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to export backup data.';
-    return failure(msg);
+    const result = failure(msg);
+
+    return result;
   }
 }
 
 export function readBackupFile(file: File): Promise<Result<BackupFile>> {
-  return new Promise((resolve) => {
+  const readPromise = new Promise<Result<BackupFile>>((resolve) => {
     const reader = new FileReader();
 
     reader.onload = (event) => {
@@ -57,9 +65,14 @@ export function readBackupFile(file: File): Promise<Result<BackupFile>> {
     reader.onerror = () => resolve(failure('Failed to read the backup file.'));
     reader.readAsText(file);
   });
+
+  return readPromise;
 }
 
-export async function restoreBackup(db: EvChargTrackerDb, backup: BackupFile): Promise<Result<void>> {
+export async function restoreBackup(
+  db: EvChargTrackerDb,
+  backup: BackupFile
+): Promise<Result<void>> {
   if (backup.dbVersion > db.verno) {
     return failure(
       `Backup was created with a newer version of the app (v${backup.dbVersion}) and cannot be restored here (v${db.verno}). Please update the app first.`
@@ -73,7 +86,9 @@ export async function restoreBackup(db: EvChargTrackerDb, backup: BackupFile): P
 
   // Use the backup's own configured gas price for backfilling sessions that predate
   // per-session gas price tracking (e.g. a v4 backup restored onto a v5 DB).
-  const backupSettings = getRecords<SettingsRecord>('settings').find((s) => s.key === 'app-settings');
+  const backupSettings = getRecords<SettingsRecord>('settings').find(
+    (s) => s.key === 'app-settings'
+  );
   const fallbackGasPriceCents = backupSettings?.gasPriceCents ?? DEFAULT_GAS_PRICE_CENTS;
 
   const sessions = getRecords<ChargingSessionRecord>('sessions').map((s) =>
@@ -101,10 +116,14 @@ export async function restoreBackup(db: EvChargTrackerDb, backup: BackupFile): P
       ]);
     });
 
-    return success();
+    const result = success();
+
+    return result;
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to restore backup data.';
-    return failure(msg);
+    const result = failure(msg);
+
+    return result;
   }
 }
 
@@ -137,5 +156,7 @@ function validateBackup(parsed: unknown): Result<BackupFile> {
     return failure(`Invalid backup file at "${field}": ${firstIssue.message}`);
   }
 
-  return success(result.data as BackupFile);
+  const validated = success(result.data as BackupFile);
+
+  return validated;
 }

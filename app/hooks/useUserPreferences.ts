@@ -18,5 +18,7 @@ export function useUserPreferences(storage: Storage = localStorage) {
     setPreferences({ ...DEFAULT_PREFERENCES });
   }, [storage]);
 
-  return { preferences, updatePreferences, resetPreferences };
+  const userPreferences = { preferences, updatePreferences, resetPreferences };
+
+  return userPreferences;
 }

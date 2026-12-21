@@ -15,10 +15,14 @@ export function useSessions() {
     async (id: string): Promise<Result<ChargingSessionRecord | undefined>> => {
       try {
         const session = await db.sessions.get(id);
-        return success(session);
+        const result = success(session);
+
+        return result;
       } catch (err) {
         console.error('Failed to get session:', err);
-        return failure('Failed to load session');
+        const result = failure('Failed to load session');
+
+        return result;
       }
     },
     [db]
@@ -36,10 +40,14 @@ export function useSessions() {
 
       try {
         await db.sessions.add(session);
-        return success(session);
+        const result = success(session);
+
+        return result;
       } catch (err) {
         console.error('Failed to create session:', err);
-        return failure('Failed to create session');
+        const result = failure('Failed to create session');
+
+        return result;
       }
     },
     [db]
@@ -68,10 +76,14 @@ export function useSessions() {
         };
 
         await db.sessions.put(updated);
-        return success(updated);
+        const result = success(updated);
+
+        return result;
       } catch (err) {
         console.error('Failed to update session:', err);
-        return failure('Failed to update session');
+        const result = failure('Failed to update session');
+
+        return result;
       }
     },
     [db]
@@ -81,19 +93,25 @@ export function useSessions() {
     async (id: string): Promise<Result<void>> => {
       try {
         await db.sessions.delete(id);
-        return success();
+        const result = success();
+
+        return result;
       } catch (err) {
         console.error('Failed to delete session:', err);
-        return failure('Failed to delete session');
+        const result = failure('Failed to delete session');
+
+        return result;
       }
     },
     [db]
   );
 
-  return {
+  const sessionsApi = {
     getSession,
     createSession,
     updateSession,
     deleteSession
   };
+
+  return sessionsApi;
 }
