@@ -29,7 +29,7 @@ flowchart LR
 | `EVAL_FORCE`   | off     | `1` runs a suite whose estimate is over the cap                          |
 | `EVAL_VERBOSE` | off     | `1` shows each failing case's conversation and what the model sent back  |
 
-The assistant config comes from the Worker's vars through `getPlatformProxy`, so `ASSISTANT_STRUCTURED_OUTPUT=false` in `.dev.vars` runs the evals without `response_format`.
+The assistant config comes from the Worker's vars through `getPlatformProxy`, so a var set in `.dev.vars` applies to the evals too.
 
 Before calling the model, each suite prints its cases and a worst-case neuron estimate: each case's built prompt at 4 characters per token, plus `maxOutputTokens` of output, at Gemma 4 26B rates. A suite over **1,000 neurons** is refused unless forced. Real runs cost about half the estimate (about 10 neurons per call), since Workers AI reports the actual neurons. The process exits 1 when a run can't finish (over budget, no cases matched, quota ran out, Wrangler failed); low scores never fail it.
 
@@ -60,13 +60,13 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 - **Case:** add an entry to the suite's cases file, such as `evals/sessions/sessionCases.ts`. Build the request with the suite's fixtures, never by hand, so it matches what the app sends.
 - **Suite:** add `evals/<area>/` with fixtures and a cases file, and one entry in `evals/suites.ts`.
-- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30). `buildRequest` is a returning user, with the vehicle and Home as last used, so the context has both defaults; `buildFirstUseRequest` has nothing last used, so only the single vehicle has a default. Requests, and card history from `withCard`, are built with the app's own helpers. `withCard` parses its reply with `sessionResponseSchema` like the Worker does, so history replays a proposal's fields in the schema's order as the app does; a case's own field order would make the model copy an order structured output can't finish. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
+- **Sessions fixtures** (`evals/sessions/sessionFixtures.ts`) start from the app's defaults (1 vehicle, the 4 `DEFAULT_LOCATIONS` found by name, 5 sessions) with fixed ids and a fixed `NOW` (Sat 2026-11-28 09:30). `buildRequest` is a returning user, with the vehicle and Home as last used, so the context has both defaults; `buildFirstUseRequest` has nothing last used, so only the single vehicle has a default. Requests, and card history from `withCard`, are built with the app's own helpers. `withCard` parses its reply with `sessionResponseSchema` like the Worker does, so history replays a proposal's fields in the schema's order as the app does. `evals/evalTimeZone.ts` pins the process to `America/Los_Angeles` on import, so the context and the expected dates always agree.
 
 ## Suites
 
 | Suite      | Cases | What it covers                                                                                                                                                          |
 | ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions` | 9     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a first use with no location default, a question when energy is missing |
+| `sessions` | 10    | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, changing a session the user just approved, a first use with no location default, a question when energy is missing |
 
 ## The core stays wrappable
 

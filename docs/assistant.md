@@ -84,7 +84,7 @@ Why v1 differs from the original plan, and what smoke testing taught.
 | Transport | One request, one JSON response | Replies are short; streaming added parsing and failure modes for little gain |
 | Edits | Updates use the same approval card as adds | One flow, no race with an open form |
 | Read tools | None; context carries up to 30 sessions in view | One round trip per message |
-| Reply shape | One typed JSON object per reply (`answer`, `question` or `proposal`), sent as `response_format` | The app routes by type and evals check intent; a proposal can't be written as text instead of called |
+| Reply shape | One `respond` tool call per reply, its args a typed object (`answer`, `question` or `proposal`) | The app routes by type and evals check intent; Gemma can't call tools while `response_format` is set |
 | Record references | First 5 characters of each id | No handle table to keep; a miss becomes a question |
 | Card actions | Approve, Discard | Open-in-form was cut |
 | Validation | Parse once on the Worker; client checks ids and dates | Salvage logic hid real model errors |

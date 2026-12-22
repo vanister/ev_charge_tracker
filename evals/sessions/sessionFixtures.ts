@@ -91,12 +91,21 @@ const DATA: AssistantData = {
 // Nothing used yet, so only the single vehicle has a default and the app asks for the location
 const FIRST_USE_DATA: AssistantData = { ...DATA, preferences: DEFAULT_PREFERENCES };
 
+// The session an approved card saved, so it is on screen as well as in the chat
+const APPROVED_SESSION: ChargingSessionRecord = {
+  ...createSession('6d3f9b20-1e8a-4c57-b9d4-8f2a0c7e5b16', HOME, 30, '2026-11-27T17:00'),
+  odometer: 44_000,
+  notes: 'Test Bed'
+};
+const APPROVED_DATA: AssistantData = { ...DATA, sessions: [APPROVED_SESSION, ...SESSIONS] };
+
 // The short ids the model sees, for expected arguments
 export const SHORT_IDS = {
   vehicle: toShortId(VEHICLE_ID),
   home: toShortId(HOME.id),
   work: toShortId(WORK.id),
-  workSession: toShortId(SESSIONS[1].id)
+  workSession: toShortId(SESSIONS[1].id),
+  approvedSession: toShortId(APPROVED_SESSION.id)
 };
 
 export function buildRequest(message: string, history: AssistantMessage[] = []): SessionsRequest {
@@ -109,6 +118,27 @@ export function buildFirstUseRequest(message: string): SessionsRequest {
   const firstUseRequest = toRequest(message, [], FIRST_USE_DATA);
 
   return firstUseRequest;
+}
+
+// The user approved a card, then says something about the session it saved
+export function buildApprovedRequest(message: string): SessionsRequest {
+  const history = withCard(
+    'Add 30kwh to home yesterday at 5pm around 44kmi note Test Bed',
+    {
+      type: 'add',
+      session: {
+        locationId: toShortId(HOME.id),
+        energyKwh: 30,
+        chargedAt: '2026-11-27T17:00',
+        odometer: 44_000,
+        notes: 'Test Bed'
+      }
+    },
+    'approved'
+  );
+  const approvedRequest = toRequest(message, history, APPROVED_DATA);
+
+  return approvedRequest;
 }
 
 // A user message and the card the app made from the model's proposal, as the panel holds them

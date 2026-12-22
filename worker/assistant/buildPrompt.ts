@@ -1,6 +1,7 @@
 import type { AssistantRequest, Turn } from '../../shared/assistant-types';
 import { AGENTS } from './agentRegistry';
 import type { LlmMessage } from './llm-types';
+import { RESPOND_TOOL_NAME } from './tools/sessionTools';
 
 const ENTITIES: Record<string, string> = { '<': '&lt;', '>': '&gt;' };
 const JSON_ESCAPES: Record<string, string> = { '<': '\\u003c', '>': '\\u003e' };
@@ -15,7 +16,7 @@ export function buildPrompt(request: AssistantRequest): LlmMessage[] {
   const escapedContext = escapeForPrompt(JSON.stringify(request.context));
   const escapedMessage = escapeForPrompt(request.message);
   const conversation: LlmMessage[] = [
-    ...request.history.map(toLlmMessage),
+    ...request.history.flatMap(toLlmMessages),
     {
       role: 'user',
       content: `<context>${escapedContext}</context>\nuser message: ${escapedMessage}`
@@ -38,16 +39,31 @@ export function escapeForPrompt(text: string): string {
   return escaped;
 }
 
-// An assistant turn is the model's own JSON, replayed as JSON so it answers in the same shape.
+// An assistant turn is replayed as the respond call the model made. Replayed as text, the model
+// copies it and answers in text instead of calling the tool.
 // It is escaped too, since replies carry names and notes from user data
-function toLlmMessage(turn: Turn): LlmMessage {
-  if (turn.role === 'assistant') {
-    return { role: 'assistant', content: toPromptSafeJson(turn.reply) };
+function toLlmMessages(turn: Turn, index: number): LlmMessage[] {
+  if (turn.role === 'user') {
+    return [{ role: 'user', content: escapeForPrompt(turn.text) }];
   }
 
-  const llmMessage: LlmMessage = { role: 'user', content: escapeForPrompt(turn.text) };
+  const callId = `${RESPOND_TOOL_NAME}-${index}`;
+  const respondCall: LlmMessage[] = [
+    {
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        {
+          id: callId,
+          type: 'function',
+          function: { name: RESPOND_TOOL_NAME, arguments: toPromptSafeJson(turn.reply) }
+        }
+      ]
+    },
+    { role: 'tool', content: 'Shown to the user.', tool_call_id: callId }
+  ];
 
-  return llmMessage;
+  return respondCall;
 }
 
 // Some chat templates require turns to alternate, so a note on what the user did with a card and

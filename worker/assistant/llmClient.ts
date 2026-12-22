@@ -35,13 +35,6 @@ export function toLlmTools(tools: ToolDefinition[]): LlmTool[] {
   return llmTools;
 }
 
-// The model's tool and response formats have no use for the schema dialect marker
-export function toModelSchema(schema: z.ZodType): Record<string, unknown> {
-  const { $schema: _dialect, ...modelSchema } = z.toJSONSchema(schema);
-
-  return modelSchema;
-}
-
 export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
   const parsed = workersAiResponseSchema.safeParse(raw);
 
@@ -52,7 +45,7 @@ export function parseWorkersAiResponse(raw: unknown): LlmOutput | undefined {
   const message = parsed.data.choices?.[0]?.message;
   const calls = parsed.data.tool_calls ?? message?.tool_calls ?? [];
   const response = parsed.data.response;
-  // The Worker parses the final reply from text, so a parsed object goes back to JSON text
+  // Output text is always a string, so an already parsed object goes back to JSON text
   const responseText =
     typeof response === 'string' ? response : response && JSON.stringify(response);
 
@@ -79,6 +72,43 @@ export function classifyAiError(error: unknown): LlmErrorKind {
   return 'model';
 }
 
+// The OpenAPI target writes nullable: true. Gemma's chat template skips the default anyOf with null,
+// so the model would never see the field's type
+function toModelSchema(schema: z.ZodType): Record<string, unknown> {
+  const { $schema: _dialect, ...modelSchema } = z.toJSONSchema(schema, {
+    target: 'openapi-3.0',
+    // Zod's override works by changing the schema in place
+    override: ({ zodSchema, jsonSchema }) => {
+      markOptionalNullable(zodSchema, jsonSchema);
+      fixExclusiveMinimum(jsonSchema);
+    }
+  });
+
+  return modelSchema;
+}
+
+// Gemma leaves out a field it may send as null far more reliably than one that is only optional.
+// With plain optional fields it often asks for the missing value instead of proposing
+function markOptionalNullable(
+  zodSchema: z.core.$ZodType,
+  jsonSchema: Record<string, unknown>
+): void {
+  if (zodSchema instanceof z.ZodOptional) {
+    jsonSchema.nullable = true;
+  }
+}
+
+// The OpenAPI target writes positive() as minimum: 0 with exclusiveMinimum: true, which Workers AI
+// rejects, since JSON Schema wants the number itself
+function fixExclusiveMinimum(jsonSchema: Record<string, unknown>): void {
+  if (jsonSchema.exclusiveMinimum !== true) {
+    return;
+  }
+
+  jsonSchema.exclusiveMinimum = jsonSchema.minimum;
+  delete jsonSchema.minimum;
+}
+
 async function runWithWorkersAi(ai: Ai, modelName: string, input: LlmInput): Promise<LlmResult> {
   try {
     const raw = await runModel(ai, modelName, input);
@@ -103,10 +133,7 @@ function runModel(ai: Ai, modelName: string, input: LlmInput): Promise<unknown> 
     ...(input.tools && { tools: input.tools }),
     max_tokens: input.maxTokens,
     // Thinking tokens cost neurons and add delay
-    chat_template_kwargs: { enable_thinking: false },
-    ...(input.responseSchema && {
-      response_format: { type: 'json_schema', json_schema: input.responseSchema }
-    })
+    chat_template_kwargs: { enable_thinking: false }
   });
 
   return response;
