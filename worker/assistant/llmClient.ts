@@ -75,9 +75,38 @@ export function classifyAiError(error: unknown): LlmErrorKind {
 // The OpenAPI target writes nullable: true. Gemma's chat template skips the default anyOf with null,
 // so the model would never see the field's type
 function toModelSchema(schema: z.ZodType): Record<string, unknown> {
-  const { $schema: _dialect, ...modelSchema } = z.toJSONSchema(schema, { target: 'openapi-3.0' });
+  const { $schema: _dialect, ...modelSchema } = z.toJSONSchema(schema, {
+    target: 'openapi-3.0',
+    // Zod's override works by changing the schema in place
+    override: ({ zodSchema, jsonSchema }) => {
+      markOptionalNullable(zodSchema, jsonSchema);
+      fixExclusiveMinimum(jsonSchema);
+    }
+  });
 
   return modelSchema;
+}
+
+// Gemma leaves out a field it may send as null far more reliably than one that is only optional.
+// With plain optional fields it often asks for the missing value instead of proposing
+function markOptionalNullable(
+  zodSchema: z.core.$ZodType,
+  jsonSchema: Record<string, unknown>
+): void {
+  if (zodSchema instanceof z.ZodOptional) {
+    jsonSchema.nullable = true;
+  }
+}
+
+// The OpenAPI target writes positive() as minimum: 0 with exclusiveMinimum: true, which Workers AI
+// rejects, since JSON Schema wants the number itself
+function fixExclusiveMinimum(jsonSchema: Record<string, unknown>): void {
+  if (jsonSchema.exclusiveMinimum !== true) {
+    return;
+  }
+
+  jsonSchema.exclusiveMinimum = jsonSchema.minimum;
+  delete jsonSchema.minimum;
 }
 
 async function runWithWorkersAi(ai: Ai, modelName: string, input: LlmInput): Promise<LlmResult> {
