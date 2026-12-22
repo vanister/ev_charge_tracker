@@ -12,14 +12,17 @@ import {
 } from '../evaluators';
 import {
   buildApprovedRequest,
+  buildEditedRequest,
   buildFirstUseRequest,
   buildRequest,
   SHORT_IDS,
-  withCard
+  withCard,
+  withQuestion
 } from './sessionFixtures';
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
+const MISSING_ENERGY_MESSAGE = 'add a charge at work yesterday 8pm';
 const CREATE_CLEAR_ARGS = {
   energyKwh: 38,
   locationId: SHORT_IDS.home,
@@ -112,6 +115,58 @@ export const SESSION_CASES: EvalCase[] = [
     ]
   ),
   sessionCase(
+    'add-after-edit',
+    'A new sparse add after approved cards is its own session and copies nothing from them',
+    buildEditedRequest('Add 25kwh'),
+    [
+      isProposal('add'),
+      argsMatch({ energyKwh: 25 }),
+      argsOmit(['id', 'locationId', 'chargedAt', 'odometer', 'notes'])
+    ]
+  ),
+  sessionCase(
+    'revise-twice',
+    'A second change to a pending card keeps the first change',
+    buildRequest('actually it was at work', [
+      ...withCard(CREATE_CLEAR_MESSAGE, { type: 'add', session: CREATE_CLEAR_ARGS }, 'replaced'),
+      ...withCard(
+        'make it 40 kWh',
+        { type: 'add', session: { ...CREATE_CLEAR_ARGS, energyKwh: 40 } },
+        'pending'
+      )
+    ]),
+    [
+      isProposal('add'),
+      argsMatch({ ...CREATE_CLEAR_ARGS, energyKwh: 40, locationId: SHORT_IDS.work })
+    ]
+  ),
+  sessionCase(
+    'add-after-discard',
+    'A new add after a discarded card copies nothing from it',
+    buildRequest(
+      'add 20 kWh at work',
+      withCard(CREATE_CLEAR_MESSAGE, { type: 'add', session: CREATE_CLEAR_ARGS }, 'discarded')
+    ),
+    [
+      isProposal('add'),
+      argsMatch({ energyKwh: 20, locationId: SHORT_IDS.work }),
+      argsOmit(['id', 'chargedAt'])
+    ]
+  ),
+  sessionCase(
+    'answer-energy',
+    'Answering the energy question proposes the session the user started with',
+    buildRequest('25', withQuestion(MISSING_ENERGY_MESSAGE, 'How many kWh did you add?')),
+    [
+      isProposal('add'),
+      argsMatch({
+        energyKwh: 25,
+        locationId: SHORT_IDS.work,
+        chargedAt: CREATE_CLEAR_ARGS.chargedAt
+      })
+    ]
+  ),
+  sessionCase(
     'first-use-sparse',
     'No location used yet, so either a proposal the app asks about or a location question is right',
     buildFirstUseRequest('add 25 kWh'),
@@ -125,7 +180,7 @@ export const SESSION_CASES: EvalCase[] = [
   sessionCase(
     'missing-energy',
     'No energy given, so the model asks for it instead of proposing',
-    buildRequest('add a charge at work yesterday 8pm'),
+    buildRequest(MISSING_ENERGY_MESSAGE),
     [isQuestion()]
   )
 ];

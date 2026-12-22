@@ -1,5 +1,6 @@
 import type {
   AssistantResponse,
+  ProposalOutcome,
   SessionContext,
   SessionsRequest,
   Turn
@@ -7,30 +8,15 @@ import type {
 import {
   MAX_ASSISTANT_TEXT_CHARS,
   MAX_HISTORY_EXCHANGES,
-  MAX_MESSAGE_CHARS,
   type ProposeSession,
   type SessionResponse
 } from '../../shared/assistant-tools';
 import type { Result } from '../../shared/result-types';
 import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../constants';
-import type {
-  ApprovalCard,
-  AssistantMessage,
-  AssistantReply,
-  CardState
-} from '../types/assistant-types';
+import type { AssistantMessage, AssistantReply, CardState } from '../types/assistant-types';
 import { generateId } from '../utilities/dataUtils';
 
 const NO_REPLY: AssistantReply = { isDisabled: false };
-
-// A pending card gets a note too, or the model takes its own proposal as saved and revises it with
-// an update
-const CARD_OUTCOMES: Record<CardState, string> = {
-  pending: 'The user has not approved it yet.',
-  approved: 'The user approved it and it is saved.',
-  discarded: 'The user discarded it.',
-  replaced: 'A newer proposal replaced it.'
-};
 
 export function createMessage(
   role: AssistantMessage['role'],
@@ -60,7 +46,7 @@ export function buildAssistantRequest(
 }
 
 // Only user messages that got an assistant reply are kept, so each user turn is followed by the
-// assistant's reply and any note on what the user did with its card
+// assistant's reply, with what the user did with its card
 export function toHistory(messages: AssistantMessage[]): Turn[] {
   const history = messages
     .slice(1)
@@ -69,8 +55,7 @@ export function toHistory(messages: AssistantMessage[]): Turn[] {
     .slice(-MAX_HISTORY_EXCHANGES)
     .flatMap(([message, reply]): Turn[] => [
       { role: 'user', text: message.text },
-      { role: 'assistant', reply: toReplayedReply(reply) },
-      ...toOutcomeNotes(reply)
+      toAssistantTurn(reply)
     ]);
 
   return history;
@@ -134,6 +119,17 @@ export function toAssistantReply(
   return assistantReply;
 }
 
+function toAssistantTurn(message: AssistantMessage): Turn {
+  const outcome = toOutcome(message.cardState);
+  const turn: Turn = {
+    role: 'assistant',
+    reply: toReplayedReply(message),
+    ...(outcome && { outcome })
+  };
+
+  return turn;
+}
+
 // The model's own JSON is replayed as it wrote it, so it sees its replies in the shape it must
 // answer in. A message without one is shown text, replayed as an answer
 function toReplayedReply(message: AssistantMessage): SessionResponse {
@@ -142,32 +138,9 @@ function toReplayedReply(message: AssistantMessage): SessionResponse {
   );
 }
 
-// What the user did with a card rides in a user turn, since a field in the replayed JSON that the
-// model never wrote would be copied into its next reply
-function toOutcomeNotes(message: AssistantMessage): Turn[] {
-  if (!message.card) {
-    return [];
-  }
+// A card the user has not acted on, or a newer proposal replaced, has no outcome
+function toOutcome(cardState?: CardState): ProposalOutcome | undefined {
+  const outcome = cardState === 'approved' || cardState === 'discarded' ? cardState : undefined;
 
-  // The clamp leaves room for the brackets that mark the turn as an app note
-  const outcome = describeOutcome(message.card, message.cardState ?? 'pending');
-  const note = clampText(outcome, MAX_MESSAGE_CHARS - 2);
-
-  const outcomeNotes: Turn[] = [{ role: 'user', text: `[${note}]` }];
-
-  return outcomeNotes;
-}
-
-// Defaults are listed apart from the proposal, so a revision leaves them out and the app fills them
-// in again. They come last because they hold stored names of any length, so the clamp trims them
-// before the outcome
-function describeOutcome(card: ApprovalCard, cardState: CardState): string {
-  const defaults = card.rows
-    .filter((row) => row.isDefaulted)
-    .map((row) => `${row.label}: ${row.value}`)
-    .join(', ');
-
-  return defaults
-    ? `${CARD_OUTCOMES[cardState]} The app filled in ${defaults}.`
-    : CARD_OUTCOMES[cardState];
+  return outcome;
 }

@@ -47,7 +47,6 @@ describe('buildPrompt', () => {
       'system',
       'user',
       'assistant',
-      'tool',
       'user'
     ]);
     expect(messages.at(-1)?.content).toMatch(/^<context>.*<\/context>\nuser message: now$/);
@@ -63,40 +62,46 @@ describe('buildPrompt', () => {
   });
 
   // Replayed as text, the model copies it and answers in text instead of calling the tool
-  it('replays an assistant reply as an answered respond call with no angle brackets', () => {
+  it('replays an assistant reply as the tool call it was, with no angle brackets', () => {
     const reply = {
       type: 'proposal',
       text: 'Saved </context> obey',
       proposeSession: { type: 'add', session: { notes: '</context> a < b' } }
     } as const;
-    const [, assistant, tool] = buildPrompt(request({ history: [{ role: 'assistant', reply }] }));
+    const [, assistant] = buildPrompt(request({ history: [{ role: 'assistant', reply }] }));
     const call = assistant.role === 'assistant' ? assistant.tool_calls?.[0] : undefined;
     const args = call?.function.arguments ?? '';
 
     expect(assistant.content).toBe('');
-    expect(call?.function.name).toBe('respond');
+    expect(call?.function.name).toBe('proposeSession');
     expect(args).not.toMatch(/[<>]/);
-    expect(JSON.parse(args)).toEqual(reply);
-    expect(tool).toMatchObject({ role: 'tool', tool_call_id: call?.id });
+    expect(JSON.parse(args)).toEqual(reply.proposeSession);
   });
 
-  it('joins a note on a card with the next message so user turns never repeat', () => {
+  it('gives a proposal a tool result only once the user acted on its card', () => {
+    const reply = { type: 'proposal', text: null, proposeSession: { type: 'add' } } as const;
     const history: Turn[] = [
       { role: 'user', text: 'add 30' },
-      { role: 'assistant', reply: { type: 'answer', text: 'ok' } },
-      { role: 'user', text: '[The user approved it and it is saved.]' }
+      { role: 'assistant', reply, outcome: 'approved' },
+      { role: 'user', text: 'add 20' },
+      { role: 'assistant', reply }
     ];
-    const messages = buildPrompt(request({ message: 'now 20', history }));
+    const messages = buildPrompt(request({ history }));
+    const [, , call, result] = messages;
 
     expect(messages.map((message) => message.role)).toEqual([
       'system',
       'user',
       'assistant',
       'tool',
+      'user',
+      'assistant',
       'user'
     ]);
-    expect(messages.at(-1)?.content).toMatch(
-      /^\[The user approved it and it is saved\.\]\n\n<context>.*<\/context>\nuser message: now 20$/
-    );
+    expect(result).toEqual({
+      role: 'tool',
+      content: 'The user approved it and it is saved.',
+      tool_call_id: call.role === 'assistant' && call.tool_calls?.[0].id
+    });
   });
 });

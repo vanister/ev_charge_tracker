@@ -2,8 +2,8 @@ import type { ErrorCode } from '../../shared/assistant-tools';
 import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AgentDefinition } from './agent-types';
 import { parseJson } from './jsonUtils';
-import type { LlmOutput } from './llm-types';
-import { RESPOND_TOOL_NAME } from './tools/sessionTools';
+import type { LlmOutput, LlmToolCall } from './llm-types';
+import { PROPOSE_SESSION_TOOL_NAME, RESPOND_TOOL_NAME } from './tools/sessionTools';
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
@@ -12,21 +12,18 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return errorResponse;
 }
 
-// The model must reply with exactly one respond call whose args the agent's schema accepts, so prose
+// The model must reply with exactly one tool call whose args the agent's schema accepts, so prose
 // or a malformed proposal never reaches the app. Text next to the call is ignored
 export function toAssistantResponse(output: LlmOutput, agent: AgentDefinition): AssistantResponse {
   const [call, ...otherCalls] = output.toolCalls;
 
-  if (call?.name !== RESPOND_TOOL_NAME || otherCalls.length) {
+  if (!call || otherCalls.length) {
     return createErrorResponse('model_error');
   }
 
-  const json = parseJson(call.rawArgs);
-  const parsed = json.success
-    ? agent.outputSchema.safeParse(dropEmptySessionFields(fixNullText(json.data)))
-    : undefined;
+  const parsed = agent.outputSchema.safeParse(dropEmptySessionFields(toReply(call)));
 
-  if (!parsed?.success) {
+  if (!parsed.success) {
     return createErrorResponse('model_error');
   }
 
@@ -35,15 +32,21 @@ export function toAssistantResponse(output: LlmOutput, agent: AgentDefinition): 
   return assistantResponse;
 }
 
-// Gemma often writes a proposal's null text as the string "null", which the card would show
-function fixNullText(reply: unknown): unknown {
-  if (!isRecord(reply) || reply.text !== 'null') {
-    return reply;
+// Undefined for bad JSON or an unknown tool, which the agent's schema then rejects
+function toReply({ name, rawArgs }: LlmToolCall): unknown {
+  const args = parseJson(rawArgs);
+
+  if (!args.success) {
+    return undefined;
   }
 
-  const fixed: unknown = { ...reply, text: null };
+  if (name === PROPOSE_SESSION_TOOL_NAME) {
+    return { type: 'proposal', text: null, proposeSession: args.data };
+  }
 
-  return fixed;
+  const reply = name === RESPOND_TOOL_NAME ? args.data : undefined;
+
+  return reply;
 }
 
 // Models often send null for a session or a session field they mean to leave out, which an optional

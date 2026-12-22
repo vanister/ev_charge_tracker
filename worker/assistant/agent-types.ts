@@ -11,9 +11,9 @@ export type AssistantPrompt = {
 // Everything the Worker needs for one assistant agent
 export type AgentDefinition = {
   prompt: AssistantPrompt;
-  // Always holds the respond tool, since the model replies only by calling it
+  // The model replies only by calling one of these
   tools: ToolDefinition[];
-  // The shape every final reply must match, checked by the Worker against the respond call's args.
+  // The shape every final reply must match, checked by the Worker against the tool call's args.
   // Typed to the sessions reply while it is the only agent; a new agent widens it to a union
   outputSchema: z.ZodType<SessionResponse>;
 };
