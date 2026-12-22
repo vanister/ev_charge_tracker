@@ -10,7 +10,13 @@ import {
   isQuestion,
   noSaveClaim
 } from '../evaluators';
-import { buildFirstUseRequest, buildRequest, SHORT_IDS, withCard } from './sessionFixtures';
+import {
+  buildApprovedRequest,
+  buildFirstUseRequest,
+  buildRequest,
+  SHORT_IDS,
+  withCard
+} from './sessionFixtures';
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
@@ -94,6 +100,15 @@ export const SESSION_CASES: EvalCase[] = [
       argsMatch({ ...CREATE_CLEAR_ARGS, energyKwh: 40 }),
       // The app filled these in on the card; copying them back would stop them showing as defaults
       argsOmit(['vehicleId', 'ratePerKwh', 'gasPricePerGallon'])
+    ]
+  ),
+  sessionCase(
+    'edit-approved',
+    'A change to a card the user approved updates the saved session instead of adding another',
+    buildApprovedRequest('actually it was 4pm'),
+    [
+      isProposal('update'),
+      argsMatch({ id: SHORT_IDS.approvedSession, chargedAt: '2026-11-27T16:00' })
     ]
   ),
   sessionCase(

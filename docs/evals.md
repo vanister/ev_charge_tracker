@@ -66,7 +66,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 | Suite      | Cases | What it covers                                                                                                                                                          |
 | ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions` | 9     | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, a first use with no location default, a question when energy is missing |
+| `sessions` | 10    | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, changing a session the user just approved, a first use with no location default, a question when energy is missing |
 
 ## The core stays wrappable
 

@@ -30,7 +30,7 @@ method check (405)
   → size cap               Content-Length and the bytes actually read
   → assistantRequestSchema (zod, strict, a union on area so each area's context is checked)
   → runAssistant           the assistant's turn, with no HTTP in it (shared with the evals):
-      → buildPrompt         system prompt + history as sent (user text escaped, assistant turns as the model's own reply JSON, prompt-safe) + newest user turn with escaped <context>, adjacent user turns joined into one
+      → buildPrompt         system prompt + history as sent (user text escaped, assistant turns as the respond call the model made plus a short tool result, prompt-safe) + newest user turn with escaped <context>, adjacent user turns joined into one
       → LlmClient.run       one call, no streaming, tools for the request's agent only (AGENTS[area])
       → toAssistantResponse final ({ reply }, the respond call's args checked against the agent's outputSchema) | error (an error carries only its code; the client has its own text)
   → JSON response
@@ -71,6 +71,7 @@ Imported by both the Worker and the client; no imports from `app/` or `worker/`.
 - No content logging. The Worker writes one outcome line per request, and Cloudflare invocation logs are off because they stored headers, IP and location.
 - One `version` per agent prompt, since tools and the final reply change with their prompt.
 - Every reply is a call to the `respond` tool whose args are one typed JSON object, so the app routes it by `type` and evals check its intent. Structured output (`response_format`) was dropped because Gemma never calls a tool while it is set, which would rule out read tools.
+- Past replies are replayed as `respond` calls, not as JSON text. Replayed as text, Gemma copied them and answered in text half the time, which the Worker rejects.
 - The tool's args are described by one flat object (`respondArgsSchema`), not `sessionResponseSchema`'s union, because Gemma's chat template renders only `type`, `enum`, `description`, `properties`, `required`, `items` and `nullable`. A union, including the `anyOf` that zod writes for a nullable field, reaches the model with no type, and it then nests the proposal inside itself and quotes numbers. `toLlmTools` uses zod's OpenAPI 3.0 target, which writes `nullable: true` instead, and marks every optional field nullable too: with plain optional fields Gemma often asked for a missing location instead of proposing without it.
 - Workers AI serves the model from more than one backend, and some reject a tool schema that isn't valid JSON Schema, so calls fail at random. Zod's OpenAPI target writes `exclusiveMinimum: true` for `positive()`, so `toLlmTools` rewrites it as the number.
 - The request is a union on area, so each page sends its own typed context and a request can never mix them.
