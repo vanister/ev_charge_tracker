@@ -122,6 +122,33 @@ export function buildFirstUseRequest(message: string): SessionsRequest {
 
 // The user approved a card, then says something about the session it saved
 export function buildApprovedRequest(message: string): SessionsRequest {
+  const approvedRequest = toRequest(message, buildApprovedHistory(), APPROVED_DATA);
+
+  return approvedRequest;
+}
+
+// The user also changed the saved session and approved that, then moves on to something new
+export function buildEditedRequest(message: string): SessionsRequest {
+  const chargedAt = '2026-11-27T16:00';
+  const edited = { ...APPROVED_SESSION, chargedAt: Date.parse(`${chargedAt}:00-08:00`) };
+  const history = [
+    ...buildApprovedHistory(),
+    ...withCard(
+      'actually it was 4pm',
+      { type: 'update', session: { id: toShortId(APPROVED_SESSION.id), chargedAt } },
+      'approved',
+      APPROVED_DATA
+    )
+  ];
+  const editedRequest = toRequest(message, history, {
+    ...APPROVED_DATA,
+    sessions: [edited, ...SESSIONS]
+  });
+
+  return editedRequest;
+}
+
+function buildApprovedHistory(): AssistantMessage[] {
   const history = withCard(
     'Add 30kwh to home yesterday at 5pm around 44kmi note Test Bed',
     {
@@ -136,18 +163,29 @@ export function buildApprovedRequest(message: string): SessionsRequest {
     },
     'approved'
   );
-  const approvedRequest = toRequest(message, history, APPROVED_DATA);
 
-  return approvedRequest;
+  return history;
+}
+
+// A user message and the question the model asked back
+export function withQuestion(userText: string, question: string): AssistantMessage[] {
+  const reply: SessionResponse = { type: 'question', text: question };
+  const messages = [
+    createMessage('user', userText),
+    createMessage('assistant', question, { reply })
+  ];
+
+  return messages;
 }
 
 // A user message and the card the app made from the model's proposal, as the panel holds them
 export function withCard(
   userText: string,
   proposeSession: ProposeSession,
-  cardState: CardState
+  cardState: CardState,
+  data: AssistantData = DATA
 ): AssistantMessage[] {
-  const card = resolveProposal(proposeSession, DATA, NOW);
+  const card = resolveProposal(proposeSession, data, NOW);
   const modelReply: SessionResponse = { type: 'proposal', text: null, proposeSession };
   // Parsed like the Worker parses the model's reply, so the history replays the fields in the
   // schema's order as the app does, not in the order a case wrote them

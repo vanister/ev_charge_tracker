@@ -5,10 +5,14 @@ export type AssistantArea = 'sessions';
 // The first few characters of a record id, which the model copies more reliably than a full uuid
 export type ShortId = string;
 
-// An assistant turn replays the JSON the model wrote, so it sees its own replies in the shape it
-// must answer in. What the user did with a card rides in a user turn as a note, since a field the
-// model never wrote would be copied into its next reply
-export type Turn = { role: 'user'; text: string } | { role: 'assistant'; reply: SessionResponse };
+// What the user did with a proposal's card
+export type ProposalOutcome = 'approved' | 'discarded';
+
+// An assistant turn replays the reply the model wrote. The outcome is left out when the user has not
+// acted on the card, and the Worker turns it into the result of the model's tool call
+export type Turn =
+  | { role: 'user'; text: string }
+  | { role: 'assistant'; reply: SessionResponse; outcome?: ProposalOutcome };
 
 export type ContextRef = {
   id: ShortId;

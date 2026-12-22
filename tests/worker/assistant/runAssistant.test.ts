@@ -55,21 +55,18 @@ describe('runAssistant', () => {
       usage
     });
     expect(sent?.messages[0]).toEqual({ role: 'system', content: SESSIONS_PROMPT.text });
-    expect(sent?.tools).toMatchObject([{ name: 'respond', parameters: { type: 'object' } }]);
-    // Gemma's chat template drops unions, so the model would not see those fields' types
-    expect(JSON.stringify(sent?.tools)).not.toMatch(/anyOf|oneOf/);
     // Gemma asks for optional fields instead of leaving them out unless they are nullable too
     expect(sent?.tools).toMatchObject([
+      { name: 'respond' },
       {
+        name: 'proposeSession',
         parameters: {
-          properties: {
-            proposeSession: {
-              properties: { session: { properties: { locationId: { nullable: true } } } }
-            }
-          }
+          properties: { session: { properties: { locationId: { nullable: true } } } }
         }
       }
     ]);
+    // Gemma's chat template drops unions, so the model would not see those fields' types
+    expect(JSON.stringify(sent?.tools)).not.toMatch(/anyOf|oneOf/);
     // Workers AI rejects exclusiveMinimum: true, which zod writes for positive() by default
     expect(JSON.stringify(sent?.tools)).toContain('"exclusiveMinimum":0');
     expect(sent?.maxTokens).toBe(CONFIG.maxOutputTokens);

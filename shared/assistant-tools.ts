@@ -10,8 +10,8 @@ export type ToolDefinition = {
 
 export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_EXCHANGES = 4;
-// The longest exchange is a card: the user turn, the reply and the note on what the user did with
-// it
+// An exchange is a user turn and the reply. The third turn is for app versions still open from before
+// outcomes, which also send a note after each card
 export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 3;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
@@ -86,7 +86,11 @@ const contextSessionSchema = z.strictObject({
 
 const turnSchema = z.discriminatedUnion('role', [
   z.strictObject({ role: z.literal('user'), text: z.string().max(MAX_MESSAGE_CHARS) }),
-  z.strictObject({ role: z.literal('assistant'), reply: sessionResponseSchema })
+  z.strictObject({
+    role: z.literal('assistant'),
+    reply: sessionResponseSchema,
+    outcome: z.enum(['approved', 'discarded']).optional()
+  })
 ]);
 
 const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE_CHARS);

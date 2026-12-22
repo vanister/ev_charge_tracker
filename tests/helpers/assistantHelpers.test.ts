@@ -138,65 +138,28 @@ describe('toHistory', () => {
     expect(history[0]).toEqual({ role: 'user', text: 'q2' });
   });
 
-  it('notes that a pending card is not approved yet, so a revision is not sent as an update', () => {
-    const messages = [createMessage('user', 'add 30'), cardMessage(CARD)];
-
-    expect(toHistory(messages)).toEqual([
-      { role: 'user', text: 'add 30' },
-      { role: 'assistant', reply: PROPOSAL },
-      { role: 'user', text: '[The user has not approved it yet.]' }
-    ]);
-  });
-
-  it('adds a note on what the user did with a card and the defaults the app filled in', () => {
-    const card: ApprovalCard = {
-      ...CARD,
-      rows: [
-        { label: 'Energy', value: '38.0 kWh', isDefaulted: false },
-        { label: 'Gas price', value: '$3.50/gal', isDefaulted: true }
-      ]
-    };
-    const messages = [
-      createMessage('user', 'add 38'),
-      { ...cardMessage(card), cardState: 'approved' as const }
-    ];
-
-    expect(toHistory(messages)).toEqual([
-      { role: 'user', text: 'add 38' },
-      { role: 'assistant', reply: PROPOSAL },
-      {
-        role: 'user',
-        text: '[The user approved it and it is saved. The app filled in Gas price: $3.50/gal.]'
-      }
-    ]);
-  });
-
-  it('clamps a note with long defaults to the message limit, brackets included', () => {
-    const card: ApprovalCard = {
-      ...CARD,
-      rows: [{ label: 'Vehicle', value: 'x'.repeat(1500), isDefaulted: true }]
-    };
-    const messages = [
-      createMessage('user', 'add 30'),
-      { ...cardMessage(card), cardState: 'discarded' as const }
-    ];
-    const note = toHistory(messages)[2];
-
-    expect(note.role === 'user' && note.text).toMatch(
-      /^\[The user discarded it\. The app filled in Vehicle: x+\]$/
+  it('says what the user did with a card only when they approved or discarded it', () => {
+    const outcomes = (['approved', 'discarded', 'pending', 'replaced'] as const).map((cardState) =>
+      toHistory([createMessage('user', 'add 30'), { ...cardMessage(CARD), cardState }]).at(-1)
     );
-    expect(note.role === 'user' && note.text.length).toBe(500);
+
+    expect(outcomes).toEqual([
+      { role: 'assistant', reply: PROPOSAL, outcome: 'approved' },
+      { role: 'assistant', reply: PROPOSAL, outcome: 'discarded' },
+      { role: 'assistant', reply: PROPOSAL },
+      { role: 'assistant', reply: PROPOSAL }
+    ]);
   });
 
   it('builds a history the request schema accepts', () => {
     const messages = Array.from({ length: 5 }, (_, i) => [
       createMessage('user', `add ${i}`),
-      { ...cardMessage(CARD), cardState: 'replaced' as const }
+      { ...cardMessage(CARD), cardState: 'approved' as const }
     ]).flat();
     const history = toHistory(messages);
     const request = { area: 'sessions', message: 'hi', history, context: CONTEXT };
 
-    expect(history).toHaveLength(12);
+    expect(history).toHaveLength(8);
     expect(assistantRequestSchema.safeParse(request).success).toBe(true);
   });
 });
