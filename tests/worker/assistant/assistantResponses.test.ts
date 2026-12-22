@@ -5,23 +5,26 @@ import { toAssistantResponse } from '../../../worker/assistant/assistantResponse
 const AGENT = AGENTS.sessions;
 const MODEL_ERROR = { type: 'error', code: 'model_error' };
 
-function respond(text: string) {
-  return toAssistantResponse({ text, toolCalls: [] }, AGENT);
+function respond(rawArgs: string) {
+  return toAssistantResponse({ text: '', toolCalls: [{ name: 'respond', rawArgs }] }, AGENT);
 }
 
 describe('toAssistantResponse', () => {
-  it('turns a JSON reply into a final response', () => {
+  it('turns a respond call into a final response', () => {
     expect(respond(' {"type":"answer","text":"You charged twice."} ')).toEqual({
       type: 'final',
       reply: { type: 'answer', text: 'You charged twice.' }
     });
   });
 
-  it('reads JSON wrapped in a code fence', () => {
-    const final = { type: 'final', reply: { type: 'question', text: 'How many kWh?' } };
+  it('drops a null proposal from an answer and ignores text next to the call', () => {
+    const rawArgs = '{"type":"answer","text":"Hi","proposeSession":null}';
+    const output = { text: 'Hi', toolCalls: [{ name: 'respond', rawArgs }] };
 
-    expect(respond('```json\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
-    expect(respond('```JSON\n{"type":"question","text":"How many kWh?"}\n```')).toEqual(final);
+    expect(toAssistantResponse(output, AGENT)).toEqual({
+      type: 'final',
+      reply: { type: 'answer', text: 'Hi' }
+    });
   });
 
   it('treats a null or empty session field as left out and keeps a null proposal text', () => {
@@ -43,6 +46,15 @@ describe('toAssistantResponse', () => {
     });
   });
 
+  it('reads a proposal text written as the string "null" as null', () => {
+    const reply = { type: 'proposal', proposeSession: { type: 'add', session: { energyKwh: 30 } } };
+
+    expect(respond(JSON.stringify({ ...reply, text: 'null' }))).toEqual({
+      type: 'final',
+      reply: { ...reply, text: null }
+    });
+  });
+
   it('treats a null session as left out, so the app asks for what is missing', () => {
     const reply = { type: 'proposal', text: null, proposeSession: { type: 'add', session: null } };
 
@@ -52,17 +64,24 @@ describe('toAssistantResponse', () => {
     });
   });
 
-  it('returns a model error for prose, a wrong type, a bad session field or a tool call', () => {
+  it('returns a model error for args that are not JSON, a wrong type or a bad session field', () => {
     const proposal = (session: unknown) =>
       JSON.stringify({ type: 'proposal', text: null, proposeSession: { type: 'add', session } });
 
     expect(respond('How many kWh?')).toEqual(MODEL_ERROR);
     expect(respond('{"type":"reply","text":"Hi"}')).toEqual(MODEL_ERROR);
-    expect(respond('{"type":"answer","text":""}')).toEqual(MODEL_ERROR);
     expect(respond('{"type":"answer","text":"   "}')).toEqual(MODEL_ERROR);
     expect(respond(proposal({ chargedAt: 'yesterday' }))).toEqual(MODEL_ERROR);
+  });
+
+  it('returns a model error for anything but one respond call', () => {
+    const rawArgs = '{"type":"answer","text":"Hi"}';
+    const call = { name: 'respond', rawArgs };
+
+    expect(toAssistantResponse({ text: rawArgs, toolCalls: [] }, AGENT)).toEqual(MODEL_ERROR);
+    expect(toAssistantResponse({ text: '', toolCalls: [call, call] }, AGENT)).toEqual(MODEL_ERROR);
     expect(
-      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs: '{}' }] }, AGENT)
+      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs }] }, AGENT)
     ).toEqual(MODEL_ERROR);
   });
 });

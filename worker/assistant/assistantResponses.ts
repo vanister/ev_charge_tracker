@@ -3,9 +3,7 @@ import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AgentDefinition } from './agent-types';
 import { parseJson } from './jsonUtils';
 import type { LlmOutput } from './llm-types';
-
-// Without structured output the model often wraps its JSON in a markdown code fence
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
+import { RESPOND_TOOL_NAME } from './tools/sessionTools';
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
@@ -14,16 +12,18 @@ export function createErrorResponse(code: ErrorCode): AssistantResponse {
   return errorResponse;
 }
 
-// Every model response must be a final reply the agent's schema accepts, so prose or a malformed
-// proposal never reaches the app. No agent offers tools yet, so a tool call is a bad response too
+// The model must reply with exactly one respond call whose args the agent's schema accepts, so prose
+// or a malformed proposal never reaches the app. Text next to the call is ignored
 export function toAssistantResponse(output: LlmOutput, agent: AgentDefinition): AssistantResponse {
-  if (output.toolCalls.length) {
+  const [call, ...otherCalls] = output.toolCalls;
+
+  if (call?.name !== RESPOND_TOOL_NAME || otherCalls.length) {
     return createErrorResponse('model_error');
   }
 
-  const json = parseJson(stripCodeFence(output.text.trim()));
+  const json = parseJson(call.rawArgs);
   const parsed = json.success
-    ? agent.outputSchema.safeParse(dropEmptySessionFields(json.data))
+    ? agent.outputSchema.safeParse(dropEmptySessionFields(fixNullText(json.data)))
     : undefined;
 
   if (!parsed?.success) {
@@ -35,8 +35,15 @@ export function toAssistantResponse(output: LlmOutput, agent: AgentDefinition): 
   return assistantResponse;
 }
 
-function stripCodeFence(text: string): string {
-  return text.match(CODE_FENCE)?.[1] ?? text;
+// Gemma often writes a proposal's null text as the string "null", which the card would show
+function fixNullText(reply: unknown): unknown {
+  if (!isRecord(reply) || reply.text !== 'null') {
+    return reply;
+  }
+
+  const fixed: unknown = { ...reply, text: null };
+
+  return fixed;
 }
 
 // Models often send null for a session or a session field they mean to leave out, which an optional

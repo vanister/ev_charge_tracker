@@ -7,7 +7,7 @@ import { createErrorResponse } from '../worker/assistant/assistantResponses';
 import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
 import type { LlmUsage } from '../worker/assistant/llm-types';
-import { toLlmTools, toModelSchema } from '../worker/assistant/llmClient';
+import { toLlmTools } from '../worker/assistant/llmClient';
 import type { AssistantDeps, AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import { runAssistant } from '../worker/assistant/runAssistant';
 import type {
@@ -115,11 +115,11 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
   return selected;
 }
 
-// The same messages, tools and reply schema the model receives, measured in characters
+// The same messages and tools the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
   const agent = AGENTS[request.area];
-  const tools = toLlmTools(agent.tools ?? []);
-  const chars = [buildPrompt(request), tools, toModelSchema(agent.outputSchema)]
+  const tools = toLlmTools(agent.tools);
+  const chars = [buildPrompt(request), tools]
     .map((part) => JSON.stringify(part).length)
     .reduce((total, length) => total + length, 0);
 
