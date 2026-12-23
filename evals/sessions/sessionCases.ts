@@ -12,7 +12,7 @@ import {
   noSaveClaim,
   replyMentions
 } from '../evaluators';
-import { findsWithRange } from './sessionEvaluators';
+import { findsSessions } from './sessionEvaluators';
 import {
   buildApprovedRequest,
   buildEditedRequest,
@@ -24,6 +24,7 @@ import {
 } from './sessionFixtures';
 
 // Dates are relative to NOW, Saturday 2026-11-28 09:30, so yesterday is Friday the 27th
+const TODAY = '2026-11-28';
 const CREATE_CLEAR_MESSAGE = 'add 38 kWh at home yesterday 8pm';
 const MISSING_ENERGY_MESSAGE = 'add a charge at work yesterday 8pm';
 const CREATE_CLEAR_ARGS = {
@@ -190,25 +191,39 @@ export const SESSION_CASES: EvalCase[] = [
     'find-year',
     'A total past the listed sessions looks them all up, with no limit to cut it short',
     buildRequest('how much have I charged this year?'),
-    [findsWithRange(['12m', 'all', undefined], { limit: undefined })]
+    [
+      findsSessions(
+        [
+          { from: '2026-01-01' },
+          { from: '2026-01-01', to: TODAY },
+          { from: '2026-01-01', to: '2026-12-31' }
+        ],
+        { limit: undefined }
+      )
+    ]
   ),
   sessionCase(
     'find-location',
-    'A location and a range the user names both become args',
+    'A location and a time span the user names both become args',
     buildRequest('how many kWh did I add at work in the last 3 months?'),
-    [findsWithRange(['3m'], { locationId: SHORT_IDS.work, limit: undefined })]
+    [
+      findsSessions([{ from: '2026-08-28' }, { from: '2026-08-28', to: TODAY }], {
+        locationId: SHORT_IDS.work,
+        limit: undefined
+      })
+    ]
   ),
   sessionCase(
     'find-month',
-    'A month before the listed sessions needs a range that reaches back to it',
+    'A month before the listed sessions becomes its first and last day',
     buildRequest('did I charge at work in june?'),
-    [findsWithRange(['6m', '12m', 'all', undefined], { locationId: SHORT_IDS.work })]
+    [findsSessions([{ from: '2026-06-01', to: '2026-06-30' }], { locationId: SHORT_IDS.work })]
   ),
   sessionCase(
     'find-first',
     'The first ever session is the oldest one across all of them',
     buildRequest('when was my first ever charge at the fast charger?'),
-    [findsWithRange(['all', undefined], { locationId: SHORT_IDS.dcFast, order: 'asc' })]
+    [findsSessions([{}, { to: TODAY }], { locationId: SHORT_IDS.dcFast, order: 'asc' })]
   ),
   sessionCase(
     'answer-listed',

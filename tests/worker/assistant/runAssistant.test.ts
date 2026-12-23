@@ -66,7 +66,7 @@ describe('runAssistant', () => {
           properties: { session: { properties: { locationId: { nullable: true } } } }
         }
       },
-      { name: 'findSessions', parameters: { properties: { range: { nullable: true } } } }
+      { name: 'findSessions', parameters: { properties: { from: { nullable: true } } } }
     ]);
     // Gemma's chat template drops unions, so the model would not see those fields' types
     expect(JSON.stringify(sent?.tools)).not.toMatch(/anyOf|oneOf/);

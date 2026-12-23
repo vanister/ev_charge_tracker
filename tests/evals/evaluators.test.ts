@@ -61,10 +61,10 @@ describe('callsTool', () => {
   });
 
   it('counts a null arg as left out', () => {
-    const evaluator = callsTool('findSessions', { range: '3m', limit: undefined });
+    const evaluator = callsTool('findSessions', { from: '2026-06-01', limit: undefined });
 
-    expect(evaluator.evaluate(calls('{"range":"3m","limit":null}'))?.score).toBe(1);
-    expect(evaluator.evaluate(calls('{"range":"3m","limit":5}'))?.score).toBe(0);
+    expect(evaluator.evaluate(calls('{"from":"2026-06-01","limit":null}'))?.score).toBe(1);
+    expect(evaluator.evaluate(calls('{"from":"2026-06-01","limit":5}'))?.score).toBe(0);
   });
 
   it('fails anything but one call to the tool', () => {

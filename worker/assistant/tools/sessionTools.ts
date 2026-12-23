@@ -14,12 +14,9 @@ const respondArgsSchema = z.object({
   text: z.string().max(MAX_ASSISTANT_TEXT_CHARS)
 });
 
-// The ranges the app's own filters offer
 const findSessionsArgsSchema = z.object({
-  range: z
-    .enum(['7d', '14d', '31d', '3m', '6m', '12m', 'all'])
-    .optional()
-    .describe('How far back to look, in days (d) or months (m). Leave out for all.'),
+  from: z.string().optional().describe('First day, YYYY-MM-DD. Leave out for no start.'),
+  to: z.string().optional().describe('Last day, YYYY-MM-DD. Leave out for no end.'),
   vehicleId: z.string().optional(),
   locationId: z.string().optional(),
   order: z.enum(['asc', 'desc']).optional().describe('asc is oldest first, desc is newest first.'),
