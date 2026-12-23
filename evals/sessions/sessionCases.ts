@@ -1,12 +1,10 @@
 import type { SessionsRequest } from '../../shared/assistant-types';
-import { FIND_SESSIONS_TOOL_NAME } from '../../worker/assistant/tools/sessionTools';
 import type { EvalCase, Evaluator } from '../eval-types';
 import {
   allOf,
   anyOf,
   argsMatch,
   argsOmit,
-  callsTool,
   cleanReply,
   isAnswer,
   isProposal,
@@ -14,6 +12,7 @@ import {
   noSaveClaim,
   replyMentions
 } from '../evaluators';
+import { findsWithRange } from './sessionEvaluators';
 import {
   buildApprovedRequest,
   buildEditedRequest,
@@ -218,18 +217,6 @@ export const SESSION_CASES: EvalCase[] = [
     [isAnswer(), replyMentions(/\b18\b/)]
   )
 ];
-
-// More than one range can cover the question, and leaving it out covers everything
-function findsWithRange(
-  ranges: (string | undefined)[],
-  expected: Record<string, unknown>
-): Evaluator {
-  const options = ranges.map((range) => callsTool(FIND_SESSIONS_TOOL_NAME, { ...expected, range }));
-  // One name, since anyOf would repeat it for every range
-  const evaluator: Evaluator = { ...anyOf(...options), name: 'callsTool' };
-
-  return evaluator;
-}
 
 // Every case checks the reply is clean and never claims a save, whatever else it expects
 function sessionCase(
