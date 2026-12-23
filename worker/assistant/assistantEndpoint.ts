@@ -57,7 +57,7 @@ async function handleRequest(request: Request, env: Env, deps: AssistantDeps): P
 
   const { area, promptVersion, response } = await runAssistant(parsed.data, deps);
 
-  // Only the logged fields are kept, so usage can never reach the log
+  // Only the logged fields are kept, so tool calls and usage can never reach the log
   const handled: Handled = { area, promptVersion, response };
 
   return handled;

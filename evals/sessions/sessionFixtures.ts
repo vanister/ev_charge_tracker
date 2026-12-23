@@ -104,6 +104,7 @@ export const SHORT_IDS = {
   vehicle: toShortId(VEHICLE_ID),
   home: toShortId(HOME.id),
   work: toShortId(WORK.id),
+  dcFast: toShortId(DC_FAST.id),
   workSession: toShortId(SESSIONS[1].id),
   approvedSession: toShortId(APPROVED_SESSION.id)
 };

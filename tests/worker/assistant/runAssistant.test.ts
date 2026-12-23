@@ -40,10 +40,11 @@ describe('runAssistant', () => {
     let sent: LlmInput | undefined;
     const usage = { inputTokens: 2000, outputTokens: 40, neurons: 19.3 };
     const reply = { type: 'answer', text: 'You have no sessions yet.' } as const;
+    const toolCalls = [{ name: 'respond', rawArgs: JSON.stringify(reply) }];
     const run = await runWith(
       {
         success: true,
-        data: { text: '', toolCalls: [{ name: 'respond', rawArgs: JSON.stringify(reply) }], usage }
+        data: { text: '', toolCalls, usage }
       },
       (input) => (sent = input)
     );
@@ -52,6 +53,7 @@ describe('runAssistant', () => {
       area: 'sessions',
       promptVersion: SESSIONS_PROMPT.version,
       response: { type: 'final', reply },
+      toolCalls,
       usage
     });
     expect(sent?.messages[0]).toEqual({ role: 'system', content: SESSIONS_PROMPT.text });
@@ -63,7 +65,8 @@ describe('runAssistant', () => {
         parameters: {
           properties: { session: { properties: { locationId: { nullable: true } } } }
         }
-      }
+      },
+      { name: 'findSessions', parameters: { properties: { from: { nullable: true } } } }
     ]);
     // Gemma's chat template drops unions, so the model would not see those fields' types
     expect(JSON.stringify(sent?.tools)).not.toMatch(/anyOf|oneOf/);

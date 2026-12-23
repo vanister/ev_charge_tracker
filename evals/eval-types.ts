@@ -1,6 +1,6 @@
 import type { SessionResponse } from '../shared/assistant-tools';
 import type { AssistantRequest, AssistantResponse } from '../shared/assistant-types';
-import type { LlmUsage } from '../worker/assistant/llm-types';
+import type { LlmToolCall, LlmUsage } from '../worker/assistant/llm-types';
 import type { AssistantRunResult } from '../worker/assistant/run-assistant-types';
 
 // Reason explains anything below 1, so a report shows why a trial lost points
@@ -42,6 +42,8 @@ export type EvalUsage = { inputTokens: number; outputTokens: number; neurons: nu
 
 export type EvalTrial = {
   response: AssistantResponse;
+  // What the model called, which an error response does not show
+  toolCalls: LlmToolCall[];
   // Missing when Workers AI did not report it, such as on an error
   usage?: LlmUsage;
   score: number;
