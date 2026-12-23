@@ -1,7 +1,6 @@
 import { styleText } from 'node:util';
 import type { SessionResponse } from '../shared/assistant-tools';
-import type { AssistantResponse } from '../shared/assistant-types';
-import type { EvalCaseResult, EvalReport, EvalTurn, EvalUsage } from './eval-types';
+import type { EvalCaseResult, EvalReport, EvalTrial, EvalTurn, EvalUsage } from './eval-types';
 
 const MAX_REASONS = 5;
 const MAX_MESSAGE_CHARS = 100;
@@ -84,7 +83,7 @@ function topReasons(evalCase: EvalCaseResult): string[] {
 // once with their count, most common first
 function formatTranscript(evalCase: EvalCaseResult, paint: Paint): string[] {
   const responses = evalCase.trials
-    .map((trial) => formatResponse(trial.response))
+    .map((trial) => formatResponse(trial))
     .reduce(
       (counts, text) => counts.set(text, (counts.get(text) ?? 0) + 1),
       new Map<string, number>()
@@ -108,9 +107,15 @@ function formatTurn(turn: EvalTurn): string {
   return formatted;
 }
 
-function formatResponse(response: AssistantResponse): string {
-  const formatted =
-    response.type === 'error' ? `error ${response.code}` : formatReply(response.reply);
+// An error shows what the model called, since that is usually why it is one.
+// Reports saved before tool calls were kept have none
+function formatResponse({ response, toolCalls = [] }: EvalTrial): string {
+  if (response.type === 'final') {
+    return formatReply(response.reply);
+  }
+
+  const calls = toolCalls.map(({ name, rawArgs }) => `${name} ${rawArgs}`);
+  const formatted = [`error ${response.code}`, ...calls].join('  ');
 
   return formatted;
 }

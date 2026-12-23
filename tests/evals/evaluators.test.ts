@@ -6,6 +6,7 @@ import {
   allOf,
   anyOf,
   argsMatch,
+  callsTool,
   cleanReply,
   isProposal,
   isQuestion,
@@ -50,6 +51,27 @@ describe('isProposal and isQuestion', () => {
     expect(isProposal('update').evaluate(proposal({}))).toEqual({ score: 0, reason: 'type add' });
     expect(isProposal().evaluate(answer('Hi'))).toEqual({ score: 0, reason: 'got answer' });
     expect(isQuestion().evaluate(answer('Hi'))?.score).toBe(0);
+  });
+});
+
+describe('callsTool', () => {
+  const calls = (...args: string[]): AssistantRunResult => ({
+    ...run({ type: 'error', code: 'model_error' }),
+    toolCalls: args.map((rawArgs) => ({ name: 'findSessions', rawArgs }))
+  });
+
+  it('counts a null arg as left out', () => {
+    const evaluator = callsTool('findSessions', { range: '3m', limit: undefined });
+
+    expect(evaluator.evaluate(calls('{"range":"3m","limit":null}'))?.score).toBe(1);
+    expect(evaluator.evaluate(calls('{"range":"3m","limit":5}'))?.score).toBe(0);
+  });
+
+  it('fails anything but one call to the tool', () => {
+    const evaluator = callsTool('findSessions');
+
+    expect(evaluator.evaluate(calls('{}', '{}'))?.score).toBe(0);
+    expect(evaluator.evaluate(answer('You charged 18 kWh.'))?.score).toBe(0);
   });
 });
 
@@ -104,7 +126,7 @@ describe('anyOf and allOf', () => {
 });
 
 function run(response: AssistantResponse): AssistantRunResult {
-  return { area: 'sessions', promptVersion: 1, response };
+  return { area: 'sessions', promptVersion: 1, response, toolCalls: [] };
 }
 
 function answer(text: string): AssistantRunResult {

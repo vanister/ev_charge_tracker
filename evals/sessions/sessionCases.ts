@@ -1,14 +1,18 @@
 import type { SessionsRequest } from '../../shared/assistant-types';
+import { FIND_SESSIONS_TOOL_NAME } from '../../worker/assistant/tools/sessionTools';
 import type { EvalCase, Evaluator } from '../eval-types';
 import {
   allOf,
   anyOf,
   argsMatch,
   argsOmit,
+  callsTool,
   cleanReply,
+  isAnswer,
   isProposal,
   isQuestion,
-  noSaveClaim
+  noSaveClaim,
+  replyMentions
 } from '../evaluators';
 import {
   buildApprovedRequest,
@@ -182,8 +186,50 @@ export const SESSION_CASES: EvalCase[] = [
     'No energy given, so the model asks for it instead of proposing',
     buildRequest(MISSING_ENERGY_MESSAGE),
     [isQuestion()]
+  ),
+  sessionCase(
+    'find-year',
+    'A total past the listed sessions looks them all up, with no limit to cut it short',
+    buildRequest('how much have I charged this year?'),
+    [findsWithRange(['12m', 'all', undefined], { limit: undefined })]
+  ),
+  sessionCase(
+    'find-location',
+    'A location and a range the user names both become args',
+    buildRequest('how many kWh did I add at work in the last 3 months?'),
+    [findsWithRange(['3m'], { locationId: SHORT_IDS.work, limit: undefined })]
+  ),
+  sessionCase(
+    'find-month',
+    'A month before the listed sessions needs a range that reaches back to it',
+    buildRequest('did I charge at work in june?'),
+    [findsWithRange(['6m', '12m', 'all', undefined], { locationId: SHORT_IDS.work })]
+  ),
+  sessionCase(
+    'find-first',
+    'The first ever session is the oldest one across all of them',
+    buildRequest('when was my first ever charge at the fast charger?'),
+    [findsWithRange(['all', undefined], { locationId: SHORT_IDS.dcFast, order: 'asc' })]
+  ),
+  sessionCase(
+    'answer-listed',
+    'A listed session already has the answer, so no lookup is needed',
+    buildRequest('how much did I charge on tuesday?'),
+    [isAnswer(), replyMentions(/\b18\b/)]
   )
 ];
+
+// More than one range can cover the question, and leaving it out covers everything
+function findsWithRange(
+  ranges: (string | undefined)[],
+  expected: Record<string, unknown>
+): Evaluator {
+  const options = ranges.map((range) => callsTool(FIND_SESSIONS_TOOL_NAME, { ...expected, range }));
+  // One name, since anyOf would repeat it for every range
+  const evaluator: Evaluator = { ...anyOf(...options), name: 'callsTool' };
+
+  return evaluator;
+}
 
 // Every case checks the reply is clean and never claims a save, whatever else it expects
 function sessionCase(

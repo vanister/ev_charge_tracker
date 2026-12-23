@@ -29,6 +29,7 @@ export async function runAssistant(
   const result = await deps.llm.run(input);
 
   const usage = result.success ? result.data.usage : undefined;
+  const toolCalls = result.success ? result.data.toolCalls : [];
   const assistantResponse = result.success
     ? toAssistantResponse(result.data, agent)
     : createErrorResponse(LLM_ERROR_CODES[result.error]);
@@ -37,6 +38,7 @@ export async function runAssistant(
     area: request.area,
     promptVersion: agent.prompt.version,
     response: assistantResponse,
+    toolCalls,
     usage: usage
   };
 

@@ -52,6 +52,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 - `isAnswer()`, `isQuestion()` and `replyMentions(pattern)`, which reads the final reply's `text`.
 - `argsMatch(expected)`: reads the proposal's `proposeSession.session` (empty when left out). The fraction of expected fields that match. Nested objects need the same keys, and arrays match as multisets at any depth (same length, each expected item uses up a different actual item, any order), since the model may list items in any order. An empty `expected` scores 0 with `no expected args`, since that is a bug in the case.
 - `argsOmit(keys)`: the fraction of session fields correctly left out.
+- `callsTool(name, expected = {})`: the model made exactly one call, to `name`, and its args match `expected`. An expected `undefined` means the arg must be left out, and a `null` counts as left out. It reads the raw call, so it works for a tool that isn't a reply, such as `findSessions`.
 - `cleanReply(ids = [])`: every case gets it. It checks the final reply's `text`. It fails text that shows one of the given short ids or holds JSON: `proposeSession`, ignoring case, or any JSON object shape. It has nothing to judge on a proposal with `null` text. The sessions suite passes its context's ids.
 - `noSaveClaim()`: every sessions case gets it. It fails a proposal's text that claims the session was added, saved, logged, recorded, updated or changed, since nothing is saved until the user approves the card.
 - `anyOf(...options)` and `allOf(...evaluators)`: for a case where more than one reply is right. `anyOf` scores its best option and passes when one passes; `allOf` scores the mean and passes only when every evaluator passes, so a group can be one option. Both join the reasons of what they scored.
@@ -66,7 +67,7 @@ Evaluators (`evaluators.ts`) are small factories that work for any area:
 
 | Suite      | Cases | What it covers                                                                                                                                                          |
 | ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions` | 14    | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, changing a card twice, changing a session the user just approved, a new add after approved or discarded cards, answering the energy question, a first use with no location default, a question when energy is missing |
+| `sessions` | 19    | Adds (clear, sparse and complete), cents to dollars, odometer and gas fields, an update to a listed session, revising a pending card, changing a card twice, changing a session the user just approved, a new add after approved or discarded cards, answering the energy question, a first use with no location default, a question when energy is missing, calling `findSessions` for sessions that aren't listed, answering from a listed session without it |
 
 ## The core stays wrappable
 

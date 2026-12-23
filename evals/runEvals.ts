@@ -148,6 +148,7 @@ async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTr
 
   const trial: EvalTrial = {
     response: run.response,
+    toolCalls: run.toolCalls,
     usage: run.usage,
     score: mean(scores.map(({ score }) => score)),
     // Partial credit is for trends; one wrong field is still a wrong card to the user
@@ -164,6 +165,7 @@ function toFailedTrial(error: unknown): EvalTrial {
 
   const failedTrial: EvalTrial = {
     response: createErrorResponse('model_error'),
+    toolCalls: [],
     score: 0,
     passed: false,
     scores: [{ evaluator: 'runTrial', score: 0, reason: `threw ${reason}` }]
