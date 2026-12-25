@@ -8,7 +8,7 @@
 flowchart LR
   npm["npm run eval<br/>(tsx evals/index.ts)"] --> index["index.ts<br/>reads evals/.env and env,<br/>picks suites"]
   index --> runSuite["evalRunner.ts runSuite<br/>connects, prints, saves JSON"]
-  runSuite --> deps["evalDeps.ts<br/>getPlatformProxy → remote env.AI"]
+  runSuite --> deps["evalDeps.ts<br/>remote env.AI, or restAi.ts"]
   runSuite --> core["runEvals.ts<br/>budget guard, k trials per case"]
   core --> run["runAssistant<br/>(the Worker's own turn)"]
   core --> evaluators["evaluators.ts<br/>scores each trial"]
@@ -19,7 +19,7 @@ flowchart LR
 
 ## Running
 
-`npm run eval` needs `wrangler login` once; no token or account id lives in the repo. Options come from the shell or `evals/.env` (gitignored; copy `evals/.env.example`), and a variable set in the shell wins over the file:
+`npm run eval` needs `wrangler login` once, or [REST access](#without-wrangler-login); no token or account id lives in the repo. Options come from the shell or `evals/.env` (gitignored; copy `evals/.env.example`), and a variable set in the shell wins over the file:
 
 | Option         | Default | Meaning                                                                  |
 | -------------- | ------- | ------------------------------------------------------------------------ |
@@ -28,12 +28,25 @@ flowchart LR
 | `EVAL_K`       | 3       | Trials per case                                                          |
 | `EVAL_FORCE`   | off     | `1` runs a suite whose estimate is over the cap                          |
 | `EVAL_VERBOSE` | off     | `1` shows each failing case's conversation and what the model sent back  |
+| `EVAL_REST`    | off     | `1` calls Workers AI over its REST API, without Wrangler's login         |
 
 The assistant config comes from the Worker's vars through `getPlatformProxy`, so `ASSISTANT_STRUCTURED_OUTPUT=false` in `.dev.vars` runs the evals without `response_format`.
 
 Before calling the model, each suite prints its cases and a worst-case neuron estimate: each case's built prompt at 4 characters per token, plus `maxOutputTokens` of output, at Gemma 4 26B rates. A suite over **1,000 neurons** is refused unless forced. Real runs cost about half the estimate (about 10 neurons per call), since Workers AI reports the actual neurons. The process exits 1 when a run can't finish (over budget, no cases matched, quota ran out, Wrangler failed); low scores never fail it.
 
 **Reports.** The console report is colored on a terminal (not when piped or with `NO_COLOR` set). With `EVAL_VERBOSE=1`, each failing case also lists its conversation and the model's responses, with identical responses across trials shown once with a count. `npm run eval:report [file]` prints a saved report again, the newest in `evals/results/` by default, without calling Wrangler or the model.
+
+### Without Wrangler login
+
+`EVAL_REST=1` sends each call to the Workers AI REST API (`restAi.ts`), for machines that can't log in, such as a cloud session. The prompt, parsing and scoring are the same; only the transport differs. Vars still come from Wrangler, with remote bindings off. A failed call prints why, such as a rejected token.
+
+| Variable                | Meaning                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The account that runs the model                                                 |
+| `CLOUDFLARE_API_TOKEN`  | A [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/); leave unset if a proxy adds it |
+| `NODE_USE_ENV_PROXY`    | `1` behind an HTTPS proxy, so Node's `fetch` goes through it                    |
+
+Node reads `NODE_USE_ENV_PROXY` at startup, so set it in the shell, not in `evals/.env`. A Claude cloud environment holds the token as a network secret for `api.cloudflare.com` (header `Authorization`, prefix `Bearer`), so it never enters the session, and sets the other variables in the environment.
 
 **Debugging.** `.zed/debug.json` has three Zed scenarios, each running `node --import tsx` in one process: "Eval: smoke" (create-clear at k = 1, about 11 neurons), "Eval: run" (options from `evals/.env`) and "Eval: current file" (a scratch script, such as one with a fake LLM, which spends nothing).
 
