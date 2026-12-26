@@ -1,5 +1,6 @@
 import type {
   AssistantResponse,
+  Lookup,
   ProposalOutcome,
   SessionContext,
   SessionsRequest,
@@ -8,6 +9,7 @@ import type {
 import {
   MAX_ASSISTANT_TEXT_CHARS,
   MAX_HISTORY_EXCHANGES,
+  type FindSessions,
   type ProposeSession,
   type SessionResponse
 } from '../../shared/assistant-tools';
@@ -16,6 +18,8 @@ import { ASSISTANT_DEFAULT_ERROR_NOTICE, ASSISTANT_ERROR_NOTICES } from '../cons
 import type { AssistantMessage, AssistantReply, CardState } from '../types/assistant-types';
 import { generateId } from '../utilities/dataUtils';
 
+// A lookup and its answer, so both survive in the history
+const MAX_REPLIES_PER_EXCHANGE = 2;
 const NO_REPLY: AssistantReply = { isDisabled: false };
 
 export function createMessage(
@@ -38,24 +42,29 @@ export function clampText(text: string, max: number): string {
 export function buildAssistantRequest(
   message: string,
   history: Turn[],
-  context: SessionContext
+  context: SessionContext,
+  lookup?: Lookup
 ): SessionsRequest {
-  const assistantRequest: SessionsRequest = { area: 'sessions', message, history, context };
+  const assistantRequest: SessionsRequest = {
+    area: 'sessions',
+    message,
+    history,
+    context,
+    ...(lookup && { lookup })
+  };
 
   return assistantRequest;
 }
 
 // Only user messages that got an assistant reply are kept, so each user turn is followed by the
-// assistant's reply, with what the user did with its card
+// assistant's replies, with what the user did with their cards
 export function toHistory(messages: AssistantMessage[]): Turn[] {
-  const history = messages
-    .slice(1)
-    .map((reply, index) => [messages[index], reply] as const)
-    .filter(([message, reply]) => message.role === 'user' && reply.role === 'assistant')
+  const history = toExchanges(messages)
+    .filter((exchange) => exchange.length > 1)
     .slice(-MAX_HISTORY_EXCHANGES)
-    .flatMap(([message, reply]): Turn[] => [
+    .flatMap(([message, ...replies]): Turn[] => [
       { role: 'user', text: message.text },
-      toAssistantTurn(reply)
+      ...replies.slice(-MAX_REPLIES_PER_EXCHANGE).map(toAssistantTurn)
     ]);
 
   return history;
@@ -73,7 +82,8 @@ export function createFailedReply(): AssistantReply {
 // Turns a round trip into what the panel shows
 export function toAssistantReply(
   result: Result<AssistantResponse>,
-  resolve: (proposal: ProposeSession) => AssistantMessage
+  resolve: (proposal: ProposeSession) => AssistantMessage,
+  resolveLookup: (findSessions: FindSessions) => AssistantMessage
 ): AssistantReply {
   if (!result.success) {
     return createFailedReply();
@@ -93,19 +103,23 @@ export function toAssistantReply(
 
   const { reply } = response;
 
+  if (reply.type === 'lookup') {
+    const lookupMessage = resolveLookup(reply.findSessions);
+    const message = lookupMessage.lookup ? { ...lookupMessage, reply } : toQuestion(lookupMessage);
+
+    return { ...NO_REPLY, message };
+  }
+
   if (reply.type !== 'proposal') {
     return { ...NO_REPLY, message: createMessage('assistant', reply.text, { reply }) };
   }
 
   // Every proposal goes to the area's resolver, which turns it into an approval card or a
-  // question, so the model never changes data on its own. A question keeps its own text, since it
-  // asks for a specific missing field, and is replayed as the question it became
+  // question, so the model never changes data on its own
   const resolved = resolve(reply.proposeSession);
 
   if (!resolved.card) {
-    const question = clampText(resolved.text, MAX_ASSISTANT_TEXT_CHARS);
-
-    return { ...NO_REPLY, message: { ...resolved, reply: { type: 'question', text: question } } };
+    return { ...NO_REPLY, message: toQuestion(resolved) };
   }
 
   // The model's lead-in replaces a card's fixed text but stays in front of the app's callout of
@@ -119,12 +133,40 @@ export function toAssistantReply(
   return assistantReply;
 }
 
+// Each user message with the assistant messages up to the next one, leaving out notices
+function toExchanges(messages: AssistantMessage[]): AssistantMessage[][] {
+  const exchanges = messages
+    .filter((message) => message.role !== 'notice')
+    .reduce<AssistantMessage[][]>((groups, message) => {
+      if (message.role === 'user') {
+        return [...groups, [message]];
+      }
+
+      const current = groups.at(-1);
+
+      return current ? [...groups.slice(0, -1), [...current, message]] : groups;
+    }, []);
+
+  return exchanges;
+}
+
+// A question the app asked keeps its own text, since it asks for a specific missing field, and is
+// replayed as the question it became
+function toQuestion(message: AssistantMessage): AssistantMessage {
+  const text = clampText(message.text, MAX_ASSISTANT_TEXT_CHARS);
+  const question: AssistantMessage = { ...message, reply: { type: 'question', text } };
+
+  return question;
+}
+
 function toAssistantTurn(message: AssistantMessage): Turn {
   const outcome = toOutcome(message.cardState);
   const turn: Turn = {
     role: 'assistant',
     reply: toReplayedReply(message),
-    ...(outcome && { outcome })
+    ...(outcome && { outcome }),
+    // != null because a lookup that found 0 sessions is a real count
+    ...(message.matched != null && { matched: message.matched })
   };
 
   return turn;

@@ -122,6 +122,10 @@ function formatResponse({ response, toolCalls = [] }: EvalTrial): string {
 
 // A proposal's session is shown in full, since a wrong or extra field is usually why a case failed
 function formatReply(reply: SessionResponse): string {
+  if (reply.type === 'lookup') {
+    return `lookup ${JSON.stringify(reply.findSessions)}`;
+  }
+
   if (reply.type !== 'proposal') {
     return `${reply.type} ${shorten(reply.text)}`;
   }

@@ -1,9 +1,10 @@
 import {
   sessionResponseSchema,
+  type FindSessions,
   type ProposeSession,
   type SessionResponse
 } from '../../shared/assistant-tools';
-import type { SessionsRequest } from '../../shared/assistant-types';
+import type { Lookup, SessionsRequest } from '../../shared/assistant-types';
 import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_PREFERENCES } from '../../app/constants';
 import { DEFAULT_LOCATIONS } from '../../app/data/constants';
 import type {
@@ -21,6 +22,7 @@ import {
   resolveProposal,
   toShortId
 } from '../../app/helpers/sessionAssistantHelpers';
+import { findSessions, resolveLookup } from '../../app/helpers/sessionLookupHelpers';
 import type { AssistantData, AssistantMessage, CardState } from '../../app/types/assistant-types';
 import { EVAL_TIME_ZONE } from '../evalTimeZone';
 
@@ -79,6 +81,14 @@ const SESSIONS: ChargingSessionRecord[] = [
   createSession('4e8b0a1f-5c9d-4e3b-8f76-1a2c7d9e0b43', OTHER, 22.4, '2026-11-15T13:10')
 ];
 
+// Not in the list on screen, so only a lookup finds them
+const OLDER_SESSIONS: ChargingSessionRecord[] = [
+  createSession('c2a7e5d1-4f83-4b60-9a1e-7d2c8f0b3e65', WORK, 14.5, '2026-09-22T12:15'),
+  createSession('1f5d8b3a-9c42-4e17-b6a8-0e4f7a2d9c51', HOME, 31.5, '2026-09-12T21:00'),
+  createSession('d9b36c80-2a5e-4d94-8f17-c3a0e6b1d728', WORK, 26, '2026-06-09T12:30'),
+  createSession('847ac1e9-6b0d-4a32-95c4-1f8e3d7a0b26', DC_FAST, 44, '2025-03-14T10:20')
+];
+
 // A user who has logged sessions before, so the app has a vehicle and location to fill in
 const DATA: AssistantData = {
   vehicles: VEHICLES,
@@ -119,6 +129,19 @@ export function buildFirstUseRequest(message: string): SessionsRequest {
   const firstUseRequest = toRequest(message, [], FIRST_USE_DATA);
 
   return firstUseRequest;
+}
+
+// The follow-up the app sends once the user approves a lookup, while the context still lists only
+// the sessions on screen
+export function buildFoundRequest(message: string, args: FindSessions): SessionsRequest {
+  const foundRequest = buildAssistantRequest(
+    message,
+    [],
+    buildSessionContext(DATA, NOW, EVAL_TIME_ZONE),
+    findAll(args)
+  );
+
+  return foundRequest;
 }
 
 // The user approved a card, then says something about the session it saved
@@ -179,6 +202,27 @@ export function withQuestion(userText: string, question: string): AssistantMessa
   return messages;
 }
 
+// A user message, the lookup the user approved for it and the answer it led to
+export function withLookup(
+  userText: string,
+  args: FindSessions,
+  answer: string
+): AssistantMessage[] {
+  const lookup = resolveLookup(args, DATA);
+  const messages: AssistantMessage[] = [
+    createMessage('user', userText),
+    {
+      ...lookup,
+      cardState: 'approved',
+      matched: findAll(args).matched,
+      reply: { type: 'lookup', findSessions: args }
+    },
+    createMessage('assistant', answer, { reply: { type: 'answer', text: answer } })
+  ];
+
+  return messages;
+}
+
 // A user message and the card the app made from the model's proposal, as the panel holds them
 export function withCard(
   userText: string,
@@ -198,6 +242,12 @@ export function withCard(
   ];
 
   return messages;
+}
+
+function findAll(args: FindSessions): Lookup {
+  const lookup = findSessions(args, DATA, [...SESSIONS, ...OLDER_SESSIONS]);
+
+  return lookup;
 }
 
 function toRequest(
@@ -240,7 +290,8 @@ function createSession(
     energyKwh,
     ratePerKwh,
     costCents: Math.round(energyKwh * ratePerKwh * 100),
-    chargedAt: Date.parse(`${chargedAt}:00-08:00`)
+    // Local time in the pinned zone, so each date gets its own UTC offset
+    chargedAt: Date.parse(`${chargedAt}:00`)
   };
 
   return session;

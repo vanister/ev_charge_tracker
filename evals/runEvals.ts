@@ -1,5 +1,5 @@
-import type { ErrorCode } from '../shared/assistant-tools';
-import type { AssistantRequest, AssistantResponse, Turn } from '../shared/assistant-types';
+import type { ErrorCode, SessionResponse } from '../shared/assistant-tools';
+import type { AssistantRequest, AssistantResponse, Lookup, Turn } from '../shared/assistant-types';
 import type { Result } from '../shared/result-types';
 import { failure, success } from '../shared/resultUtils';
 import { AGENTS } from '../worker/assistant/agentRegistry';
@@ -205,10 +205,19 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
 function toConversation(request: AssistantRequest): EvalTurn[] {
   const conversation: EvalTurn[] = [
     ...request.history.map(toEvalTurn),
-    { role: 'user', message: request.message }
+    { role: 'user', message: request.message },
+    ...(request.lookup
+      ? [toEvalTurn({ role: 'assistant', reply: toLookupReply(request.lookup) })]
+      : [])
   ];
 
   return conversation;
+}
+
+function toLookupReply({ findSessions }: Lookup): SessionResponse {
+  const lookupReply: SessionResponse = { type: 'lookup', findSessions };
+
+  return lookupReply;
 }
 
 function toEvalTurn(turn: Turn): EvalTurn {

@@ -58,6 +58,20 @@ describe('toAssistantResponse', () => {
     expect(propose({ type: 'add', session: { chargedAt: 'yesterday' } })).toEqual(MODEL_ERROR);
   });
 
+  it('turns a findSessions call into a lookup, and rejects a date it cannot read', () => {
+    const find = (args: unknown) =>
+      toAssistantResponse(
+        { text: '', toolCalls: [{ name: 'findSessions', rawArgs: JSON.stringify(args) }] },
+        AGENT
+      );
+
+    expect(find({ from: '2026-06-01', limit: null })).toEqual({
+      type: 'final',
+      reply: { type: 'lookup', findSessions: { from: '2026-06-01' } }
+    });
+    expect(find({ from: 'june' })).toEqual(MODEL_ERROR);
+  });
+
   it('returns a model error for no call, two calls or an unknown tool', () => {
     const rawArgs = '{"type":"answer","text":"Hi"}';
     const call = { name: 'respond', rawArgs };
@@ -65,7 +79,7 @@ describe('toAssistantResponse', () => {
     expect(toAssistantResponse({ text: rawArgs, toolCalls: [] }, AGENT)).toEqual(MODEL_ERROR);
     expect(toAssistantResponse({ text: '', toolCalls: [call, call] }, AGENT)).toEqual(MODEL_ERROR);
     expect(
-      toAssistantResponse({ text: '', toolCalls: [{ name: 'findSessions', rawArgs }] }, AGENT)
+      toAssistantResponse({ text: '', toolCalls: [{ name: 'deleteSessions', rawArgs }] }, AGENT)
     ).toEqual(MODEL_ERROR);
   });
 });
