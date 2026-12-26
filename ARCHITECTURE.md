@@ -9,7 +9,7 @@ An offline-first React PWA. All user data stays on the device in IndexedDB (Dexi
 | Doc                                | Covers                                                                                    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------- |
 | [Providers](docs/providers.md)     | Provider order and what each provider owns                                                |
-| [Data](docs/data.md)               | Dexie tables, records, `Result<T>` and data hooks                                          |
+| [Data](docs/data.md)               | Dexie tables, records, `Result<T>` and data hooks                                         |
 | [UI](docs/ui.md)                   | Routes, page filters, where UI code lives and design decisions                            |
 | [Assistant](docs/assistant.md)     | Client side of the assistant: state, round trip, components and proposals                 |
 | [Worker](docs/worker.md)           | The assistant API Worker, bindings, request path, logging, and the `shared/` types        |
