@@ -6,7 +6,7 @@ import { Icon } from '../Icon';
 const STATUS: Record<Exclude<CardState, 'pending'>, { icon: IconName; label: string }> = {
   approved: { icon: 'check-circle', label: 'Approved' },
   discarded: { icon: 'x-circle', label: 'Discarded' },
-  replaced: { icon: 'edit', label: 'Replaced by a newer proposal' }
+  replaced: { icon: 'edit', label: 'Replaced by a newer message' }
 };
 
 type ApprovalCardStatusProps = {

@@ -27,7 +27,7 @@ export type ApprovalCard = {
   callout?: string;
 };
 
-// replaced means a newer proposal in the same conversation took its place
+// replaced means a newer proposal took its place, or for a lookup, a newer message
 export type CardState = 'pending' | 'approved' | 'discarded' | 'replaced';
 
 export type AssistantMessage = {
@@ -49,6 +49,8 @@ export type AssistantMessage = {
 export type AssistantReply = {
   message?: AssistantMessage;
   isDisabled: boolean;
+  // How many sessions the lookup behind this reply found
+  matched?: number;
 };
 
 // Local data a request is built from and a proposal is checked against
@@ -67,4 +69,10 @@ export type ClientAssistantArea = {
   area: AssistantArea;
   // Builds the request from the page's data, posts it and resolves any proposal
   requestReply: (message: string, history: Turn[]) => Promise<AssistantReply>;
+  // Runs an approved lookup on the device and asks the question again with what it found
+  answerLookup: (
+    message: string,
+    history: Turn[],
+    findSessions: FindSessions
+  ) => Promise<AssistantReply>;
 };

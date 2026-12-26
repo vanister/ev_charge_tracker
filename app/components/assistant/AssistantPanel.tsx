@@ -14,6 +14,7 @@ type AssistantPanelProps = {
   isExiting: boolean;
   onExited: () => void;
   onSend: (msg: string) => void;
+  onApproveLookup: (messageId: string) => Promise<void>;
 };
 
 export function AssistantPanel(props: AssistantPanelProps) {
@@ -72,7 +73,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         </div>
       </div>
 
-      <AssistantTranscript />
+      <AssistantTranscript onApproveLookup={props.onApproveLookup} />
       <AssistantInput onSend={props.onSend} />
     </div>
   );

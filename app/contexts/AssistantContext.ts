@@ -21,6 +21,7 @@ export type AssistantContextValue = {
   activate: (area: AssistantArea) => void;
   send: (msg: string, assistantArea: ClientAssistantArea) => Promise<void>;
   approve: (messageId: string) => Promise<void>;
+  approveLookup: (messageId: string, assistantArea: ClientAssistantArea) => Promise<void>;
   discard: (messageId: string) => void;
 };
 

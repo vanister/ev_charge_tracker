@@ -8,6 +8,7 @@ import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
 import type {
   AssistantMessage,
   AssistantPanelSize,
+  AssistantReply,
   ClientAssistantArea
 } from '../types/assistant-types';
 
@@ -43,26 +44,22 @@ export function AssistantProvider(props: AssistantProviderProps) {
   const isSendingRef = useRef(false);
   const saveSession = useSaveAssistantSession();
 
-  const send = useCallback(
-    async (msg: string, assistantArea: ClientAssistantArea) => {
-      const { area, requestReply } = assistantArea;
-      const message = msg.trim();
-
-      if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
-        return;
-      }
-
+  // One round trip, with onReply settling whatever started it
+  const runRequest = useCallback(
+    async (
+      area: AssistantArea,
+      request: () => Promise<AssistantReply>,
+      onReply?: (messages: AssistantMessage[], reply: AssistantReply) => void
+    ) => {
       const conversation = conversationRef.current[area];
-      const history = toHistory(state.conversations[area]);
       isSendingRef.current = true;
 
       setState((draft) => {
         draft.isSending = true;
-        draft.conversations[area].push(createMessage('user', message));
       });
 
       // An unexpected throw still ends the send with a notice, so the input never stays locked
-      const reply = await requestReply(message, history).catch((error) => {
+      const reply = await request().catch((error) => {
         console.error('Assistant send failed:', error);
         const failedReply = createFailedReply();
 
@@ -78,14 +75,11 @@ export function AssistantProvider(props: AssistantProviderProps) {
       setState((draft) => {
         draft.isSending = false;
         draft.isDisabled = draft.isDisabled || reply.isDisabled;
+        onReply?.(draft.conversations[area], reply);
 
         // One pending card at a time, so a revised proposal cannot be approved alongside the one it revises
         if (reply.message?.card) {
-          draft.conversations[area]
-            .filter((earlier) => earlier.cardState === 'pending')
-            .forEach((earlier) => {
-              earlier.cardState = 'replaced';
-            });
+          replacePending(draft.conversations[area]);
         }
 
         if (reply.message) {
@@ -93,7 +87,66 @@ export function AssistantProvider(props: AssistantProviderProps) {
         }
       });
     },
-    [state.conversations, setState]
+    [setState]
+  );
+
+  const send = useCallback(
+    async (msg: string, assistantArea: ClientAssistantArea) => {
+      const { area, requestReply } = assistantArea;
+      const message = msg.trim();
+
+      if (isSendingRef.current || !message || message.length > MAX_MESSAGE_CHARS) {
+        return;
+      }
+
+      const history = toHistory(state.conversations[area]);
+
+      setState((draft) => {
+        // Approving an earlier lookup now would put its answer after this message
+        replacePending(draft.conversations[area].filter((earlier) => earlier.lookup));
+        draft.conversations[area].push(createMessage('user', message));
+      });
+
+      await runRequest(area, () => requestReply(message, history));
+    },
+    [state.conversations, setState, runRequest]
+  );
+
+  const approveLookup = useCallback(
+    async (messageId: string, assistantArea: ClientAssistantArea) => {
+      const { area, answerLookup } = assistantArea;
+      const messages = state.conversations[area];
+      const index = messages.findIndex((candidate) => candidate.id === messageId);
+      const card = messages[index];
+      const question = messages
+        .slice(0, index)
+        .reverse()
+        .find(({ role }) => role === 'user');
+      const lookup = card?.cardState === 'pending' ? card.lookup : undefined;
+
+      if (isSendingRef.current || !lookup || !question) {
+        return;
+      }
+
+      const history = toHistory(messages.slice(0, messages.indexOf(question)));
+
+      await runRequest(
+        area,
+        () => answerLookup(question.text, history, lookup),
+        (conversation, reply) => {
+          const approved = conversation.find((candidate) => candidate.id === messageId);
+
+          // A failed follow-up leaves the card open to approve again
+          if (!approved || !reply.message || reply.message.role === 'notice') {
+            return;
+          }
+
+          approved.cardState = 'approved';
+          approved.matched = reply.matched;
+        }
+      );
+    },
+    [state.conversations, runRequest]
   );
 
   const approve = useCallback(
@@ -204,10 +257,30 @@ export function AssistantProvider(props: AssistantProviderProps) {
       activate,
       send,
       approve,
+      approveLookup,
       discard
     }),
-    [state, open, close, togglePanelSize, newConversation, activate, send, approve, discard]
+    [
+      state,
+      open,
+      close,
+      togglePanelSize,
+      newConversation,
+      activate,
+      send,
+      approve,
+      approveLookup,
+      discard
+    ]
   );
 
   return <AssistantContext.Provider value={value}>{props.children}</AssistantContext.Provider>;
+}
+
+function replacePending(messages: AssistantMessage[]) {
+  messages
+    .filter((message) => message.cardState === 'pending')
+    .forEach((message) => {
+      message.cardState = 'replaced';
+    });
 }

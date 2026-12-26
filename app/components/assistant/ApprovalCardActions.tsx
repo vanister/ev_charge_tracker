@@ -4,6 +4,8 @@ import { Button } from '../Button';
 type ApprovalCardActionsProps = {
   onApprove: () => Promise<void>;
   onDiscard: () => void;
+  // Set while another request is running
+  isDisabled?: boolean;
 };
 
 export function ApprovalCardActions(props: ApprovalCardActionsProps) {
@@ -24,7 +26,7 @@ export function ApprovalCardActions(props: ApprovalCardActionsProps) {
       <Button
         variant="primary"
         className="px-4 py-2 text-sm"
-        disabled={isApproving}
+        disabled={isApproving || props.isDisabled}
         onClick={handleApprove}
       >
         {isApproving ? 'Approving...' : 'Approve'}
@@ -32,7 +34,7 @@ export function ApprovalCardActions(props: ApprovalCardActionsProps) {
       <Button
         variant="ghost"
         className="px-3 text-sm"
-        disabled={isApproving}
+        disabled={isApproving || props.isDisabled}
         onClick={props.onDiscard}
       >
         Discard

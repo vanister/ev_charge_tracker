@@ -1,9 +1,11 @@
 import clsx from 'clsx';
 import type { AssistantMessage as AssistantMessageData } from '../../types/assistant-types';
 import { ApprovalCard } from './ApprovalCard';
+import { LookupCard } from './LookupCard';
 
 type AssistantMessageProps = {
   message: AssistantMessageData;
+  onApproveLookup: (messageId: string) => Promise<void>;
 };
 
 export function AssistantMessage(props: AssistantMessageProps) {
@@ -27,6 +29,7 @@ export function AssistantMessage(props: AssistantMessageProps) {
       </p>
 
       {message.card && <ApprovalCard message={message} />}
+      {message.lookup && <LookupCard message={message} onApprove={props.onApproveLookup} />}
     </div>
   );
 }

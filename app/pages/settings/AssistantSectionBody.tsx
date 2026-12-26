@@ -15,8 +15,8 @@ export function AssistantSectionBody() {
       <p className="text-body-secondary text-xs">
         Adds and edits sessions using natural language on the Sessions list. Conversations are never
         saved and only last until you start a new one or reload the app. Only your messages, your
-        vehicle and location names and the sessions in view are sent to a cloud AI model for
-        processing. Off hides it completely.
+        vehicle and location names, the sessions in view and any sessions you let the assistant look
+        up are sent to a cloud AI model for processing. Off hides it completely.
       </p>
       <ButtonRow
         options={ASSISTANT_OPTIONS}
