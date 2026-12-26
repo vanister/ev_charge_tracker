@@ -6,6 +6,7 @@ import { createFailedReply, createMessage, toHistory } from '../helpers/assistan
 import { useImmerState } from '../hooks/useImmerState';
 import { useSaveAssistantSession } from '../hooks/useSaveAssistantSession';
 import type {
+  ApprovalType,
   AssistantMessage,
   AssistantPanelSize,
   AssistantReply,
@@ -149,13 +150,9 @@ export function AssistantProvider(props: AssistantProviderProps) {
     [state.conversations, runRequest]
   );
 
-  const approve = useCallback(
-    async (messageId: string) => {
-      // Captured now, since the user may switch pages while the save runs
-      const { activeArea } = state;
-      const card = state.conversations[activeArea].find(
-        (candidate) => candidate.id === messageId
-      )?.card;
+  const approveProposal = useCallback(
+    async (messageId: string, { area }: ClientAssistantArea) => {
+      const card = state.conversations[area].find((candidate) => candidate.id === messageId)?.card;
 
       if (!card) {
         return;
@@ -169,9 +166,7 @@ export function AssistantProvider(props: AssistantProviderProps) {
       }
 
       setState((draft) => {
-        const approved = draft.conversations[activeArea].find(
-          (candidate) => candidate.id === messageId
-        );
+        const approved = draft.conversations[area].find((candidate) => candidate.id === messageId);
 
         if (approved) {
           approved.cardState = 'approved';
@@ -179,6 +174,15 @@ export function AssistantProvider(props: AssistantProviderProps) {
       });
     },
     [state, setState, saveSession]
+  );
+
+  const approve = useCallback(
+    async (messageId: string, type: ApprovalType, assistantArea: ClientAssistantArea) => {
+      const approvals = { proposal: approveProposal, lookup: approveLookup };
+
+      await approvals[type](messageId, assistantArea);
+    },
+    [approveProposal, approveLookup]
   );
 
   const discard = useCallback(
@@ -257,21 +261,9 @@ export function AssistantProvider(props: AssistantProviderProps) {
       activate,
       send,
       approve,
-      approveLookup,
       discard
     }),
-    [
-      state,
-      open,
-      close,
-      togglePanelSize,
-      newConversation,
-      activate,
-      send,
-      approve,
-      approveLookup,
-      discard
-    ]
+    [state, open, close, togglePanelSize, newConversation, activate, send, approve, discard]
   );
 
   return <AssistantContext.Provider value={value}>{props.children}</AssistantContext.Provider>;

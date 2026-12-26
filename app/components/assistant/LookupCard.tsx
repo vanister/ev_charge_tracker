@@ -1,36 +1,24 @@
-import clsx from 'clsx';
 import { useAssistantContext } from '../../hooks/useAssistantContext';
-import type { AssistantMessage } from '../../types/assistant-types';
-import { ApprovalCardActions } from './ApprovalCardActions';
-import { ApprovalCardStatus } from './ApprovalCardStatus';
+import type { ApprovalType, AssistantMessage } from '../../types/assistant-types';
+import { Card } from './Card';
 
 type LookupCardProps = {
   message: AssistantMessage;
-  onApprove: (messageId: string) => Promise<void>;
+  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
 };
 
-// The question itself is the message above, so the card only holds the answer to it
+// The question itself is the message above, so the card has no body of its own
 export function LookupCard(props: LookupCardProps) {
   const { discard, isSending } = useAssistantContext();
   const { cardState, id } = props.message;
 
   return (
-    <div
-      className={clsx(
-        'lookup-card',
-        'mt-2 w-full rounded-xl border p-3',
-        'bg-background border-default'
-      )}
-    >
-      {!cardState || cardState === 'pending' ? (
-        <ApprovalCardActions
-          isDisabled={isSending}
-          onApprove={() => props.onApprove(id)}
-          onDiscard={() => discard(id)}
-        />
-      ) : (
-        <ApprovalCardStatus cardState={cardState} />
-      )}
-    </div>
+    <Card
+      className="lookup-card"
+      cardState={cardState}
+      isDisabled={isSending}
+      onApprove={() => props.onApprove(id, 'lookup')}
+      onDiscard={() => discard(id)}
+    />
   );
 }

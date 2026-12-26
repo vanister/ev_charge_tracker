@@ -10,7 +10,7 @@ import {
 } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type {
-  ApprovalRow,
+  ProposalRow,
   AssistantData,
   AssistantMessage,
   ResolvedSession,
@@ -211,7 +211,7 @@ function toCardMessage(
 ): AssistantMessage {
   const vehicle = data.vehicles.find((candidate) => candidate.id === session.vehicleId);
   const location = data.locations.find((candidate) => candidate.id === session.locationId);
-  const rows: ApprovalRow[] = [
+  const rows: ProposalRow[] = [
     {
       label: 'Vehicle',
       value: vehicle ? getVehicleDisplayName(vehicle) : 'Unknown vehicle',

@@ -10,7 +10,7 @@ An optional, online-only assistant on the Sessions list that can add or change a
 - Each page builds a `ClientAssistantArea` (`{ area, requestReply, answerLookup }`) and passes it to `Assistant`. Sessions uses `useSessionsAssistantArea(sessionsInView)`.
 - Conversations survive navigation and are cleared only by New conversation or a reload. Nothing is written to IndexedDB or `localStorage`.
 - A reply that arrives after its conversation was reset is dropped. Requests time out after 30 s, and any unexpected error shows the default notice, so the input never stays locked.
-- Each message is one request and one JSON response. Approving a lookup sends a second one: `approveLookup` calls `answerLookup`, which runs `findSessions` over every saved session and asks the question again with the result. The area hook reads preferences and date format fresh on every send.
+- Each message is one request and one JSON response. Approving a lookup sends a second one: `approve` calls `answerLookup`, which runs `findSessions` over every saved session and asks the question again with the result. The area hook reads preferences and date format fresh on every send.
 
 ## Replies
 

@@ -3,9 +3,10 @@ import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { AssistantEmptyState } from './AssistantEmptyState';
 import { AssistantMessage } from './AssistantMessage';
 import { AssistantThinking } from './AssistantThinking';
+import type { ApprovalType } from '../../types/assistant-types';
 
 type AssistantTranscriptProps = {
-  onApproveLookup: (messageId: string) => Promise<void>;
+  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
 };
 
 export function AssistantTranscript(props: AssistantTranscriptProps) {
@@ -21,11 +22,7 @@ export function AssistantTranscript(props: AssistantTranscriptProps) {
       {messages.length === 0 && <AssistantEmptyState area={activeArea} />}
 
       {messages.map((message) => (
-        <AssistantMessage
-          key={message.id}
-          message={message}
-          onApproveLookup={props.onApproveLookup}
-        />
+        <AssistantMessage key={message.id} message={message} onApprove={props.onApprove} />
       ))}
 
       {isSending && <AssistantThinking />}

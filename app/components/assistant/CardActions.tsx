@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Button } from '../Button';
 
-type ApprovalCardActionsProps = {
+type CardActionsProps = {
   onApprove: () => Promise<void>;
   onDiscard: () => void;
   // Set while another request is running
   isDisabled?: boolean;
 };
 
-export function ApprovalCardActions(props: ApprovalCardActionsProps) {
+export function CardActions(props: CardActionsProps) {
   const [isApproving, setIsApproving] = useState(false);
 
   const handleApprove = async () => {
@@ -22,7 +22,7 @@ export function ApprovalCardActions(props: ApprovalCardActionsProps) {
   };
 
   return (
-    <div className="approval-card-actions flex gap-2">
+    <div className="card-actions flex gap-2">
       <Button
         variant="primary"
         className="px-4 py-2 text-sm"

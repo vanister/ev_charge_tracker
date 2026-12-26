@@ -6,6 +6,7 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { AssistantInput } from './AssistantInput';
 import { AssistantTranscript } from './AssistantTranscript';
+import type { ApprovalType } from '../../types/assistant-types';
 
 const EXIT_ANIMATION_NAME = 'panel-down';
 
@@ -14,7 +15,7 @@ type AssistantPanelProps = {
   isExiting: boolean;
   onExited: () => void;
   onSend: (msg: string) => void;
-  onApproveLookup: (messageId: string) => Promise<void>;
+  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
 };
 
 export function AssistantPanel(props: AssistantPanelProps) {
@@ -73,7 +74,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         </div>
       </div>
 
-      <AssistantTranscript onApproveLookup={props.onApproveLookup} />
+      <AssistantTranscript onApprove={props.onApprove} />
       <AssistantInput onSend={props.onSend} />
     </div>
   );

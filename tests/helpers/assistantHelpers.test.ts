@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createMessage, toAssistantReply, toHistory } from '../../app/helpers/assistantHelpers';
-import type { ApprovalCard, AssistantMessage } from '../../app/types/assistant-types';
+import type { SessionProposal, AssistantMessage } from '../../app/types/assistant-types';
 import { assistantRequestSchema, type SessionResponse } from '../../shared/assistant-tools';
 
-const CARD: ApprovalCard = {
+const CARD: SessionProposal = {
   session: { vehicleId: 'v', locationId: 'l', energyKwh: 30, ratePerKwh: 0.1, chargedAt: 1 },
   rows: [{ label: 'Energy', value: '30.0 kWh', isDefaulted: false }]
 };
@@ -35,7 +35,7 @@ function final(reply: SessionResponse) {
   return { success: true, data: { type: 'final', reply } } as const;
 }
 
-function cardMessage(card: ApprovalCard, text = 'Review it'): AssistantMessage {
+function cardMessage(card: SessionProposal, text = 'Review it'): AssistantMessage {
   return createMessage('assistant', text, { card, cardState: 'pending', reply: PROPOSAL });
 }
 

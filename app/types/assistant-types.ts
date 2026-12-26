@@ -11,18 +11,18 @@ export type ResolvedSession = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
 
 export type SessionField = keyof ResolvedSession;
 
-export type ApprovalRow = {
+export type ProposalRow = {
   label: string;
   value: string;
   // Filled in by the assistant on its own, so the user can spot it before approving
   isDefaulted: boolean;
 };
 
-export type ApprovalCard = {
+export type SessionProposal = {
   // Set for an update, missing for a new session
   sessionId?: string;
   session: ResolvedSession;
-  rows: ApprovalRow[];
+  rows: ProposalRow[];
   // The app's note on the fields it filled in, kept apart so a model lead-in never replaces it
   callout?: string;
 };
@@ -30,11 +30,14 @@ export type ApprovalCard = {
 // replaced means a newer proposal took its place, or for a lookup, a newer message
 export type CardState = 'pending' | 'approved' | 'discarded' | 'replaced';
 
+// What kind of card an approval came from
+export type ApprovalType = 'proposal' | 'lookup';
+
 export type AssistantMessage = {
   id: string;
   role: 'user' | 'assistant' | 'notice';
   text: string;
-  card?: ApprovalCard;
+  card?: SessionProposal;
   cardState?: CardState;
   // Set only on a lookup's message, which shares the card states
   lookup?: FindSessions;
