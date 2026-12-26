@@ -35,7 +35,7 @@ export function Assistant(props: AssistantProps) {
         isExiting={isExiting}
         onExited={finishExit}
         onSend={(msg) => send(msg, props.assistantArea)}
-        onApprove={(messageId, type) => approve(messageId, type, props.assistantArea)}
+        onApprove={(messageId) => approve(messageId, props.assistantArea)}
       />,
       document.body
     );

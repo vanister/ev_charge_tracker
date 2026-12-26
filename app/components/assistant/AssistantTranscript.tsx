@@ -3,10 +3,9 @@ import { useAssistantContext } from '../../hooks/useAssistantContext';
 import { AssistantEmptyState } from './AssistantEmptyState';
 import { AssistantMessage } from './AssistantMessage';
 import { AssistantThinking } from './AssistantThinking';
-import type { ApprovalType } from '../../types/assistant-types';
 
 type AssistantTranscriptProps = {
-  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
+  onApprove: (messageId: string) => Promise<void>;
 };
 
 export function AssistantTranscript(props: AssistantTranscriptProps) {

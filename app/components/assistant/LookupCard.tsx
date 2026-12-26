@@ -1,25 +1,29 @@
 import { useAssistantContext } from '../../hooks/useAssistantContext';
-import type { ApprovalType, AssistantMessage } from '../../types/assistant-types';
+import type { AssistantMessage } from '../../types/assistant-types';
 import { Card } from './Card';
 
 type LookupCardProps = {
   message: AssistantMessage;
-  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
+  onApprove: (messageId: string) => Promise<void>;
 };
 
 export function LookupCard(props: LookupCardProps) {
   const { discard, isSending } = useAssistantContext();
-  const { cardState, id } = props.message;
+  const { card, id, text } = props.message;
+
+  if (card?.type !== 'lookup') {
+    return null;
+  }
 
   return (
     <Card
       className="lookup-card"
-      cardState={cardState}
+      cardState={card.state}
       isDisabled={isSending}
-      onApprove={() => props.onApprove(id, 'lookup')}
+      onApprove={() => props.onApprove(id)}
       onDiscard={() => discard(id)}
     >
-      <p className="text-body text-sm break-words">{props.message.text}</p>
+      <p className="text-body text-sm break-words">{text}</p>
     </Card>
   );
 }

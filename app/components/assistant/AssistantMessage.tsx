@@ -1,14 +1,11 @@
 import clsx from 'clsx';
-import type {
-  ApprovalType,
-  AssistantMessage as AssistantMessageData
-} from '../../types/assistant-types';
+import type { AssistantMessage as AssistantMessageData } from '../../types/assistant-types';
 import { LookupCard } from './LookupCard';
 import { ProposalCard } from './ProposalCard';
 
 type AssistantMessageProps = {
   message: AssistantMessageData;
-  onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
+  onApprove: (messageId: string) => Promise<void>;
 };
 
 export function AssistantMessage(props: AssistantMessageProps) {
@@ -22,7 +19,7 @@ export function AssistantMessage(props: AssistantMessageProps) {
       )}
     >
       {/* A lookup's question is the body of its card, so it gets no bubble of its own */}
-      {!message.lookup && (
+      {message.card?.type !== 'lookup' && (
         <p
           className={clsx('max-w-[85%] rounded-2xl px-3 py-2 text-sm break-words', {
             'bg-primary text-white': message.role === 'user',
@@ -34,8 +31,12 @@ export function AssistantMessage(props: AssistantMessageProps) {
         </p>
       )}
 
-      {message.card && <ProposalCard message={message} onApprove={props.onApprove} />}
-      {message.lookup && <LookupCard message={message} onApprove={props.onApprove} />}
+      {message.card?.type === 'proposal' && (
+        <ProposalCard message={message} onApprove={props.onApprove} />
+      )}
+      {message.card?.type === 'lookup' && (
+        <LookupCard message={message} onApprove={props.onApprove} />
+      )}
     </div>
   );
 }

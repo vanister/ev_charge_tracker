@@ -22,6 +22,7 @@ An optional, online-only assistant on the Sessions list that can add or change a
 
 - A card with filled-in vehicle, location, rate or date gets a callout naming those fields. The proposal's `text`, when set, replaces the fixed line but never the callout.
 - Card states are `pending`, `approved`, `discarded` and `replaced`. A new card replaces any pending one, so only one can be approved. A new message also replaces an open lookup.
+- A message holds its card in one `card` prop, told apart by `type`, with the card's state inside. A new kind of card adds a member to `MessageCard`.
 - A lookup is marked approved once a reply arrives, and stays pending after a notice. Discard makes no request.
 - Saving (`useSaveAssistantSession`) works like the session form, including last used vehicle and location.
 

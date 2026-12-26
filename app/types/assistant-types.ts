@@ -30,19 +30,19 @@ export type SessionProposal = {
 // replaced means a newer proposal took its place, or for a lookup, a newer message
 export type CardState = 'pending' | 'approved' | 'discarded' | 'replaced';
 
-// What kind of card an approval came from
-export type ApprovalType = 'proposal' | 'lookup';
+// Everything a card under a message needs, told apart by type, so a new kind of card adds a member
+// here rather than a field on the message
+export type MessageCard = { state: CardState } & (
+  | { type: 'proposal'; proposal: SessionProposal }
+  // matched is how many sessions an approved lookup found
+  | { type: 'lookup'; findSessions: FindSessions; matched?: number }
+);
 
 export type AssistantMessage = {
   id: string;
   role: 'user' | 'assistant' | 'notice';
   text: string;
-  card?: SessionProposal;
-  cardState?: CardState;
-  // Set only on a lookup's message, which shares the card states
-  lookup?: FindSessions;
-  // How many sessions an approved lookup found
-  matched?: number;
+  card?: MessageCard;
   // What the model sent, replayed in the history so it can revise a proposal without decoding
   // display text. A proposal the app turned into a question is kept as that question
   reply?: SessionResponse;

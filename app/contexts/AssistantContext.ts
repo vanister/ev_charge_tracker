@@ -1,7 +1,6 @@
 import { createContext } from 'react';
 import type { AssistantArea } from '../../shared/assistant-types';
 import type {
-  ApprovalType,
   AssistantMessage,
   AssistantPanelSize,
   ClientAssistantArea
@@ -21,11 +20,7 @@ export type AssistantContextValue = {
   newConversation: () => void;
   activate: (area: AssistantArea) => void;
   send: (msg: string, assistantArea: ClientAssistantArea) => Promise<void>;
-  approve: (
-    messageId: string,
-    type: ApprovalType,
-    assistantArea: ClientAssistantArea
-  ) => Promise<void>;
+  approve: (messageId: string, assistantArea: ClientAssistantArea) => Promise<void>;
   discard: (messageId: string) => void;
 };
 

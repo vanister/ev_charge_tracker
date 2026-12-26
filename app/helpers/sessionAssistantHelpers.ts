@@ -251,8 +251,11 @@ function toCardMessage(
   const callout = describeDefaults(defaulted);
 
   const cardMessage = createMessage('assistant', callout ?? APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value), callout },
-    cardState: 'pending'
+    card: {
+      type: 'proposal',
+      state: 'pending',
+      proposal: { sessionId, session, rows: rows.filter((row) => !!row.value), callout }
+    }
   });
 
   return cardMessage;

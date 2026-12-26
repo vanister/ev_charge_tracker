@@ -74,6 +74,6 @@ describe('resolveLookup', () => {
     const message = resolveLookup({ locationId: 'zzzzz' }, DATA);
 
     expect(message.text).toBe('Which location: Work?');
-    expect(message.lookup).toBeUndefined();
+    expect(message.card).toBeUndefined();
   });
 });
