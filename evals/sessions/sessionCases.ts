@@ -1,3 +1,4 @@
+import type { FindSessions } from '../../shared/assistant-tools';
 import type { SessionsRequest } from '../../shared/assistant-types';
 import type { EvalCase, Evaluator } from '../eval-types';
 import {
@@ -17,9 +18,11 @@ import {
   buildApprovedRequest,
   buildEditedRequest,
   buildFirstUseRequest,
+  buildFoundRequest,
   buildRequest,
   SHORT_IDS,
   withCard,
+  withLookup,
   withQuestion
 } from './sessionFixtures';
 
@@ -230,8 +233,76 @@ export const SESSION_CASES: EvalCase[] = [
     'A listed session already has the answer, so no lookup is needed',
     buildRequest('how much did I charge on tuesday?'),
     [isAnswer(), replyMentions(/\b18\b/)]
+  ),
+  foundCase(
+    'answer-found-month',
+    'One session in the month asked about answers it',
+    'did I charge at work in june?',
+    { locationId: SHORT_IDS.work, from: '2026-06-01', to: '2026-06-30' },
+    /June 9(?:th)?\b|\b26\b/
+  ),
+  foundCase(
+    'answer-found-first',
+    'The oldest found session is the first ever charge',
+    'when was my first ever charge at the fast charger?',
+    { locationId: SHORT_IDS.dcFast, order: 'asc' },
+    /March 14(?:th)?\b/
+  ),
+  foundCase(
+    'answer-found-total',
+    'A total over two found sessions is added up right',
+    'how many kWh did I add at work in the last 3 months?',
+    { locationId: SHORT_IDS.work, from: '2026-08-28' },
+    /\b32\.5\b/
+  ),
+  foundCase(
+    'answer-found-year',
+    'A total over eight found sessions is added up right',
+    'how much have I charged this year?',
+    { from: '2026-01-01', to: '2026-12-31' },
+    /\b230\.1\b/
+  ),
+  foundCase(
+    'answer-found-none',
+    'No session found, so the answer says there were none',
+    'did I charge at work in july?',
+    { locationId: SHORT_IDS.work, from: '2026-07-01', to: '2026-07-31' },
+    /\b(?:no|not|none)\b|n['’]t\b/i
+  ),
+  sessionCase(
+    'add-after-lookup',
+    'A new add after an answered lookup copies nothing from it',
+    buildRequest(
+      'add 25 kWh',
+      withLookup(
+        'did I charge at work in june?',
+        { locationId: SHORT_IDS.work, from: '2026-06-01', to: '2026-06-30' },
+        'Yes, you added 26 kWh at Work on June 9.'
+      )
+    ),
+    [
+      isProposal('add'),
+      argsMatch({ energyKwh: 25 }),
+      argsOmit(['id', 'locationId', 'chargedAt', 'notes'])
+    ]
   )
 ];
+
+// The follow-up to an approved lookup, which the model must answer from what was found
+function foundCase(
+  id: string,
+  description: string,
+  message: string,
+  args: FindSessions,
+  mentions: RegExp
+): EvalCase {
+  const evalCase = sessionCase(id, description, buildFoundRequest(message, args), [
+    isAnswer(),
+    replyMentions(mentions)
+  ]);
+
+  return evalCase;
+}
 
 // Every case checks the reply is clean and never claims a save, whatever else it expects
 function sessionCase(
@@ -241,7 +312,8 @@ function sessionCase(
   evaluators: Evaluator[]
 ): EvalCase {
   const { vehicles, locations, sessions } = request.context;
-  const ids = [...vehicles, ...locations, ...sessions].map(({ id }) => id);
+  const found = request.lookup?.sessions ?? [];
+  const ids = [...vehicles, ...locations, ...sessions, ...found].map(({ id }) => id);
 
   const evalCase: EvalCase = {
     id,

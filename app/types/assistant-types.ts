@@ -1,4 +1,4 @@
-import type { SessionResponse } from '../../shared/assistant-tools';
+import type { FindSessions, SessionResponse } from '../../shared/assistant-tools';
 import type { AssistantArea, Turn } from '../../shared/assistant-types';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type { UserPreferences } from './preference-types';
@@ -36,6 +36,10 @@ export type AssistantMessage = {
   text: string;
   card?: ApprovalCard;
   cardState?: CardState;
+  // Set only on a lookup's message, which shares the card states
+  lookup?: FindSessions;
+  // How many sessions an approved lookup found
+  matched?: number;
   // What the model sent, replayed in the history so it can revise a proposal without decoding
   // display text. A proposal the app turned into a question is kept as that question
   reply?: SessionResponse;

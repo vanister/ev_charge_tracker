@@ -1,8 +1,12 @@
 import type { SessionResponse } from '../../shared/assistant-tools';
-import type { AssistantRequest, ProposalOutcome, Turn } from '../../shared/assistant-types';
+import type { AssistantRequest, Lookup, ProposalOutcome, Turn } from '../../shared/assistant-types';
 import { AGENTS } from './agentRegistry';
 import type { LlmMessage, LlmMessageToolCall } from './llm-types';
-import { PROPOSE_SESSION_TOOL_NAME, RESPOND_TOOL_NAME } from './tools/sessionTools';
+import {
+  FIND_SESSIONS_TOOL_NAME,
+  PROPOSE_SESSION_TOOL_NAME,
+  RESPOND_TOOL_NAME
+} from './tools/sessionTools';
 
 const ENTITIES: Record<string, string> = { '<': '&lt;', '>': '&gt;' };
 const OUTCOME_RESULTS: Record<ProposalOutcome, string> = {
@@ -10,6 +14,8 @@ const OUTCOME_RESULTS: Record<ProposalOutcome, string> = {
   discarded: 'The user discarded it.'
 };
 const JSON_ESCAPES: Record<string, string> = { '<': '\\u003c', '>': '\\u003e' };
+
+const LOOKUP_CALL_ID = 'call-lookup';
 
 // The context rides in the newest user turn only, so the system prompt
 // never changes and older turns carry no stale data.
@@ -24,7 +30,8 @@ export function buildPrompt(request: AssistantRequest): LlmMessage[] {
     {
       role: 'user',
       content: `<context>${escapedContext}</context>\nuser message: ${escapedMessage}`
-    }
+    },
+    ...(request.lookup ? toLookupMessages(request.lookup) : [])
   ];
 
   const prompt: LlmMessage[] = [
@@ -53,11 +60,7 @@ function toLlmMessages(turn: Turn, index: number): LlmMessage[] {
   }
 
   const callId = `call-${index}`;
-  const call: LlmMessage = {
-    role: 'assistant',
-    content: '',
-    tool_calls: [{ id: callId, type: 'function', function: toFunctionCall(turn.reply) }]
-  };
+  const call = toCallMessage(callId, toFunctionCall(turn.reply));
 
   if (!turn.outcome) {
     return [call];
@@ -65,15 +68,62 @@ function toLlmMessages(turn: Turn, index: number): LlmMessage[] {
 
   const callWithResult: LlmMessage[] = [
     call,
-    { role: 'tool', content: OUTCOME_RESULTS[turn.outcome], tool_call_id: callId }
+    {
+      role: 'tool',
+      content: toToolResult(turn.reply, turn.outcome, turn.matched),
+      tool_call_id: callId
+    }
   ];
 
   return callWithResult;
 }
 
+// The model's lookup and what the app found, after the question it answers
+function toLookupMessages({ findSessions, ...found }: Lookup): LlmMessage[] {
+  const functionCall = {
+    name: FIND_SESSIONS_TOOL_NAME,
+    arguments: toPromptSafeJson(findSessions)
+  };
+  const lookupMessages: LlmMessage[] = [
+    toCallMessage(LOOKUP_CALL_ID, functionCall),
+    {
+      role: 'tool',
+      content: toPromptSafeJson(found),
+      tool_call_id: LOOKUP_CALL_ID
+    }
+  ];
+
+  return lookupMessages;
+}
+
+function toCallMessage(id: string, functionCall: LlmMessageToolCall['function']): LlmMessage {
+  const callMessage: LlmMessage = {
+    role: 'assistant',
+    content: '',
+    tool_calls: [{ id, type: 'function', function: functionCall }]
+  };
+
+  return callMessage;
+}
+
+// A replayed lookup keeps only how many sessions it found, so later messages stay small
+function toToolResult(reply: SessionResponse, outcome: ProposalOutcome, matched = 0): string {
+  if (reply.type === 'lookup' && outcome === 'approved') {
+    return `The user approved it and it found ${matched} sessions, which are no longer shown.`;
+  }
+
+  const toolResult = OUTCOME_RESULTS[outcome];
+
+  return toolResult;
+}
+
 function toFunctionCall(reply: SessionResponse): LlmMessageToolCall['function'] {
   if (reply.type === 'proposal') {
     return { name: PROPOSE_SESSION_TOOL_NAME, arguments: toPromptSafeJson(reply.proposeSession) };
+  }
+
+  if (reply.type === 'lookup') {
+    return { name: FIND_SESSIONS_TOOL_NAME, arguments: toPromptSafeJson(reply.findSessions) };
   }
 
   const functionCall = { name: RESPOND_TOOL_NAME, arguments: toPromptSafeJson(reply) };

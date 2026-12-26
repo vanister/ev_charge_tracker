@@ -145,7 +145,7 @@ export function replyMentions(pattern: RegExp): Evaluator {
   const evaluator: Evaluator = {
     name: 'replyMentions',
     evaluate: ({ response }) => {
-      const text = finalReply(response)?.text;
+      const text = replyText(response);
 
       if (!text) {
         return fail(`no text in ${describe(response)}`);
@@ -166,7 +166,7 @@ export function cleanReply(ids: string[] = []): Evaluator {
   const evaluator: Evaluator = {
     name: 'cleanReply',
     evaluate: ({ response }) => {
-      const text = finalReply(response)?.text;
+      const text = replyText(response);
 
       if (!text) {
         return undefined;
@@ -320,6 +320,14 @@ function isReplyType(type: 'answer' | 'question'): Evaluator {
 
 function finalReply(response: AssistantResponse): SessionResponse | undefined {
   return response.type === 'final' ? response.reply : undefined;
+}
+
+// A lookup has no text, and a proposal's can be null
+function replyText(response: AssistantResponse): string | undefined {
+  const reply = finalReply(response);
+  const text = reply && 'text' in reply ? (reply.text ?? undefined) : undefined;
+
+  return text;
 }
 
 // A proposal with no session fields still has args, so argsMatch scores it field by field

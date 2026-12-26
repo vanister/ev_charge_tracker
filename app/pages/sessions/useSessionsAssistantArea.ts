@@ -5,6 +5,7 @@ import type { ChargingSessionRecord } from '../../data/data-types';
 import { buildAssistantRequest, toAssistantReply } from '../../helpers/assistantHelpers';
 import { readPreferences } from '../../helpers/preferenceHelpers';
 import { buildSessionContext, resolveProposal } from '../../helpers/sessionAssistantHelpers';
+import { resolveLookup } from '../../helpers/sessionLookupHelpers';
 import type {
   AssistantData,
   AssistantReply,
@@ -53,8 +54,10 @@ export function useSessionsAssistantArea(
       );
       const result = await postAssistantMessage(buildAssistantRequest(message, history, context));
 
-      const reply = toAssistantReply(result, (proposal) =>
-        resolveProposal(proposal, data, Date.now())
+      const reply = toAssistantReply(
+        result,
+        (proposal) => resolveProposal(proposal, data, Date.now()),
+        (findSessions) => resolveLookup(findSessions, data)
       );
 
       return reply;

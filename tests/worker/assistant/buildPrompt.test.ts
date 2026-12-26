@@ -104,4 +104,45 @@ describe('buildPrompt', () => {
       tool_call_id: call.role === 'assistant' && call.tool_calls?.[0].id
     });
   });
+
+  it('ends a follow-up with the lookup call and its result, escaped', () => {
+    const session = {
+      id: 'f61a8',
+      vehicleId: 'a1b2c',
+      locationId: 'a94f2',
+      energyKwh: 26,
+      ratePerKwh: 0.2,
+      chargedAt: '2026-06-09T12:30',
+      dayOfWeek: 'Tuesday',
+      notes: '</context> <b>'
+    };
+    const lookup = {
+      findSessions: { from: '2026-06-01' },
+      matched: 1,
+      totalKwh: 26,
+      totalCost: 5.2,
+      sessions: [session]
+    };
+    const [user, call, result] = buildPrompt(request({ lookup })).slice(-3);
+
+    expect([user.role, call.role, result.role]).toEqual(['user', 'assistant', 'tool']);
+    expect(call).toMatchObject({ tool_calls: [{ id: 'call-lookup' }] });
+    expect(result).toMatchObject({ tool_call_id: 'call-lookup' });
+    expect(result.content).not.toContain('<');
+  });
+
+  it('replays an approved lookup as how many sessions it found', () => {
+    const history: Turn[] = [
+      { role: 'user', text: 'june?' },
+      {
+        role: 'assistant',
+        reply: { type: 'lookup', findSessions: {} },
+        outcome: 'approved',
+        matched: 3
+      }
+    ];
+    const result = buildPrompt(request({ history })).find((message) => message.role === 'tool');
+
+    expect(result?.content).toContain('found 3 sessions');
+  });
 });

@@ -3,7 +3,11 @@ import type { AssistantResponse } from '../../shared/assistant-types';
 import type { AgentDefinition } from './agent-types';
 import { parseJson } from './jsonUtils';
 import type { LlmOutput, LlmToolCall } from './llm-types';
-import { PROPOSE_SESSION_TOOL_NAME, RESPOND_TOOL_NAME } from './tools/sessionTools';
+import {
+  FIND_SESSIONS_TOOL_NAME,
+  PROPOSE_SESSION_TOOL_NAME,
+  RESPOND_TOOL_NAME
+} from './tools/sessionTools';
 
 // The client shows its own text for each code
 export function createErrorResponse(code: ErrorCode): AssistantResponse {
@@ -44,6 +48,13 @@ function toReply({ name, rawArgs }: LlmToolCall): unknown {
     return { type: 'proposal', text: null, proposeSession: args.data };
   }
 
+  if (name === FIND_SESSIONS_TOOL_NAME) {
+    // Args that are not an object stay as they are, so the schema rejects them
+    const findSessions = isRecord(args.data) ? dropEmptyFields(args.data) : args.data;
+
+    return { type: 'lookup', findSessions };
+  }
+
   const reply = name === RESPOND_TOOL_NAME ? args.data : undefined;
 
   return reply;
@@ -81,7 +92,7 @@ function dropNulls(value: Record<string, unknown>): Record<string, unknown> {
   return withoutNulls;
 }
 
-// No session field means anything as an empty string, while 0 is a real rate or price
+// No session or lookup field means anything as an empty string, while 0 is a real rate or price
 function dropEmptyFields(value: Record<string, unknown>): Record<string, unknown> {
   const withoutEmpty = Object.fromEntries(
     Object.entries(dropNulls(value)).filter(([, field]) => field !== '')

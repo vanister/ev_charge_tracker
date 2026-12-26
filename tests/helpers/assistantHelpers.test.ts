@@ -29,6 +29,8 @@ function resolvingTo(message: AssistantMessage) {
   return () => message;
 }
 
+const noLookup = resolvingTo(createMessage('assistant', 'Which location?'));
+
 function final(reply: SessionResponse) {
   return { success: true, data: { type: 'final', reply } } as const;
 }
@@ -44,18 +46,18 @@ describe('toAssistantReply', () => {
     const answer = { type: 'answer', text: 'Hi' } as const;
     const question = { type: 'question', text: 'How many kWh?' } as const;
 
-    expect(toAssistantReply(final(answer), ask)).toMatchObject({
+    expect(toAssistantReply(final(answer), ask, noLookup)).toMatchObject({
       message: { role: 'assistant', text: 'Hi', reply: answer },
       isDisabled: false
     });
-    expect(toAssistantReply(final(question), ask).message).toMatchObject({
+    expect(toAssistantReply(final(question), ask, noLookup).message).toMatchObject({
       text: 'How many kWh?',
       reply: question
     });
   });
 
   it('shows a notice when the request fails', () => {
-    const reply = toAssistantReply({ success: false, error: 'network' }, ask);
+    const reply = toAssistantReply({ success: false, error: 'network' }, ask, noLookup);
 
     expect(reply.message).toMatchObject({
       role: 'notice',
@@ -66,11 +68,13 @@ describe('toAssistantReply', () => {
   it('maps error codes to notices and disables quietly', () => {
     const limited = toAssistantReply(
       { success: true, data: { type: 'error', code: 'rate_limited' } },
-      ask
+      ask,
+      noLookup
     );
     const disabled = toAssistantReply(
       { success: true, data: { type: 'error', code: 'disabled' } },
-      ask
+      ask,
+      noLookup
     );
 
     expect(limited.message?.text).toBe('Too many messages. Try again in a minute.');
@@ -79,14 +83,14 @@ describe('toAssistantReply', () => {
 
   it('hands a proposal to the resolver and keeps the card text when the model sent none', () => {
     const card = cardMessage(CARD);
-    const { message } = toAssistantReply(final(PROPOSAL), resolvingTo(card));
+    const { message } = toAssistantReply(final(PROPOSAL), resolvingTo(card), noLookup);
 
     expect(message).toMatchObject({ text: 'Review it', card: CARD, reply: PROPOSAL });
   });
 
   it('shows the lead-in on a card and keeps the card', () => {
     const reply = { ...PROPOSAL, text: 'Got it, take a look.' };
-    const { message } = toAssistantReply(final(reply), resolvingTo(cardMessage(CARD)));
+    const { message } = toAssistantReply(final(reply), resolvingTo(cardMessage(CARD)), noLookup);
 
     expect(message).toMatchObject({ text: 'Got it, take a look.', card: CARD, reply });
   });
@@ -96,7 +100,7 @@ describe('toAssistantReply', () => {
     const card = cardMessage({ ...CARD, callout }, callout);
     const reply = { ...PROPOSAL, text: 'Got it.' };
 
-    expect(toAssistantReply(final(reply), resolvingTo(card)).message?.text).toBe(
+    expect(toAssistantReply(final(reply), resolvingTo(card), noLookup).message?.text).toBe(
       `Got it. ${callout}`
     );
   });
@@ -104,9 +108,27 @@ describe('toAssistantReply', () => {
   it('keeps a resolver question as written and replays it as that question', () => {
     const reply = { ...PROPOSAL, text: 'Sure thing.' };
 
-    expect(toAssistantReply(final(reply), ask).message).toMatchObject({
+    expect(toAssistantReply(final(reply), ask, noLookup).message).toMatchObject({
       text: 'How many kWh?',
       reply: { type: 'question', text: 'How many kWh?' }
+    });
+  });
+});
+
+describe('toAssistantReply with a lookup', () => {
+  const lookup = { type: 'lookup', findSessions: {} } as const;
+  const ask = resolvingTo(createMessage('assistant', 'unused'));
+
+  it('keeps the model lookup on a resolved one, and asks a question otherwise', () => {
+    const resolved = createMessage('assistant', 'Look?', { lookup: {}, cardState: 'pending' });
+    const question = createMessage('assistant', 'Which location?');
+
+    expect(toAssistantReply(final(lookup), ask, resolvingTo(resolved)).message?.reply).toEqual(
+      lookup
+    );
+    expect(toAssistantReply(final(lookup), ask, resolvingTo(question)).message?.reply).toEqual({
+      type: 'question',
+      text: 'Which location?'
     });
   });
 });
@@ -160,6 +182,31 @@ describe('toHistory', () => {
     const request = { area: 'sessions', message: 'hi', history, context: CONTEXT };
 
     expect(history).toHaveLength(8);
+    expect(assistantRequestSchema.safeParse(request).success).toBe(true);
+  });
+
+  it('keeps both the lookup and its answer for each exchange, with a count of 0', () => {
+    const lookup = { type: 'lookup', findSessions: {} } as const;
+    const messages = Array.from({ length: 5 }, (_, i) => [
+      createMessage('user', `q${i}`),
+      createMessage('assistant', 'Look?', {
+        lookup: {},
+        cardState: 'approved',
+        matched: 0,
+        reply: lookup
+      }),
+      createMessage('assistant', 'None.')
+    ]).flat();
+    const history = toHistory(messages);
+    const request = { area: 'sessions', message: 'hi', history, context: CONTEXT };
+
+    expect(history).toHaveLength(12);
+    expect(history[1]).toEqual({
+      role: 'assistant',
+      reply: lookup,
+      outcome: 'approved',
+      matched: 0
+    });
     expect(assistantRequestSchema.safeParse(request).success).toBe(true);
   });
 });

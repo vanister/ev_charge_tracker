@@ -161,6 +161,48 @@ export function resolveProposal(
   return cardMessage;
 }
 
+export function toContextSession(session: ChargingSessionRecord): ContextSession {
+  const contextSession: ContextSession = {
+    id: toShortId(session.id),
+    vehicleId: toShortId(session.vehicleId),
+    locationId: toShortId(session.locationId),
+    energyKwh: session.energyKwh,
+    ratePerKwh: session.ratePerKwh,
+    chargedAt: timestampToDatetimeLocal(session.chargedAt),
+    dayOfWeek: formatWeekday(session.chargedAt),
+    notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
+  };
+
+  return contextSession;
+}
+
+// A truncated id becomes a question instead of picking whichever record starts with it, while a full
+// id the model echoes still matches. Short ids can collide in theory; the first match wins until that
+// is a real problem
+export function findByShortId<T extends { id: string }>(
+  records: T[],
+  shortId: string
+): T | undefined {
+  const wanted = shortId.trim().toLowerCase();
+
+  if (wanted.length < SHORT_ID_LENGTH) {
+    return undefined;
+  }
+
+  const match = records.find((record) => record.id.toLowerCase().startsWith(wanted));
+
+  return match;
+}
+
+export function askWhich(label: string, names: string[]): AssistantMessage {
+  const question =
+    names.length > 0
+      ? ask(`Which ${label}: ${names.join(', ')}?`)
+      : ask(`Add a ${label} in Settings first.`);
+
+  return question;
+}
+
 function toCardMessage(
   sessionId: string | undefined,
   session: ResolvedSession,
@@ -247,37 +289,8 @@ function toGasPriceCents(
   return cents;
 }
 
-function toContextSession(session: ChargingSessionRecord): ContextSession {
-  const contextSession: ContextSession = {
-    id: toShortId(session.id),
-    vehicleId: toShortId(session.vehicleId),
-    locationId: toShortId(session.locationId),
-    energyKwh: session.energyKwh,
-    ratePerKwh: session.ratePerKwh,
-    chargedAt: timestampToDatetimeLocal(session.chargedAt),
-    dayOfWeek: formatWeekday(session.chargedAt),
-    notes: session.notes ? clampText(session.notes, MAX_NOTES_CHARS) : undefined
-  };
-
-  return contextSession;
-}
-
 function hasMoreSessions(data: AssistantData): boolean {
   return data.sessions.length > MAX_CONTEXT_SESSIONS;
-}
-
-// A truncated id becomes a question instead of picking whichever record starts with it, while a full id the
-// model echoes still matches. Short ids can collide in theory; the first match wins until that is a real problem
-function findByShortId<T extends { id: string }>(records: T[], shortId: string): T | undefined {
-  const wanted = shortId.trim().toLowerCase();
-
-  if (wanted.length < SHORT_ID_LENGTH) {
-    return undefined;
-  }
-
-  const match = records.find((record) => record.id.toLowerCase().startsWith(wanted));
-
-  return match;
 }
 
 function preferOrOnly<T extends VehicleRecord | LocationRecord>(
@@ -288,15 +301,6 @@ function preferOrOnly<T extends VehicleRecord | LocationRecord>(
     records.find((record) => record.id === preferredId) ??
     (records.length === 1 ? records[0] : undefined)
   );
-}
-
-function askWhich(label: string, names: string[]): AssistantMessage {
-  const question =
-    names.length > 0
-      ? ask(`Which ${label}: ${names.join(', ')}?`)
-      : ask(`Add a ${label} in Settings first.`);
-
-  return question;
 }
 
 function ask(text: string): AssistantMessage {

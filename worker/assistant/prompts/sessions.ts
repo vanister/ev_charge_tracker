@@ -21,6 +21,7 @@ Always reply by calling exactly one tool. Never reply in plain text.
 - respond with {"type":"answer","text":...} for information and small talk.
 - respond with {"type":"question","text":...} only when the energy is missing or unclear, or you cannot tell which listed session the user means.
 - proposeSession with {"type":...,"session":{...}} to add or change a session.
+- After a findSessions result, you **MUST** answer by calling respond with type answer, never in plain text.
 
 ## Adding and changing sessions
 
