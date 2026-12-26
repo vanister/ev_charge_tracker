@@ -2,29 +2,26 @@
 
 [← Architecture index](../ARCHITECTURE.md)
 
-Providers wrap the app in a specific order. New providers must slot into this hierarchy correctly.
+Order matters, new providers must slot into this hierarchy.
 
 ```tsx
 <ErrorBoundary>
+  {/* Dexie db instance */}
   <DatabaseProvider>
-    // Dexie db instance
+    {/* light, dark or system theme */}
     <ThemeProvider>
-      // light, dark or system theme
+      {/* seeds defaults, loads config */}
       <AppInitializationProvider>
-        // seeds defaults, loads config
         <RouterProvider>
           <App>
             <ToastProvider>
-              // toast notifications
+              {/* vehicles and locations, live */}
               <VehiclesAndLocationsProvider>
-                // vehicles and locations, live
+                {/* assistant state for every route */}
                 <AssistantProvider>
-                  // assistant state for every route, above Layout
                   <Outlet>
 ```
 
-`VehiclesAndLocationsProvider` subscribes once to a Dexie `liveQuery` over vehicles and locations (`observeVehiclesAndLocations` in `app/data/liveQueries.ts`) and renders `FullscreenLoader` until the first read, so pages can build their initial state straight from the lists. Saves anywhere show up on every page without a reload.
-
-`AssistantProvider` sits above every route so each area's conversation is not tied to one page; it lasts until the user starts a new one. It lives in `App`, inside `ToastProvider`, because `Toast` renders a router `Link` and so must stay inside the router.
-
-`LayoutConfigProvider` is rendered inside `Layout.tsx` (wraps the main content area with tab bar/header state). `Layout` wraps `<Outlet />` in `PageTransition` for the enter animation.
+- `VehiclesAndLocationsProvider` shows `FullscreenLoader` until the first `liveQuery` read, so pages can build initial state straight from the lists.
+- `AssistantProvider` sits above every route so conversations survive navigation. It must stay inside the router because `Toast` renders a `Link`.
+- `Layout.tsx` renders `LayoutConfigProvider` (tab bar and header state) and wraps `<Outlet />` in `PageTransition`.

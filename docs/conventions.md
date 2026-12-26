@@ -2,57 +2,36 @@
 
 [← Architecture index](../ARCHITECTURE.md)
 
-[AGENTS.md](../AGENTS.md) holds the coding rules; this covers where things go and how a new feature fits in.
+Where things go and how a new feature fits in. Coding rules are in [AGENTS.md](../AGENTS.md).
 
-## File Organization Conventions
+## Folders
 
 ```
-shared/               ← types, tool schemas and Result, used by Worker and client
-worker/               ← Cloudflare Worker: entry, assistant endpoint, prompts, tools
-evals/                ← manual assistant evals against the real model
-e2e/                  ← Playwright checks with the assistant API mocked (npm run e2e)
-tests/                ← Vitest tests, mirroring app/, worker/ and shared/
+shared/          types, tool schemas and Result, used by Worker and client
+worker/          Cloudflare Worker (assistant endpoint, prompts, tools)
+evals/           manual assistant evals against the real model
+e2e/             Playwright checks with the assistant API mocked
+tests/           Vitest tests, mirroring the source folders
 app/
-├── components/       ← shared, reusable UI components
-│   └── assistant/    ← assistant button, panel, transcript, approval card
-├── contexts/         ← React.createContext definitions only
-├── providers/        ← context provider components
-├── hooks/            ← custom hooks (data access + UI behavior)
-├── data/             ← Dexie db, schemas, constants, data-types
-├── types/            ← shared types used across features
-├── helpers/          ← domain logic (session grouping, stats, charts)
-├── clients/          ← network clients (assistant API)
-├── utilities/        ← pure functions (dates, formatting, backup, theme)
-├── pages/
-│   ├── layout/       ← app shell (header, bottom tab bar, page transition)
-│   ├── dashboard/    ← stats, charts, recent sessions, gas comparison
-│   ├── sessions/     ← session list, details/form, date grouping
-│   ├── maintenance/  ← maintenance records list (vehicle filter), details/form
-│   ├── settings/     ← settings, locations, backup, theme, assistant opt-out
-│   │   └── vehicles/ ← vehicles settings section, details/form
-│   └── onboarding/   ← 4-step wizard
-├── App.tsx           ← root component (init check, then providers)
-├── main.tsx          ← entry point (provider hierarchy)
-├── router.tsx        ← route definitions
-├── constants.ts      ← app-wide constants
-└── index.css         ← global styles + Tailwind
+├── components/  shared UI (assistant/ holds the assistant UI)
+├── contexts/    createContext definitions only
+├── providers/   context providers
+├── hooks/       data access and UI behavior
+├── data/        Dexie db and schemas
+├── types/       types shared across features
+├── helpers/     domain logic
+├── clients/     network clients
+├── utilities/   pure functions
+└── pages/       one folder per feature, plus layout/
 ```
 
-**Rules:**
-- Types stay close to their feature; move to `app/types/` only when shared across features
-- No barrel/index files
-- One component per file
-- Feature-specific types live in `<feature>-types.ts` files alongside the feature
+## Adding a feature
 
-## Key Patterns for New Features
+1. **Data hook** in `app/hooks/use<Entity>.ts`, following the existing CRUD hooks.
+2. **Pages**: a list page and a details page that handles create and edit.
+3. **Route** in `router.tsx`, inside the Layout children.
+4. **Types** in `<feature>-types.ts` next to the feature. Move to `app/types/` only when shared.
+5. **Soft delete** with `isActive: ActiveState` (0/1), filtered by `.where('isActive').equals(1)`.
+6. **Forms** use `useImmerState`, `FormInput`/`FormSelect`/`FormTextarea`, `FormFooter` and `useNavigationGuard`.
 
-1. **Data hook:** Create in `app/hooks/use<Entity>.ts`, follow the CRUD pattern from existing hooks. Define input types locally unless shared.
-2. **Page pair:** List page + Details page (handles create/edit via route param presence).
-3. **Route:** Add to `router.tsx` inside the Layout children array.
-4. **Types:** Feature-specific types in a `<feature>-types.ts` file next to the feature components.
-5. **Soft delete:** Use `isActive: ActiveState` (0/1) — filter with `.where('isActive').equals(1)`.
-6. **Forms:** Use `useImmerState` for form state. `FormInput`/`FormSelect`/`FormTextarea` for fields. `FormFooter` for action buttons. `useNavigationGuard` for unsaved changes.
-7. **Page setup:** Call `usePageConfig(title)` at the top of each page component.
-8. **Cost fields:** Store as `costCents` (integer). Display with `formatCost()`.
-9. **Date fields:** Store as epoch ms (`number`). Display with `formatDate()` / `formatDateTime()`.
-10. **Toasts:** Use `useToast().showToast({ message, variant })` for user feedback after mutations.
+Page titles, cost and date storage, and toasts are covered in [AGENTS.md](../AGENTS.md).
