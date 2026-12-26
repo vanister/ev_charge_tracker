@@ -17,7 +17,7 @@ An optional, online-only assistant on the Sessions list that can add or change a
 | Reply                | What the app does                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------- |
 | `answer`, `question` | Shows the text                                                                     |
-| `lookup`             | `resolveLookup` asks the user to approve, with a `LookupCard` underneath   |
+| `lookup`             | `resolveLookup` asks the user to approve, in a `LookupCard`   |
 | `proposal`           | `resolveProposal` makes an approval card (Approve, Discard) or a short question     |
 
 - A card with filled-in vehicle, location, rate or date gets a callout naming those fields. The proposal's `text`, when set, replaces the fixed line but never the callout.

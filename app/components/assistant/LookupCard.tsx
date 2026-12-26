@@ -7,7 +7,6 @@ type LookupCardProps = {
   onApprove: (messageId: string, type: ApprovalType) => Promise<void>;
 };
 
-// The question itself is the message above, so the card has no body of its own
 export function LookupCard(props: LookupCardProps) {
   const { discard, isSending } = useAssistantContext();
   const { cardState, id } = props.message;
@@ -19,6 +18,8 @@ export function LookupCard(props: LookupCardProps) {
       isDisabled={isSending}
       onApprove={() => props.onApprove(id, 'lookup')}
       onDiscard={() => discard(id)}
-    />
+    >
+      <p className="text-body text-sm break-words">{props.message.text}</p>
+    </Card>
   );
 }
