@@ -32,7 +32,7 @@ export const SESSION_TOOLS: ToolDefinition[] = [
   {
     name: FIND_SESSIONS_TOOL_NAME,
     description:
-      'Look up the saved sessions, including ones not in context.sessions. Use it when context.sessions cannot answer the question.',
+      'Look up the saved sessions, including ones not in context.sessions. Use it when context.sessions cannot answer the question. When the user names a time span, always set from, even with a location or vehicle.',
     argsSchema: findSessionsSchema
   }
 ];
