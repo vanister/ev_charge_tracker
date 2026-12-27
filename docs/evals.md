@@ -17,7 +17,7 @@ A manual harness that runs `runAssistant` against the real model, scores the rep
 | `EVAL_VERBOSE` | off     | `1` shows failing conversations and responses    |
 | `EVAL_REST`    | off     | `1` uses the Workers AI REST API                 |
 
-- A suite whose worst-case estimate is over 1,000 neurons is refused unless forced. Real runs cost about half.
+- A suite whose worst-case estimate is over 1,000 neurons is refused unless forced. Real runs cost about half. A full `sessions` run is over that even at k=1, so it needs `EVAL_FORCE=1`.
 - Exit code 1 means a run couldn't finish. Low scores never fail it.
 - Worker vars in `.dev.vars` apply to evals too.
 - `npm run eval:report [file]` reprints a saved report, the newest by default, without calling the model.
