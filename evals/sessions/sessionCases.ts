@@ -218,6 +218,21 @@ export const SESSION_CASES: EvalCase[] = [
     ]
   ),
   sessionCase(
+    'find-location-year',
+    'A location and this year both become args, so older years are not counted',
+    buildRequest('how much did I charge at work this year?'),
+    [
+      findsSessions(
+        [
+          { from: '2026-01-01' },
+          { from: '2026-01-01', to: TODAY },
+          { from: '2026-01-01', to: '2026-12-31' }
+        ],
+        { locationId: SHORT_IDS.work, limit: undefined }
+      )
+    ]
+  ),
+  sessionCase(
     'find-month',
     'A month before the listed sessions becomes its first and last day',
     buildRequest('did I charge at work in june?'),
