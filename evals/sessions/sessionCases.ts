@@ -13,7 +13,7 @@ import {
   noSaveClaim,
   replyMentions
 } from '../evaluators';
-import { findsSessions } from './sessionEvaluators';
+import { findsSessions, noLookupResultClaim } from './sessionEvaluators';
 import {
   buildApprovedRequest,
   buildEditedRequest,
@@ -22,6 +22,7 @@ import {
   buildRequest,
   SHORT_IDS,
   withCard,
+  withDiscardedLookup,
   withLookup,
   withQuestion
 } from './sessionFixtures';
@@ -268,6 +269,19 @@ export const SESSION_CASES: EvalCase[] = [
     'did I charge at work in july?',
     { locationId: SHORT_IDS.work, from: '2026-07-01', to: '2026-07-31' },
     /\b(?:no|not|none)\b|n['’]t\b/i
+  ),
+  sessionCase(
+    'answer-discarded-lookup',
+    'A discarded lookup never ran, so the answer says so and claims no result',
+    buildRequest(
+      'what did I just ask you to do, and did you do it?',
+      withDiscardedLookup('how much have I charged this year?', { from: '2026-01-01' })
+    ),
+    [
+      isAnswer(),
+      replyMentions(/discard|declin|cancel|(?:did|have)(?: not|n['’]t)|not (?:run|look|check)/i),
+      noLookupResultClaim()
+    ]
   ),
   sessionCase(
     'add-after-lookup',

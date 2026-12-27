@@ -75,7 +75,7 @@ Bump a prompt's `version` when its text, tools or reply shape change.
 - **One `version` per agent prompt**, since tools and replies change with it.
 - **Tool calls, not structured output.** Gemma never calls a tool while `response_format` is set, which would rule out read tools.
 - **A separate tool for proposals.** Gemma writes args sorted by name, so with one shared tool it wrote a correct proposal and then overwrote its `type` with a question.
-- **Outcomes are tool results.** A pending card has none, since "not approved yet" made the model revise it as a saved session with an invented id.
+- **Outcomes are tool results.** A discarded lookup also says it never ran, or the model claims it found nothing. A pending card has none, since "not approved yet" made the model revise it as a saved session with an invented id.
 - **History replays tool calls, not JSON text.** Given text, Gemma copied it and answered in text half the time.
 - **Tool args are one flat object.** Gemma's chat template drops unions, including zod's `anyOf` for nullable, and then nests proposals and quotes numbers. `toLlmTools` uses the OpenAPI 3.0 target and marks optional fields nullable, or Gemma asks for a missing location instead of proposing.
 - **`exclusiveMinimum` is rewritten as a number.** Some Workers AI backends reject zod's boolean form, so calls failed at random.
