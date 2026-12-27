@@ -232,7 +232,11 @@ export function withDiscardedLookup(userText: string, args: FindSessions): Assis
   const lookup = resolveLookup(args, DATA);
   const messages: AssistantMessage[] = [
     createMessage('user', userText),
-    { ...lookup, cardState: 'discarded', reply: { type: 'lookup', findSessions: args } }
+    {
+      ...lookup,
+      card: { type: 'lookup', state: 'discarded', findSessions: args },
+      reply: { type: 'lookup', findSessions: args }
+    }
   ];
 
   return messages;
