@@ -112,6 +112,11 @@ function toToolResult(reply: SessionResponse, outcome: ProposalOutcome, matched 
     return `The user approved it and it found ${matched} sessions, which are no longer shown.`;
   }
 
+  // Without saying it never ran, the model claimed the discarded lookup found nothing
+  if (reply.type === 'lookup') {
+    return 'The user discarded it, so no lookup ran and you do not know what it would have found.';
+  }
+
   const toolResult = OUTCOME_RESULTS[outcome];
 
   return toolResult;

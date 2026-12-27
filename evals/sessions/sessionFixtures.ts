@@ -223,6 +223,17 @@ export function withLookup(
   return messages;
 }
 
+// A user message and the lookup the user discarded, so it never ran
+export function withDiscardedLookup(userText: string, args: FindSessions): AssistantMessage[] {
+  const lookup = resolveLookup(args, DATA);
+  const messages: AssistantMessage[] = [
+    createMessage('user', userText),
+    { ...lookup, cardState: 'discarded', reply: { type: 'lookup', findSessions: args } }
+  ];
+
+  return messages;
+}
+
 // A user message and the card the app made from the model's proposal, as the panel holds them
 export function withCard(
   userText: string,
