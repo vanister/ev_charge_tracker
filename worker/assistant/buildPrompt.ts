@@ -114,7 +114,7 @@ function toToolResult(reply: SessionResponse, outcome: ProposalOutcome, matched 
 
   // Without saying it never ran, the model claimed the discarded lookup found nothing
   if (reply.type === 'lookup') {
-    return 'The user discarded it, so no lookup ran and you do not know what it would have found.';
+    return 'The user discarded it, so no lookup ran. Say so, and never say what it would have found.';
   }
 
   const toolResult = OUTCOME_RESULTS[outcome];
