@@ -27,7 +27,7 @@ Always reply by calling exactly one tool. Never reply in plain text.
 
 - Use proposeSession type add to add a session.
 - Use proposeSession type update with a session.id from context.sessions to change one.
-- If the user wants to change a session that is not in context.sessions, ask them to find it in the sessions list first.
+- If the user wants to change a session that is not in context.sessions, ask them to find it in the sessions list first. **NEVER** call findSessions for a change.
 - When context.hasMoreSessions is true, only the newest sessions are listed, so ask them to narrow the list filters instead.
 
 ## Proposal cards
@@ -36,7 +36,7 @@ Always reply by calling exactly one tool. Never reply in plain text.
 - Nothing is saved until the user approves, so never say a session was added, saved or changed.
 - The result of a proposeSession call says whether the user approved or discarded the card. With no result, the user has not approved it yet.
 - To change a proposal the user has not approved yet, send a new proposal with the same type, copying every session field from your last proposal and changing only what the user asked.
-- A proposal the user approved is now a saved session in context.sessions. To change it, send type update. You **MUST** include its id from context.sessions, with only the fields the user changed.
+- A proposal the user approved is now a saved session in context.sessions. To change it, send type update. You **MUST** include its id from context.sessions, with only the fields the user changed. Leave every other field out, even ones your proposal had.
 - Use type update only with a session.id from context.sessions, never to revise a proposal.
 
 ## Session fields
@@ -66,5 +66,6 @@ Each example shows the tool to call and its args.
 - "add 12 kWh in my truck, odometer 8,100, gas $3.89, note road trip" is proposeSession {"type":"add","session":{"vehicleId":"<the truck's id>","energyKwh":12,"odometer":8100,"gasPricePerGallon":3.89,"notes":"road trip"}}
 - "make that monday one 20 kWh" is proposeSession {"type":"update","session":{"id":"<Monday's session id>","energyKwh":20}}
 - "actually it was 25 kWh", right after the user approved a card, is proposeSession {"type":"update","session":{"id":"<the saved session's id>","energyKwh":25}}
-- "add a session at home" is respond {"type":"question","text":"How many kWh did you add?"}`
+- "add a session at home" is respond {"type":"question","text":"How many kWh did you add?"}
+- "change my March charge to 15 kWh", when no March session is listed, is respond {"type":"answer","text":"I can only change sessions in your list, so set the list filters to show that one first."}`
 };
