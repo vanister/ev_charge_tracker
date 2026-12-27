@@ -1,4 +1,5 @@
 import {
+  MAX_CONTEXT_SESSIONS,
   sessionResponseSchema,
   type FindSessions,
   type ProposeSession,
@@ -131,6 +132,14 @@ export function buildFirstUseRequest(message: string): SessionsRequest {
   return firstUseRequest;
 }
 
+// More sessions than the context holds, so the list on screen is cut off
+export function buildLongListRequest(message: string): SessionsRequest {
+  const sessions = [...SESSIONS, ...buildOctoberSessions()];
+  const longListRequest = toRequest(message, [], { ...DATA, sessions });
+
+  return longListRequest;
+}
+
 // The follow-up the app sends once the user approves a lookup, while the context still lists only
 // the sessions on screen
 export function buildFoundRequest(message: string, args: FindSessions): SessionsRequest {
@@ -261,6 +270,18 @@ export function withCard(
   ];
 
   return messages;
+}
+
+// One a day, newest first like the list
+function buildOctoberSessions(): ChargingSessionRecord[] {
+  const sessions = Array.from({ length: MAX_CONTEXT_SESSIONS }, (_, index) => {
+    const day = `${MAX_CONTEXT_SESSIONS - index}`.padStart(2, '0');
+    const id = `e${day}00000-0000-4000-8000-000000000000`;
+
+    return createSession(id, HOME, 20, `2026-10-${day}T19:00`);
+  });
+
+  return sessions;
 }
 
 function findAll(args: FindSessions): Lookup {

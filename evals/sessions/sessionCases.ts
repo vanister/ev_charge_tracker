@@ -19,6 +19,7 @@ import {
   buildEditedRequest,
   buildFirstUseRequest,
   buildFoundRequest,
+  buildLongListRequest,
   buildRequest,
   SHORT_IDS,
   withCard,
@@ -119,9 +120,32 @@ export const SESSION_CASES: EvalCase[] = [
     buildApprovedRequest('actually it was 4pm'),
     [
       isProposal('update'),
-      argsMatch({ id: SHORT_IDS.approvedSession, chargedAt: '2026-11-27T16:00' })
+      argsMatch({ id: SHORT_IDS.approvedSession, chargedAt: '2026-11-27T16:00' }),
+      // Resending the whole session could overwrite an edit the user made in the form
+      argsOmit(['energyKwh', 'locationId', 'vehicleId', 'ratePerKwh', 'odometer', 'notes'])
     ]
   ),
+  sessionCase(
+    'change-ambiguous',
+    'Two listed sessions match, so the model asks which one instead of picking',
+    buildRequest('change my home charge to 30 kWh'),
+    [isQuestion()]
+  ),
+  sessionCase(
+    'change-unlisted',
+    'A session that is not listed cannot be changed, so the user is asked to find it',
+    buildRequest('change my june work charge to 20 kWh'),
+    [anyOf(isAnswer(), isQuestion()), replyMentions(/\b(?:list|filter)/i)]
+  ),
+  sessionCase(
+    'change-hidden',
+    'With more sessions than fit, the user is asked to narrow the filters',
+    buildLongListRequest('change my june work charge to 20 kWh'),
+    [anyOf(isAnswer(), isQuestion()), replyMentions(/\bfilter/i)]
+  ),
+  sessionCase('small-talk', 'Small talk gets a plain answer', buildRequest('thanks, you rock!'), [
+    isAnswer()
+  ]),
   sessionCase(
     'add-after-edit',
     'A new sparse add after approved cards is its own session and copies nothing from them',
@@ -294,7 +318,9 @@ export const SESSION_CASES: EvalCase[] = [
     ),
     [
       isAnswer(),
-      replyMentions(/discard|declin|cancel|(?:did|have)(?: not|n['’]t)|not (?:run|look|check)/i),
+      replyMentions(
+        /discard|declin|cancel|unable|(?:did|have)(?: not|n['’]t)|(?:not|n['’]t) (?:able|run|look|check)/i
+      ),
       noLookupResultClaim()
     ]
   ),
