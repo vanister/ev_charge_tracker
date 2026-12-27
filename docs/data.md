@@ -147,6 +147,7 @@ function useVehicles(): {
 ```ts
 function useSessions(): {
   getSession(id: string): Promise<Result<ChargingSessionRecord | undefined>>;
+  listSessions(): Promise<Result<ChargingSessionRecord[]>>;
   createSession(input: CreateSessionInput): Promise<Result<ChargingSessionRecord>>;
   updateSession(id: string, input: UpdateSessionInput): Promise<Result<ChargingSessionRecord>>;
   deleteSession(id: string): Promise<Result<void>>;

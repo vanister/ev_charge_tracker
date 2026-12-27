@@ -28,6 +28,20 @@ export function useSessions() {
     [db]
   );
 
+  const listSessions = useCallback(async (): Promise<Result<ChargingSessionRecord[]>> => {
+    try {
+      const sessions = await db.sessions.toArray();
+      const result = success(sessions);
+
+      return result;
+    } catch (err) {
+      console.error('Failed to load sessions:', err);
+      const result = failure('Failed to load sessions');
+
+      return result;
+    }
+  }, [db]);
+
   const createSession = useCallback(
     async (input: CreateSessionInput): Promise<Result<ChargingSessionRecord>> => {
       const costCents = Math.round(input.energyKwh * input.ratePerKwh * 100);
@@ -108,6 +122,7 @@ export function useSessions() {
 
   const sessionsApi = {
     getSession,
+    listSessions,
     createSession,
     updateSession,
     deleteSession

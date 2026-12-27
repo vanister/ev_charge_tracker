@@ -10,7 +10,7 @@ import {
 } from '../../shared/assistant-tools';
 import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
 import type {
-  ApprovalRow,
+  ProposalRow,
   AssistantData,
   AssistantMessage,
   ResolvedSession,
@@ -211,7 +211,7 @@ function toCardMessage(
 ): AssistantMessage {
   const vehicle = data.vehicles.find((candidate) => candidate.id === session.vehicleId);
   const location = data.locations.find((candidate) => candidate.id === session.locationId);
-  const rows: ApprovalRow[] = [
+  const rows: ProposalRow[] = [
     {
       label: 'Vehicle',
       value: vehicle ? getVehicleDisplayName(vehicle) : 'Unknown vehicle',
@@ -251,8 +251,11 @@ function toCardMessage(
   const callout = describeDefaults(defaulted);
 
   const cardMessage = createMessage('assistant', callout ?? APPROVAL_PROMPT, {
-    card: { sessionId, session, rows: rows.filter((row) => !!row.value), callout },
-    cardState: 'pending'
+    card: {
+      type: 'proposal',
+      state: 'pending',
+      proposal: { sessionId, session, rows: rows.filter((row) => !!row.value), callout }
+    }
   });
 
   return cardMessage;

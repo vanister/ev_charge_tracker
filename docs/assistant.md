@@ -7,21 +7,23 @@ An optional, online-only assistant on the Sessions list that can add or change a
 ## State and round trip
 
 - `AssistantProvider` owns all state: one conversation per area, open state, panel size, sending, disabled. It knows nothing about page data.
-- Each page builds a `ClientAssistantArea` (`{ area, requestReply }`) and passes it to `Assistant`. Sessions uses `useSessionsAssistantArea(sessionsInView)`.
+- Each page builds a `ClientAssistantArea` (`{ area, requestReply, answerLookup }`) and passes it to `Assistant`. Sessions uses `useSessionsAssistantArea(sessionsInView)`.
 - Conversations survive navigation and are cleared only by New conversation or a reload. Nothing is written to IndexedDB or `localStorage`.
 - A reply that arrives after its conversation was reset is dropped. Requests time out after 30 s, and any unexpected error shows the default notice, so the input never stays locked.
-- Each message is one request and one JSON response. The area hook reads preferences and date format fresh on every send.
+- Each message is one request and one JSON response. Approving a lookup sends a second one: `approve` calls `answerLookup`, which runs `findSessions` over every saved session and asks the question again with the result. The area hook reads preferences and date format fresh on every send.
 
 ## Replies
 
 | Reply                | What the app does                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------- |
 | `answer`, `question` | Shows the text                                                                     |
-| `lookup`             | `resolveLookup` asks the user to approve (no buttons until the lookup card ships)   |
+| `lookup`             | `resolveLookup` asks the user to approve, in a `LookupCard`   |
 | `proposal`           | `resolveProposal` makes an approval card (Approve, Discard) or a short question     |
 
 - A card with filled-in vehicle, location, rate or date gets a callout naming those fields. The proposal's `text`, when set, replaces the fixed line but never the callout.
-- Card states are `pending`, `approved`, `discarded` and `replaced`. A new card replaces any pending one, so only one can be approved.
+- Card states are `pending`, `approved`, `discarded` and `replaced`. A new card replaces any pending one, so only one can be approved. A new message also replaces an open lookup.
+- A message holds its card in one `card` prop, told apart by `type`, with the card's state inside. A new kind of card adds a member to `MessageCard`.
+- A lookup is marked approved once a reply arrives, and stays pending after a notice. Discard makes no request.
 - Saving (`useSaveAssistantSession`) works like the session form, including last used vehicle and location.
 
 ## History

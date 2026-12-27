@@ -13,7 +13,7 @@ type AssistantProps = {
 };
 
 export function Assistant(props: AssistantProps) {
-  const { isOpen, isDisabled, send, activate } = useAssistantContext();
+  const { isOpen, isDisabled, send, approve, activate } = useAssistantContext();
   const { preferences } = useUserPreferences();
   const { area } = props.assistantArea;
   const { isPanelShown, isExiting, finishExit } = useAssistantPanelExit(isOpen);
@@ -35,6 +35,7 @@ export function Assistant(props: AssistantProps) {
         isExiting={isExiting}
         onExited={finishExit}
         onSend={(msg) => send(msg, props.assistantArea)}
+        onApprove={(messageId) => approve(messageId, props.assistantArea)}
       />,
       document.body
     );

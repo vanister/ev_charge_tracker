@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { Result } from '../../shared/result-types';
 import { failure, success } from '../../shared/resultUtils';
 import { readPreferences, writePreferences } from '../helpers/preferenceHelpers';
-import type { ApprovalCard } from '../types/assistant-types';
+import type { SessionProposal } from '../types/assistant-types';
 import { useSessions } from './useSessions';
 import { useToast } from './useToast';
 
@@ -12,7 +12,7 @@ export function useSaveAssistantSession() {
   const { showToast } = useToast();
 
   const saveSession = useCallback(
-    async (card: ApprovalCard): Promise<Result<void>> => {
+    async (card: SessionProposal): Promise<Result<void>> => {
       const { sessionId, session } = card;
       const result = sessionId
         ? await updateSession(sessionId, session)
