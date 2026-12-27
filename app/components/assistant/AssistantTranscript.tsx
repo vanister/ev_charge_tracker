@@ -4,7 +4,11 @@ import { AssistantEmptyState } from './AssistantEmptyState';
 import { AssistantMessage } from './AssistantMessage';
 import { AssistantThinking } from './AssistantThinking';
 
-export function AssistantTranscript() {
+type AssistantTranscriptProps = {
+  onApprove: (messageId: string) => Promise<void>;
+};
+
+export function AssistantTranscript(props: AssistantTranscriptProps) {
   const { messages, isSending, activeArea } = useAssistantContext();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -17,7 +21,7 @@ export function AssistantTranscript() {
       {messages.length === 0 && <AssistantEmptyState area={activeArea} />}
 
       {messages.map((message) => (
-        <AssistantMessage key={message.id} message={message} />
+        <AssistantMessage key={message.id} message={message} onApprove={props.onApprove} />
       ))}
 
       {isSending && <AssistantThinking />}

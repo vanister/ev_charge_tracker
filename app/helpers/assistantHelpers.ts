@@ -105,7 +105,7 @@ export function toAssistantReply(
 
   if (reply.type === 'lookup') {
     const lookupMessage = resolveLookup(reply.findSessions);
-    const message = lookupMessage.lookup ? { ...lookupMessage, reply } : toQuestion(lookupMessage);
+    const message = lookupMessage.card ? { ...lookupMessage, reply } : toQuestion(lookupMessage);
 
     return { ...NO_REPLY, message };
   }
@@ -118,14 +118,14 @@ export function toAssistantReply(
   // question, so the model never changes data on its own
   const resolved = resolve(reply.proposeSession);
 
-  if (!resolved.card) {
+  if (resolved.card?.type !== 'proposal') {
     return { ...NO_REPLY, message: toQuestion(resolved) };
   }
 
   // The model's lead-in replaces a card's fixed text but stays in front of the app's callout of
   // the fields it filled in
   const text = reply.text
-    ? [reply.text, resolved.card.callout].filter(Boolean).join(' ')
+    ? [reply.text, resolved.card.proposal.callout].filter(Boolean).join(' ')
     : resolved.text;
 
   const assistantReply: AssistantReply = { ...NO_REPLY, message: { ...resolved, text, reply } };
@@ -160,13 +160,14 @@ function toQuestion(message: AssistantMessage): AssistantMessage {
 }
 
 function toAssistantTurn(message: AssistantMessage): Turn {
-  const outcome = toOutcome(message.cardState);
+  const outcome = toOutcome(message.card?.state);
+  const matched = message.card?.type === 'lookup' ? message.card.matched : undefined;
   const turn: Turn = {
     role: 'assistant',
     reply: toReplayedReply(message),
     ...(outcome && { outcome }),
     // != null because a lookup that found 0 sessions is a real count
-    ...(message.matched != null && { matched: message.matched })
+    ...(matched != null && { matched })
   };
 
   return turn;

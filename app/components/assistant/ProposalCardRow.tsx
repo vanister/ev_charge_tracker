@@ -1,15 +1,15 @@
 import clsx from 'clsx';
-import type { ApprovalRow } from '../../types/assistant-types';
+import type { ProposalRow } from '../../types/assistant-types';
 
-type ApprovalCardRowProps = {
-  row: ApprovalRow;
+type ProposalCardRowProps = {
+  row: ProposalRow;
 };
 
-export function ApprovalCardRow(props: ApprovalCardRowProps) {
+export function ProposalCardRow(props: ProposalCardRowProps) {
   const { row } = props;
 
   return (
-    <div className="approval-card-row flex justify-between gap-3">
+    <div className="proposal-card-row flex justify-between gap-3">
       <dt className="text-body-secondary">{row.label}</dt>
       <dd className="text-body text-right">
         {row.isDefaulted && (

@@ -36,8 +36,7 @@ export function resolveLookup(args: FindSessions, data: AssistantData): Assistan
   const question = `Look through your sessions${filters.filter(Boolean).join('')}?`;
 
   const lookupMessage = createMessage('assistant', question, {
-    lookup: args,
-    cardState: 'pending'
+    card: { type: 'lookup', state: 'pending', findSessions: args }
   });
 
   return lookupMessage;

@@ -213,8 +213,12 @@ export function withLookup(
     createMessage('user', userText),
     {
       ...lookup,
-      cardState: 'approved',
-      matched: findAll(args).matched,
+      card: {
+        type: 'lookup',
+        state: 'approved',
+        findSessions: args,
+        matched: findAll(args).matched
+      },
       reply: { type: 'lookup', findSessions: args }
     },
     createMessage('assistant', answer, { reply: { type: 'answer', text: answer } })
@@ -249,7 +253,7 @@ export function withCard(
 
   const messages: AssistantMessage[] = [
     createMessage('user', userText),
-    { ...card, cardState, reply }
+    { ...card, card: card.card && { ...card.card, state: cardState }, reply }
   ];
 
   return messages;
