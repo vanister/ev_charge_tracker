@@ -10,7 +10,7 @@ export const BACKUP_NOW = 1798001331383;
 export const BACKUP_VEHICLES: VehicleRecord[] = [
   {
     id: 'f10c3a0e-ddac-41fa-ba61-ceee0fcb21f7',
-    name: 'Red Stallion',
+    name: 'Vehicle 1',
     make: 'Ford',
     model: 'Mustang Mach-E',
     year: 2022,
