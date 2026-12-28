@@ -48,7 +48,7 @@ An optional, online-only assistant on the Sessions list that can add or change a
 In `app/components/assistant/`, no business logic. `Assistant` renders nothing when turned off in Settings or disabled by the server.
 
 - It is portaled to `document.body`, since the page enter animation's stacking context would put the tab bar over the panel.
-- `AssistantPanel` is a bottom sheet at half or full height (`dvh`), and full height while typing on touch screens. `interactive-widget=resizes-content` in `index.html` keeps it above the keyboard without JS.
+- `AssistantPanel` is a bottom sheet at half or full height (`dvh`), and full height while the software keyboard is up (`useSoftwareKeyboard` reads the visual viewport, so a hardware keyboard keeps the size). `interactive-widget=resizes-content` in `index.html` keeps it above the keyboard without JS.
 - `AssistantInput` focuses automatically on fine pointers only. It is read only (not disabled) while loading and the send button cancels `mousedown`, since otherwise iOS drops the keyboard or loses the tap.
 
 ## Helpers

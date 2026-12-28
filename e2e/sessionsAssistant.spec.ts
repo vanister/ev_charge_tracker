@@ -168,3 +168,21 @@ function createSessions(): ChargingSessionRecord[] {
     }
   ];
 }
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  // Focus alone also happens with a hardware keyboard, where the panel should keep its size
+  test('the panel grows only once the software keyboard takes space', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open assistant' }).click();
+    const panel = page.getByRole('dialog', { name: 'Assistant' });
+    const getHeight = async () => (await panel.boundingBox())?.height;
+
+    await page.getByRole('textbox', { name: 'Message the assistant' }).focus();
+    await expect.poll(getHeight).toBe(422);
+
+    // Shrinking the viewport is what the software keyboard does
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect.poll(getHeight).toBe(444);
+  });
+});
