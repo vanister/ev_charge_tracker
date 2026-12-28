@@ -59,7 +59,7 @@ In `app/components/assistant/`, no business logic. `Assistant` renders nothing w
 
 | Area             | Chosen                                               | Why                                                               |
 | ---------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| Transport        | One JSON response                                    | Replies are short, streaming added failure modes for little gain  |
+| Transport        | One JSON response, no streaming                      | Little gain for the risk, see [Streaming](#streaming-on-hold)     |
 | Edits            | Same approval card as adds                           | One flow, no race with an open form                               |
 | Read tools       | `findSessions`, run on the device after approval     | Data stays local until the user agrees                            |
 | Reply shape      | One tool call per reply                              | Typed routing and evals, Gemma can't call tools with `response_format` |
@@ -74,6 +74,16 @@ In `app/components/assistant/`, no business logic. `Assistant` renders nothing w
 - A send once hung for an unknown reason, hence the timeout.
 
 Known issue: at full height the backup reminder toast can cover the panel header buttons.
+
+## Streaming: on hold
+
+Looked at again on 2026-12-28, at v1.21.1, and left out for now.
+
+- Workers AI holds back most of a tool call's arguments until they are written, so `respond` text can't stream. Plain text does, word by word.
+- Streaming would mean replacing `respond` with plain text replies. It was added because Gemma answered in text instead of calling a tool, so that could come back.
+- The gain is small. In a few test calls whole replies took 0.9 to 1.7 s, words would start about half a second sooner, and cards would gain nothing.
+
+Worth another look if replies get longer, or if Workers AI starts streaming tool arguments. Start by running the evals with plain text replies, before any UI work.
 
 ## Removed: Dashboard assistant
 
