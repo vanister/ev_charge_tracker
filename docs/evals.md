@@ -37,9 +37,9 @@ A manual harness that runs `runAssistant` against the real model, scores the rep
 
 - **Case:** add it to the suite's cases file. Build requests with the fixtures, never by hand, so they match the app.
 - **Suite:** add `evals/<area>/` with fixtures and cases, and an entry in `evals/suites.ts`.
-- **Sessions fixtures** use the app's defaults, fixed ids, a fixed `NOW` and the `America/Los_Angeles` time zone. They have older unlisted sessions that only a lookup finds.
+- **Sessions fixtures** use the app's defaults, fixed ids, a fixed `NOW` and the `America/Los_Angeles` time zone. They have older unlisted sessions that only a lookup finds. One case uses a cut of a real, redacted backup.
 
-The `sessions` suite (31 cases) covers adds, updates, card revisions and outcomes, which session to change, missing values, defaults, lookups and small talk.
+The `sessions` suite (32 cases) covers adds, updates, card revisions and outcomes, which session to change, missing values, defaults, lookups and small talk.
 
 ## Keeping the core wrappable
 

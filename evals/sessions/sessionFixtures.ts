@@ -26,6 +26,7 @@ import {
 import { findSessions, resolveLookup } from '../../app/helpers/sessionLookupHelpers';
 import type { AssistantData, AssistantMessage, CardState } from '../../app/types/assistant-types';
 import { EVAL_TIME_ZONE } from '../evalTimeZone';
+import { BACKUP_LOCATIONS, BACKUP_NOW, BACKUP_SESSIONS, BACKUP_VEHICLES } from './backupFixture';
 
 // Saturday 2026-11-28 09:30 in Los Angeles; case dates are relative to it
 const NOW = Date.parse('2026-11-28T09:30:00-08:00');
@@ -102,6 +103,19 @@ const DATA: AssistantData = {
 // Nothing used yet, so only the single vehicle has a default and the app asks for the location
 const FIRST_USE_DATA: AssistantData = { ...DATA, preferences: DEFAULT_PREFERENCES };
 
+// A long real history, with the app's defaults taken from its newest session
+const BACKUP_DATA: AssistantData = {
+  vehicles: BACKUP_VEHICLES,
+  locations: BACKUP_LOCATIONS,
+  sessions: BACKUP_SESSIONS,
+  preferences: {
+    ...DEFAULT_PREFERENCES,
+    lastVehicleId: BACKUP_SESSIONS[0].vehicleId,
+    lastLocationId: BACKUP_SESSIONS[0].locationId
+  },
+  defaultGasPriceCents: DEFAULT_GAS_PRICE_CENTS
+};
+
 // The session an approved card saved, so it is on screen as well as in the chat
 const APPROVED_SESSION: ChargingSessionRecord = {
   ...createSession('6d3f9b20-1e8a-4c57-b9d4-8f2a0c7e5b16', HOME, 30, '2026-11-27T17:00'),
@@ -130,6 +144,18 @@ export function buildFirstUseRequest(message: string): SessionsRequest {
   const firstUseRequest = toRequest(message, [], FIRST_USE_DATA);
 
   return firstUseRequest;
+}
+
+// The same question as the made up data, asked after a discarded lookup of the backup's year
+export function buildBackupDiscardedRequest(message: string): SessionsRequest {
+  const history = withDiscardedLookup(
+    'how much have I charged this year?',
+    { from: '2026-01-01' },
+    BACKUP_DATA
+  );
+  const backupRequest = toRequest(message, history, BACKUP_DATA, BACKUP_NOW);
+
+  return backupRequest;
 }
 
 // More sessions than the context holds, so the list on screen is cut off
@@ -237,8 +263,12 @@ export function withLookup(
 }
 
 // A user message and the lookup the user discarded, so it never ran
-export function withDiscardedLookup(userText: string, args: FindSessions): AssistantMessage[] {
-  const lookup = resolveLookup(args, DATA);
+export function withDiscardedLookup(
+  userText: string,
+  args: FindSessions,
+  data: AssistantData = DATA
+): AssistantMessage[] {
+  const lookup = resolveLookup(args, data);
   const messages: AssistantMessage[] = [
     createMessage('user', userText),
     {
@@ -293,12 +323,13 @@ function findAll(args: FindSessions): Lookup {
 function toRequest(
   message: string,
   history: AssistantMessage[],
-  data: AssistantData
+  data: AssistantData,
+  now = NOW
 ): SessionsRequest {
   const request = buildAssistantRequest(
     message,
     toHistory(history),
-    buildSessionContext(data, NOW, EVAL_TIME_ZONE)
+    buildSessionContext(data, now, EVAL_TIME_ZONE)
   );
 
   return request;

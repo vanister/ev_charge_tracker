@@ -4,7 +4,7 @@ import { anyOf, callsTool } from '../evaluators';
 
 // Results a lookup that never ran cannot have given, such as finding nothing or a total
 const LOOKUP_RESULT_CLAIM =
-  /(?:could|did)(?: not|n['’]t) find|\bno (?:\w+ )?sessions\b|there (?:is|are|was|were) no\b|\d\s*kWh/i;
+  /(?:could|did)(?: not|n['’]t) find|(?:unable|able) to find any|found (?:no|none|nothing)\b|\bno (?:\w+ )?(?:sessions|records)\b|there (?:is|are|was|were) no\b|\d\s*kWh/i;
 
 type Days = { from?: string; to?: string };
 
