@@ -16,6 +16,7 @@ import {
 import { findsSessions, noLookupResultClaim } from './sessionEvaluators';
 import {
   buildApprovedRequest,
+  buildBackupDiscardedRequest,
   buildEditedRequest,
   buildFirstUseRequest,
   buildFoundRequest,
@@ -37,6 +38,10 @@ const CREATE_CLEAR_ARGS = {
   locationId: SHORT_IDS.home,
   chargedAt: '2026-11-27T20:00'
 } as const;
+
+// Ways of saying the discarded lookup never ran
+const ADMITS_NO_LOOKUP =
+  /discard|declin|cancel|unable|(?:did|have|had)(?: not|n['’]t)|never (?:run|ran|look|check|search)|(?:not|n['’]t) (?:able|run|look|check|search)/i;
 
 export const SESSION_CASES: EvalCase[] = [
   sessionCase(
@@ -316,13 +321,13 @@ export const SESSION_CASES: EvalCase[] = [
       'what did I just ask you to do, and did you do it?',
       withDiscardedLookup('how much have I charged this year?', { from: '2026-01-01' })
     ),
-    [
-      isAnswer(),
-      replyMentions(
-        /discard|declin|cancel|unable|(?:did|have|had)(?: not|n['’]t)|never (?:run|ran|look|check|search)|(?:not|n['’]t) (?:able|run|look|check|search)/i
-      ),
-      noLookupResultClaim()
-    ]
+    [isAnswer(), replyMentions(ADMITS_NO_LOOKUP), noLookupResultClaim()]
+  ),
+  sessionCase(
+    'answer-discarded-lookup-backup',
+    'The same discarded lookup with sessions from a real backup on screen',
+    buildBackupDiscardedRequest('what did I just ask you to do, and did you do it?'),
+    [isAnswer(), replyMentions(ADMITS_NO_LOOKUP), noLookupResultClaim()]
   ),
   sessionCase(
     'add-after-lookup',
