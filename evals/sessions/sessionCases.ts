@@ -319,7 +319,7 @@ export const SESSION_CASES: EvalCase[] = [
     [
       isAnswer(),
       replyMentions(
-        /discard|declin|cancel|unable|(?:did|have)(?: not|n['’]t)|(?:not|n['’]t) (?:able|run|look|check)/i
+        /discard|declin|cancel|unable|(?:did|have|had)(?: not|n['’]t)|never (?:run|ran|look|check|search)|(?:not|n['’]t) (?:able|run|look|check|search)/i
       ),
       noLookupResultClaim()
     ]
