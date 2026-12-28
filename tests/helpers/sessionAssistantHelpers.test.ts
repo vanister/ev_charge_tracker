@@ -84,8 +84,14 @@ function update(session: ProposedFields, overrides: Partial<AssistantData> = {})
   return resolveProposal({ type: 'update', session }, data(overrides), NOW);
 }
 
+function toProposal(message: AssistantMessage) {
+  return message.card?.type === 'proposal' ? message.card.proposal : undefined;
+}
+
 function defaultedLabels(message: AssistantMessage): string[] | undefined {
-  return message.card?.rows.filter((row) => row.isDefaulted).map((row) => row.label);
+  return toProposal(message)
+    ?.rows.filter((row) => row.isDefaulted)
+    .map((row) => row.label);
 }
 
 describe('buildSessionContext', () => {
@@ -162,18 +168,21 @@ describe('resolveProposal add', () => {
     expect(message).toMatchObject({
       role: 'assistant',
       text: 'I filled in the vehicle, location, rate and date, so check those before you approve.',
-      cardState: 'pending',
       card: {
-        session: {
-          vehicleId: MACH_E.id,
-          locationId: HOME.id,
-          energyKwh: 30,
-          ratePerKwh: 0.125,
-          chargedAt: NOW
+        type: 'proposal',
+        state: 'pending',
+        proposal: {
+          session: {
+            vehicleId: MACH_E.id,
+            locationId: HOME.id,
+            energyKwh: 30,
+            ratePerKwh: 0.125,
+            chargedAt: NOW
+          }
         }
       }
     });
-    expect(message.card?.rows.map((row) => [row.label, row.value])).toEqual([
+    expect(toProposal(message)?.rows.map((row) => [row.label, row.value])).toEqual([
       ['Vehicle', 'Mach-E'],
       ['Location', 'Home'],
       ['Energy', '30.0 kWh'],
@@ -182,7 +191,7 @@ describe('resolveProposal add', () => {
       ['Gas price', '$3.50/gal'],
       ['Notes', 'Milano']
     ]);
-    expect(message.card?.sessionId).toBeUndefined();
+    expect(toProposal(message)?.sessionId).toBeUndefined();
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Location', 'Rate', 'When', 'Gas price']);
   });
 
@@ -193,11 +202,11 @@ describe('resolveProposal add', () => {
       chargedAt: '2026-11-27T23:50'
     });
 
-    expect(message.card?.session).toMatchObject({
+    expect(toProposal(message)?.session).toMatchObject({
       locationId: WORK.id,
       ratePerKwh: 0.2
     });
-    expect(message.card?.rows.find((row) => row.label === 'Rate')?.value).toBe('$0.20/kWh');
+    expect(toProposal(message)?.rows.find((row) => row.label === 'Rate')?.value).toBe('$0.20/kWh');
     expect(defaultedLabels(message)).toEqual(['Vehicle', 'Rate', 'Gas price']);
     expect(message.text).toBe(
       'I filled in the vehicle and rate, so check those before you approve.'
@@ -215,20 +224,20 @@ describe('resolveProposal add', () => {
 
     expect(single.text).toBe('I filled in the date, so check it before you approve.');
     expect(complete.text).toBe('Here is what I have. Review it, then approve.');
-    expect(complete.card?.callout).toBeUndefined();
+    expect(toProposal(complete)?.callout).toBeUndefined();
   });
 
   it('stays an add when the model also sends a session id', () => {
     const message = add({ energyKwh: 5, id: toShortId(SESSION.id) });
 
     expect(message.card).toBeDefined();
-    expect(message.card?.sessionId).toBeUndefined();
+    expect(toProposal(message)?.sessionId).toBeUndefined();
   });
 
   it('does not mark a free rate the model gave as defaulted', () => {
     const message = add({ energyKwh: 5, ratePerKwh: 0 });
 
-    expect(message.card?.session.ratePerKwh).toBe(0);
+    expect(toProposal(message)?.session.ratePerKwh).toBe(0);
     expect(defaultedLabels(message)).not.toContain('Rate');
   });
 
@@ -240,8 +249,8 @@ describe('resolveProposal add', () => {
       gasPricePerGallon: 4.299
     });
 
-    expect(message.card?.session).toMatchObject({ odometer: 44023, gasPriceCents: 430 });
-    expect(message.card?.rows.map((row) => [row.label, row.value])).toContainEqual([
+    expect(toProposal(message)?.session).toMatchObject({ odometer: 44023, gasPriceCents: 430 });
+    expect(toProposal(message)?.rows.map((row) => [row.label, row.value])).toContainEqual([
       'Odometer',
       '44,023 mi'
     ]);
@@ -281,12 +290,12 @@ describe('resolveProposal add', () => {
       text: 'Which vehicle: Mach-E, Model 3?'
     });
     expect(
-      add({ energyKwh: 5, vehicleId: 'A1B2C' }, { vehicles: [MACH_E, MODEL_3] }).card?.session
-        .vehicleId
+      toProposal(add({ energyKwh: 5, vehicleId: 'A1B2C' }, { vehicles: [MACH_E, MODEL_3] }))
+        ?.session.vehicleId
     ).toBe(MACH_E.id);
     expect(
-      add({ energyKwh: 5, vehicleId: MODEL_3.id }, { vehicles: [MACH_E, MODEL_3] }).card?.session
-        .vehicleId
+      toProposal(add({ energyKwh: 5, vehicleId: MODEL_3.id }, { vehicles: [MACH_E, MODEL_3] }))
+        ?.session.vehicleId
     ).toBe(MODEL_3.id);
   });
 
@@ -303,14 +312,17 @@ describe('resolveProposal update', () => {
 
     expect(message).toMatchObject({
       card: {
-        sessionId: SESSION.id,
-        session: {
-          vehicleId: MACH_E.id,
-          locationId: HOME.id,
-          energyKwh: 40,
-          ratePerKwh: 0.125,
-          chargedAt: SESSION.chargedAt,
-          notes: 'overnight'
+        type: 'proposal',
+        proposal: {
+          sessionId: SESSION.id,
+          session: {
+            vehicleId: MACH_E.id,
+            locationId: HOME.id,
+            energyKwh: 40,
+            ratePerKwh: 0.125,
+            chargedAt: SESSION.chargedAt,
+            notes: 'overnight'
+          }
         }
       }
     });
@@ -324,7 +336,7 @@ describe('resolveProposal update', () => {
       { vehicles: [], locations: [] }
     );
 
-    expect(message.card?.session).toMatchObject({
+    expect(toProposal(message)?.session).toMatchObject({
       vehicleId: SESSION.vehicleId,
       locationId: SESSION.locationId,
       ratePerKwh: SESSION.ratePerKwh
@@ -338,14 +350,17 @@ describe('resolveProposal update', () => {
       odometer: 12050
     });
 
-    expect(kept.card?.session).toMatchObject({ odometer: 12000, gasPriceCents: 410 });
-    expect(changed.card?.session).toMatchObject({ odometer: 12050, gasPriceCents: 410 });
+    expect(toProposal(kept)?.session).toMatchObject({ odometer: 12000, gasPriceCents: 410 });
+    expect(toProposal(changed)?.session).toMatchObject({ odometer: 12050, gasPriceCents: 410 });
   });
 
   it('keeps the stored energy when the model only changes notes', () => {
     const message = update({ id: toShortId(SESSION.id), notes: 'work' });
 
-    expect(message.card?.session).toMatchObject({ energyKwh: SESSION.energyKwh, notes: 'work' });
+    expect(toProposal(message)?.session).toMatchObject({
+      energyKwh: SESSION.energyKwh,
+      notes: 'work'
+    });
   });
 
   it('asks which session when it is not in view', () => {
@@ -374,9 +389,10 @@ describe('resolveProposal update', () => {
     expect(message).toMatchObject({
       text: 'Which session? I can only change the newest 30 sessions in your list, so narrow the filters to find an older one.'
     });
-    expect(
-      update({ id: toShortId(SESSION.id), energyKwh: 40 }, { sessions: [SESSION, ...filler] }).card
-        ?.sessionId
-    ).toBe(SESSION.id);
+    const newer = update(
+      { id: toShortId(SESSION.id), energyKwh: 40 },
+      { sessions: [SESSION, ...filler] }
+    );
+    expect(toProposal(newer)?.sessionId).toBe(SESSION.id);
   });
 });

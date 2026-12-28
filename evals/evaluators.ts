@@ -1,5 +1,6 @@
 import type { ProposeSession, SessionResponse } from '../shared/assistant-tools';
 import type { AssistantResponse } from '../shared/assistant-types';
+import { parseJson } from '../worker/assistant/jsonUtils';
 import type { AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import type { EvalScore, Evaluator } from './eval-types';
 
@@ -103,11 +104,48 @@ export function argsOmit(keys: string[]): Evaluator {
   return evaluator;
 }
 
+// For a tool that is not a reply, such as a lookup. An expected undefined means the arg must be left
+// out, and a null counts as left out, since the model often sends one
+export function callsTool(name: string, expected: Record<string, unknown> = {}): Evaluator {
+  const evaluator: Evaluator = {
+    name: 'callsTool',
+    evaluate: ({ response, toolCalls }) => {
+      const [call, ...otherCalls] = toolCalls;
+
+      if (!call || otherCalls.length || call.name !== name) {
+        const called = toolCalls.map((toolCall) => toolCall.name).join(', ');
+
+        return fail(`called ${called || `nothing, got ${describe(response)}`}`);
+      }
+
+      const args = parseJson(call.rawArgs);
+
+      if (!args.success || !isRecord(args.data)) {
+        return fail(`bad args ${call.rawArgs}`);
+      }
+
+      const { data } = args;
+      const wrong = Object.entries(expected).filter(
+        ([key, value]) => !isDeepEqual(data[key] ?? undefined, value)
+      );
+      const reason = wrong
+        .map(([key, value]) => `${key} ${showArg(data, key)}, expected ${JSON.stringify(value)}`)
+        .join('; ');
+
+      const evalScore = wrong.length ? fail(reason) : pass();
+
+      return evalScore;
+    }
+  };
+
+  return evaluator;
+}
+
 export function replyMentions(pattern: RegExp): Evaluator {
   const evaluator: Evaluator = {
     name: 'replyMentions',
     evaluate: ({ response }) => {
-      const text = finalReply(response)?.text;
+      const text = replyText(response);
 
       if (!text) {
         return fail(`no text in ${describe(response)}`);
@@ -128,7 +166,7 @@ export function cleanReply(ids: string[] = []): Evaluator {
   const evaluator: Evaluator = {
     name: 'cleanReply',
     evaluate: ({ response }) => {
-      const text = finalReply(response)?.text;
+      const text = replyText(response);
 
       if (!text) {
         return undefined;
@@ -282,6 +320,14 @@ function isReplyType(type: 'answer' | 'question'): Evaluator {
 
 function finalReply(response: AssistantResponse): SessionResponse | undefined {
   return response.type === 'final' ? response.reply : undefined;
+}
+
+// A lookup has no text, and a proposal's can be null
+function replyText(response: AssistantResponse): string | undefined {
+  const reply = finalReply(response);
+  const text = reply && 'text' in reply ? (reply.text ?? undefined) : undefined;
+
+  return text;
 }
 
 // A proposal with no session fields still has args, so argsMatch scores it field by field

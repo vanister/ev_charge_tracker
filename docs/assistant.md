@@ -2,103 +2,84 @@
 
 [← Architecture index](../ARCHITECTURE.md)
 
-The Worker side is in [worker.md](./worker.md). Design decisions and lessons are at the end of this doc.
+An optional, online-only assistant on the Sessions list that can add or change a session. The Worker side is in [worker.md](./worker.md).
 
-## Hooks and state
+## State and round trip
 
-The assistant is an optional, online-only feature on the Sessions list. `AssistantProvider` is the single owner of its state (`useImmerState`): one conversation per area (`conversations`), the active area, open state, panel size, sending, disabled. The provider knows nothing about any page's data: each page builds a `ClientAssistantArea` (`{ area, requestReply }`) from its own data (Sessions uses `useSessionsAssistantArea(sessionsInView)`) and passes it to `Assistant`, which calls `activate(area)` on mount and when the area changes. Activating a different area closes the panel, so every page opens on its own conversation. A reply that arrives after that area's conversation was reset is dropped. Lists update through the live sessions query, so approving a card needs no counter. The history sent to the model is derived from the area's messages on each send. Each thread survives navigation and is only cleared by the panel's New conversation button or a reload. Nothing assistant-related is written to IndexedDB or `localStorage`.
+- `AssistantProvider` owns all state: one conversation per area, open state, panel size, sending, disabled. It knows nothing about page data.
+- Each page builds a `ClientAssistantArea` (`{ area, requestReply, answerLookup }`) and passes it to `Assistant`. Sessions uses `useSessionsAssistantArea(sessionsInView)`.
+- Conversations survive navigation and are cleared only by New conversation or a reload. Nothing is written to IndexedDB or `localStorage`.
+- A reply that arrives after its conversation was reset is dropped. Requests time out after 30 s, and any unexpected error shows the default notice, so the input never stays locked.
+- Each message is one request and one JSON response. Approving a lookup sends a second one: `approve` calls `answerLookup`, which runs `findSessions` over every saved session and asks the question again with the result. The area hook reads preferences and date format fresh on every send.
 
-```ts
-function useAssistantContext(): AssistantContextValue;
-// messages (the active area's), activeArea, isOpen, panelSize ('half' | 'full'), isSending, isDisabled,
-// open(), close(), togglePanelSize(), newConversation(), activate(area),
-// send(msg, area: ClientAssistantArea), approve(messageId), discard(messageId)
+## Replies
 
-// Saves an approved card like the session form does: create, or update when the card has a sessionId, then last used vehicle and location (merged into a fresh read of preferences), toast
-function useSaveAssistantSession(): (card: ApprovalCard) => Promise<Result<void>>;
+| Reply                | What the app does                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `answer`, `question` | Shows the text                                                                     |
+| `lookup`             | `resolveLookup` asks the user to approve, in a `LookupCard`   |
+| `proposal`           | `resolveProposal` makes an approval card (Approve, Discard) or a short question     |
 
-function useOnlineStatus(): { isOnline: boolean };
-```
+- A card with filled-in vehicle, location, rate or date gets a callout naming those fields. The proposal's `text`, when set, replaces the fixed line but never the callout.
+- Card states are `pending`, `approved`, `discarded` and `replaced`. A new proposal replaces any pending card. A new message also replaces an open lookup.
+- A message holds its card in one `card` prop, told apart by `type`, with the card's state inside. A new kind of card adds a member to `MessageCard`.
+- A lookup is marked approved once a reply arrives, and stays pending after a notice. Discard makes no request.
+- Saving (`useSaveAssistantSession`) works like the session form, including last used vehicle and location.
 
-**One round trip per message.** `send` calls the page's `requestReply`. For sessions, the hook takes the active vehicles and locations from `useVehiclesAndLocations`, reads user preferences and the date format fresh (they can change while the page stays open), takes the sessions the list is showing, builds the context, posts the message with the history and waits for one JSON response. Every success is a typed final reply. An `answer` or `question` is shown as text. A `proposal` goes to the area's resolver, resolved against local data into an approval card (Approve, Discard) or a short question. A card's text comes from the resolver: when it filled in the vehicle, location, rate or date, a callout names those fields (`I filled in the vehicle and date, so check those before you approve.`, kept on the card as `callout`), otherwise the fixed line. The context's `defaults` carries the vehicle and location the resolver would fill in (the last used one, or the only one), so the model leaves them out instead of asking; it still guessed wrong when asked to describe defaults, so the prompt tells it never to mention them. Dates in the context carry their `dayOfWeek`, since the model got weekdays wrong when it had to work them out. When the proposal's `text` is set, it replaces the fixed line and goes in front of the callout, never in place of it; when it is `null`, the card's own text shows. A question from the resolver keeps its own text, since it asks for a specific missing field. Each assistant message keeps the model's `reply`, and a proposal the resolver turned into a question keeps that question instead. `toHistory` keeps only user messages that got an assistant reply, capped to the last exchanges, so each user turn is followed by the assistant's reply and a failed send leaves nothing behind. The assistant turn replays the model's own JSON (`{ role: 'assistant', reply }`), and a message with no `reply` is replayed as an answer with its shown text. Every card is followed by a user turn with a bracketed note on its state (not approved yet, approved, discarded or replaced) and the fields the app filled in (last, so the clamp to `MAX_MESSAGE_CHARS` only trims those). A pending card needs the note too: without it, the model took its own proposal as saved and revised it with an update. The note is a user turn, not a field in the replayed JSON, since the model would copy a field it never wrote into its next reply; the Worker joins it with the next user message. The model needs these to revise or refer to a proposal, and replaying its own JSON means a revision never has to turn display text (names, `$0.45/kWh`, formatted dates) back into ids and local date-times. Card states are `pending`, `approved`, `discarded` and `replaced`: a new card marks any earlier pending card replaced, so only one can be approved at a time. A reply that arrives after a new conversation started is dropped. A request times out after 30 seconds, and any unexpected error ends the send with the default notice, so the input never stays locked.
+## History
+
+`toHistory` keeps only answered user messages, capped to the last exchanges, with up to two replies each so a lookup and its answer both survive. The model's own `reply` is replayed, so a revision never turns display text back into ids and dates. Approved and discarded cards add an `outcome`, sent as the tool call's result. Pending and replaced cards have none.
+
+## Resolving proposals (`sessionAssistantHelpers.ts`)
+
+- One resolver handles `add` and `update`.
+- Ids need at least `SHORT_ID_LENGTH` characters and must start a record's id (case-insensitive), otherwise it asks which one.
+- Rates and gas prices arrive in dollars.
+- An add fills the last used (or only) vehicle and location, the location's default rate, now and the Settings gas price, and marks those rows as defaulted. A missing energy asks for kWh.
+- An update must name one of the newest `MAX_CONTEXT_SESSIONS` sessions in view, and keeps stored values for fields left out.
+- The context carries `defaults`, so the model leaves them out instead of asking, and each date's `dayOfWeek`, since the model gets weekdays wrong.
+
+## Lookups (`sessionLookupHelpers.ts`)
+
+`findSessions` runs an approved lookup over all sessions with an active vehicle and location. Both days are inclusive, newest first unless `order` is `asc`, capped at `MAX_FOUND_SESSIONS`. `matched`, `totalKwh` and `totalCost` are taken before the cap.
 
 ## Components
 
-None hold business logic. Long class lists are split into `clsx` arguments by concern (position, layout, color, states). `Assistant` is portaled to `document.body`, because the page's enter animation creates a stacking context that would otherwise put the tab bar on top of the panel.
+In `app/components/assistant/`, no business logic. `Assistant` renders nothing when turned off in Settings or disabled by the server.
 
-| Component             | Role                                                                                    |
-|-----------------------|-----------------------------------------------------------------------------------------|
-| `Assistant`           | `assistantArea` prop (the page's `ClientAssistantArea`); nothing when the user turned it off in Settings or the server disabled it, the panel when open, else the button |
-| `AssistantButton`     | Fixed sparkles button above the tab bar, at the right edge of the `max-w-2xl` content column like the panel |
-| `AssistantPanel`      | Bottom sheet at half or full height (`dvh`) that slides up on open, down on close, and eases between heights (all skipped with reduced motion); `useAssistantPanelExit` keeps it mounted and inert until the slide down ends, then the button returns; New conversation on the left, expand or shrink and close on the right; Escape closes it (`useEscapeKey`) |
-| `AssistantTranscript` | `AssistantEmptyState` when empty, messages, `AssistantThinking` while sending, scrolls to the newest |
-| `AssistantEmptyState` | Short guidance on what the active area can do, with example messages from `ASSISTANT_EMPTY_STATES`                   |
-| `AssistantThinking`   | Cycles through `ASSISTANT_THINKING_WORDS` every `ASSISTANT_THINKING_INTERVAL_MS`        |
-| `AssistantMessage`    | One message bubble, plus its `ApprovalCard` when it has one                             |
-| `AssistantInput`      | Textarea that grows to `maxRows` (default 2), Enter sends and Shift+Enter adds a line, locked while sending or offline; `useAssistantInputFocus` focuses it on open and after each reply on fine pointers only, since on touch screens the keyboard would cover the panel or a new card. The field is read only, not disabled, while a reply loads, and the send button cancels `mousedown`, so the keyboard stays up between messages: a disabled field loses focus, and iOS blurs the field on a button tap, which moves the button and loses the tap |
-| `ApprovalCard`        | Title, `ApprovalCardRow` per field ("default" tag before the value), then `ApprovalCardActions` (Approve, Discard) or `ApprovalCardStatus` (Approved, Discarded, Replaced by a newer proposal) |
-
-`index.html` sets `interactive-widget=resizes-content`, so the `dvh` heights keep the panel above the software keyboard without JS. While the software keyboard is up for the field the panel takes the full height (`ASSISTANT_PANEL_KEYBOARD_CLASS`), since half of the space above the keyboard is too cramped. `useSoftwareKeyboard` detects it from the visual viewport shrinking, so focus with a hardware keyboard keeps the panel's size.
+- It is portaled to `document.body`, since the page enter animation's stacking context would put the tab bar over the panel.
+- `AssistantPanel` is a bottom sheet at half or full height (`dvh`), and full height while the software keyboard is up (`useSoftwareKeyboard` reads the visual viewport, so a hardware keyboard keeps the size). `interactive-widget=resizes-content` in `index.html` keeps it above the keyboard without JS.
+- `AssistantInput` focuses automatically on fine pointers only. It is read only (not disabled) while loading and the send button cancels `mousedown`, since otherwise iOS drops the keyboard or loses the tap.
 
 ## Helpers
 
-```ts
-// assistantHelpers.ts
-createMessage(role, text, extras?): AssistantMessage   // ids come from generateId()
-buildAssistantRequest(message, history, context): SessionsRequest
-toHistory(messages): Turn[]                            // answered user messages only, last exchanges, replies as the model's JSON plus card notes
-createFailedReply(): AssistantReply                    // the default notice when a send fails
-toAssistantReply(result, resolve): AssistantReply      // what a round trip shows
-
-// app/clients/assistantClient.ts
-postAssistantMessage(request, fetchFn?): Promise<Result<AssistantResponse>>
-```
-
-## Session assistant helpers (`app/helpers/sessionAssistantHelpers.ts`)
-
-Named function declarations; the clock and time zone are parameters. `resolveProposal` returns a ready-to-show message, so its id is random.
-
-```ts
-toShortId(id): ShortId
-buildSessionContext(data: AssistantData, now, timeZone): SessionContext   // with each date's dayOfWeek and the resolver's defaults
-resolveProposal(proposal: ProposeSession, data: AssistantData, now): AssistantMessage   // a pending card, or a question
-```
-
-Resolving: one resolver handles both types, `add` and `update`, reading fields from `proposal.session` (empty when left out), and every session form field (vehicle, location, energy, rate, date, odometer, gas price, notes). Ids from the model need at least `SHORT_ID_LENGTH` characters and must start a record's id (case-insensitive), so a truncated id asks which one instead of picking whichever record starts with it, while a full id the model echoes still matches. The model gives rates and gas prices in dollars; gas price is stored in cents. An add fills clear defaults (last used vehicle and location, the location's default rate, now, and the Settings gas price or `DEFAULT_GAS_PRICE_CENTS`, as the form does) and marks those rows `isDefaulted` on the card, which holds ready-made `rows`; a missing energy asks "How many kWh did you add?". An update must name, as `session.id`, one of the newest `MAX_CONTEXT_SESSIONS` sessions in view, the only ones the model was shown; when the list holds more, a miss asks the user to narrow the filters. It keeps the stored value for any field the model left out, and puts the session's id on the card as `sessionId`. The card shows energy to 1 decimal and the rate as currency with 2 decimals, or 3 when the rate has a third; the saved values are not rounded.
-
-## Removed: Dashboard assistant
-
-A read-only Dashboard assistant (`askStats` tool, answer card, `dashboard` Worker area and eval suite) shipped in v1.17.2 to v1.18.0, was turned off in v1.18.1 and removed in v1.18.3 to make room for a different direction. Lessons worth keeping:
-
-- Let the model pick what to compute, never state numbers: the app computed every figure on the device with the stat card math, since a small model is unreliable at arithmetic.
-- A fixed list of metrics beat a query the model writes, which a small model gets subtly wrong.
-- Replay an answer as its tool call plus "the answer was shown", never the numbers, so a follow-up calls the tool again instead of reusing figures.
-- Ship the Worker area and its eval suite before any UI, so the prompt and tool contract are proven first.
+`assistantHelpers.ts` builds messages, requests and history. `app/clients/assistantClient.ts` posts to the API.
 
 ## Design decisions and lessons
 
-Why v1 differs from the original plan, and what smoke testing taught.
+| Area             | Chosen                                               | Why                                                               |
+| ---------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| Transport        | One JSON response                                    | Replies are short, streaming added failure modes for little gain  |
+| Edits            | Same approval card as adds                           | One flow, no race with an open form                               |
+| Read tools       | `findSessions`, run on the device after approval     | Data stays local until the user agrees                            |
+| Reply shape      | One tool call per reply                              | Typed routing and evals, Gemma can't call tools with `response_format` |
+| Record ids       | First 5 characters                                   | No handle table, a miss becomes a question                        |
+| Validation       | Parse once on the Worker, client checks ids and dates | Salvage logic hid real model errors                              |
+| Opt-out          | Settings > AI Assistant, per device                  | Privacy-focused app                                               |
 
-| Area | Chosen | Why |
-| ---- | ------ | --- |
-| Transport | One request, one JSON response | Replies are short; streaming added parsing and failure modes for little gain |
-| Edits | Updates use the same approval card as adds | One flow, no race with an open form |
-| Read tools | None; context carries up to 30 sessions in view | One round trip per message |
-| Reply shape | One typed JSON object per reply (`answer`, `question` or `proposal`), sent as `response_format` | The app routes by type and evals check intent; a proposal can't be written as text instead of called |
-| Record references | First 5 characters of each id | No handle table to keep; a miss becomes a question |
-| Card actions | Approve, Discard | Open-in-form was cut |
-| Validation | Parse once on the Worker; client checks ids and dates | Salvage logic hid real model errors |
-| Opt-out | Settings > AI Assistant, per device | Privacy-focused app |
+- The model needs to see its own cards as tool calls with results, not prose, or follow-ups hit the wrong session.
+- Ids are for proposals and names are for text, or ids leak into replies.
+- Tell the model to leave out what the user didn't mention, the app fills it. Never ask it to describe defaults, it guesses wrong.
+- Fields the tool lacks end up in notes.
+- A send once hung for an unknown reason, hence the timeout.
 
-Lessons:
+Known issue: at full height the backup reminder toast can cover the panel header buttons.
 
-- The model needs to see its own cards. Card turns are sent as their fields and outcome, not as prose, or follow-ups go to the wrong session.
-- Ids are for proposals, names are for text, or ids leak into replies.
-- Tell the model to leave out vehicle, location, rate and date the user did not mention; the app fills them.
-- Long-lived providers hold stale copies, so the area hook reads preferences and settings on each send.
-- Fields the tool lacks end up in notes (odometer did until it had its own field).
-- A send can hang once for an unknown reason, so the client times out at 30 s.
+## Removed: Dashboard assistant
 
-Known issues: at full height the backup-reminder toast can cover the panel header buttons.
+A read-only `askStats` assistant shipped in v1.17.2 and was removed in v1.18.3 to take a different direction. Lessons:
 
-Ideas not built: slide the panel down on close.
+- Let the model pick what to compute and never state numbers, the app does the math.
+- A fixed list of metrics beat a model-written query, which a small model gets subtly wrong.
+- Replay an answer as its tool call plus "shown", never the numbers, so follow-ups call again.
+- Ship the Worker area and its evals before any UI.

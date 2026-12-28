@@ -41,7 +41,6 @@
         "EVAL_K": "${input:evalK}",
         "EVAL_VERBOSE": "${input:evalVerbose}",
         "EVAL_FORCE": "${input:evalForce}",
-        "ASSISTANT_STRUCTURED_OUTPUT": "${input:structuredOutput}",
         "CLOUDFLARE_INCLUDE_PROCESS_ENV": "true"
       },
       "console": "internalConsole",
@@ -136,22 +135,6 @@
         "5"
       ],
       "default": "1"
-    },
-    {
-      "id": "structuredOutput",
-      "type": "pickString",
-      "description": "ASSISTANT_STRUCTURED_OUTPUT: send the reply schema as response_format",
-      "options": [
-        {
-          "label": "on",
-          "value": "true"
-        },
-        {
-          "label": "off",
-          "value": "false"
-        }
-      ],
-      "default": "true"
     },
     {
       "id": "evalVerbose",

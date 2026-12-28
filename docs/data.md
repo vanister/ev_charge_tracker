@@ -39,7 +39,7 @@ Each calls `useDatabase()` and returns functions that resolve to a `Result`.
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `useVehicles`               | Get, create, update, delete one vehicle                                                  |
 | `useLocations`              | Get, create, update, delete one location                                                 |
-| `useSessions`               | Get, create, update, delete one session                                                  |
+| `useSessions`               | Get, list, create, update, delete sessions                                               |
 | `useLiveSessions`           | All sessions, newest first, live                                                         |
 | `useVehiclesAndLocations`   | Vehicle and location lists, live                                                         |
 | `useMaintenanceRecords`     | List (optionally by vehicle), get, create, update, delete                                |

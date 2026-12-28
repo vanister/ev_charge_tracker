@@ -1,5 +1,5 @@
-import type { ErrorCode } from '../shared/assistant-tools';
-import type { AssistantRequest, AssistantResponse, Turn } from '../shared/assistant-types';
+import type { ErrorCode, SessionResponse } from '../shared/assistant-tools';
+import type { AssistantRequest, AssistantResponse, Lookup, Turn } from '../shared/assistant-types';
 import type { Result } from '../shared/result-types';
 import { failure, success } from '../shared/resultUtils';
 import { AGENTS } from '../worker/assistant/agentRegistry';
@@ -7,7 +7,7 @@ import { createErrorResponse } from '../worker/assistant/assistantResponses';
 import type { AssistantConfig } from '../worker/assistant/assistantConfig';
 import { buildPrompt } from '../worker/assistant/buildPrompt';
 import type { LlmUsage } from '../worker/assistant/llm-types';
-import { toLlmTools, toModelSchema } from '../worker/assistant/llmClient';
+import { toLlmTools } from '../worker/assistant/llmClient';
 import type { AssistantDeps, AssistantRunResult } from '../worker/assistant/run-assistant-types';
 import { runAssistant } from '../worker/assistant/runAssistant';
 import type {
@@ -115,11 +115,11 @@ function selectCases(cases: EvalCase[], filters: string[] = []): EvalCase[] {
   return selected;
 }
 
-// The same messages, tools and reply schema the model receives, measured in characters
+// The same messages and tools the model receives, measured in characters
 function estimateInputTokens({ request }: EvalCase): number {
   const agent = AGENTS[request.area];
-  const tools = toLlmTools(agent.tools ?? []);
-  const chars = [buildPrompt(request), tools, toModelSchema(agent.outputSchema)]
+  const tools = toLlmTools(agent.tools);
+  const chars = [buildPrompt(request), tools]
     .map((part) => JSON.stringify(part).length)
     .reduce((total, length) => total + length, 0);
 
@@ -148,6 +148,7 @@ async function runTrial(evalCase: EvalCase, deps: AssistantDeps): Promise<EvalTr
 
   const trial: EvalTrial = {
     response: run.response,
+    toolCalls: run.toolCalls,
     usage: run.usage,
     score: mean(scores.map(({ score }) => score)),
     // Partial credit is for trends; one wrong field is still a wrong card to the user
@@ -164,6 +165,7 @@ function toFailedTrial(error: unknown): EvalTrial {
 
   const failedTrial: EvalTrial = {
     response: createErrorResponse('model_error'),
+    toolCalls: [],
     score: 0,
     passed: false,
     scores: [{ evaluator: 'runTrial', score: 0, reason: `threw ${reason}` }]
@@ -203,10 +205,19 @@ function toCaseResult({ id, request }: EvalCase, trials: EvalTrial[]): EvalCaseR
 function toConversation(request: AssistantRequest): EvalTurn[] {
   const conversation: EvalTurn[] = [
     ...request.history.map(toEvalTurn),
-    { role: 'user', message: request.message }
+    { role: 'user', message: request.message },
+    ...(request.lookup
+      ? [toEvalTurn({ role: 'assistant', reply: toLookupReply(request.lookup) })]
+      : [])
   ];
 
   return conversation;
+}
+
+function toLookupReply({ findSessions }: Lookup): SessionResponse {
+  const lookupReply: SessionResponse = { type: 'lookup', findSessions };
+
+  return lookupReply;
 }
 
 function toEvalTurn(turn: Turn): EvalTurn {

@@ -2,75 +2,81 @@
 
 [← Architecture index](../ARCHITECTURE.md)
 
-`worker/` is the app's only server code. `wrangler.jsonc` sets `main: worker/index.ts` and the `@cloudflare/vite-plugin` builds it with the app (`dist/client` holds the static assets, `dist/evchargetracker` the Worker). Runtime types come from `@cloudflare/workers-types`; `worker/worker-types.ts` declares `Env`. Under `worker/assistant/`, `assistantEndpoint.ts` is the HTTP edge of the request path below, `runAssistant.ts` runs the assistant's turn, `buildPrompt.ts` builds the model messages, `assistantResponses.ts` turns model output into an `AssistantResponse`, and `jsonUtils.ts` parses JSON into a `Result`. `worker/assistant/gate/assistantGate.ts` holds the kill switch and rate limit.
+`worker/` is the only server code, stateless, built with the app by `@cloudflare/vite-plugin`. `worker/index.ts` handles `POST /api/assistant`, returns a JSON 404 for other `/api/*`, and serves static assets for everything else. `run_worker_first: ["/api/*"]` means static requests never wake it.
 
-**Entry (`worker/index.ts`).** The Worker's entry, not the PWA's. `POST /api/assistant` reads the config once, builds the LLM client from it and passes both to the endpoint as `{ llm, config }`, any other `/api/*` returns a JSON 404, everything else falls through to `env.ASSETS.fetch`. `assets.run_worker_first` is `["/api/*"]` so static requests never wake the Worker.
+## Bindings and vars
 
-**Bindings and vars** (no account id or secret is in the repo):
+| Name                          | Purpose                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `ASSETS`                      | Static app, SPA fallback                                                |
+| `AI`                          | Workers AI, used only by `createWorkersAiClient`                        |
+| `ASSISTANT_RATE_LIMIT`        | 10 per 60 s per IP, counted per Cloudflare location, so approximate     |
+| `ASSISTANT_ENABLED`           | Kill switch, `"true"` enables. `keep_vars` keeps a dashboard flip       |
+| `ASSISTANT_MODEL`             | Optional, default `@cf/google/gemma-4-26b-a4b-it`                       |
+| `ASSISTANT_MAX_OUTPUT_TOKENS` | Optional, default 512                                                   |
+| `ASSISTANT_MAX_REQUEST_BYTES` | Optional, default 131072                                                |
 
-| Name                          | Kind       | Purpose                                                                    |
-|-------------------------------|------------|----------------------------------------------------------------------------|
-| `ASSETS`                      | assets     | Static app, SPA fallback                                                   |
-| `AI`                          | Workers AI | The model call, only inside `createWorkersAiClient`                        |
-| `ASSISTANT_RATE_LIMIT`        | rate limit | Per-IP limit (10 per 60s, counted per Cloudflare location, so approximate) |
-| `ASSISTANT_ENABLED`           | var        | Kill switch. `"true"` enables. `keep_vars: true` keeps a dashboard flip on deploy |
-| `ASSISTANT_MODEL`             | var, optional | Workers AI model name (default `@cf/google/gemma-4-26b-a4b-it`)         |
-| `ASSISTANT_MAX_OUTPUT_TOKENS` | var, optional | Default 512                                                             |
-| `ASSISTANT_MAX_REQUEST_BYTES` | var, optional | Default 98304                                                           |
-| `ASSISTANT_STRUCTURED_OUTPUT` | var, optional | `"false"` stops sending the final reply's schema as `response_format`   |
+Optional vars are listed in `.dev.vars.example`.
 
-The optional vars are read by `readAssistantConfig(env)` (`assistantConfig.ts`) and listed in `.dev.vars.example`.
-
-**Previews.** Pushes to `main` run `wrangler deploy`; pushes to any other branch run `wrangler preview` (Wrangler 4.135.0 or later), which creates a branch Preview with its own URL. Previews do not inherit production settings, so `wrangler.jsonc` repeats `AI`, `ASSISTANT_RATE_LIMIT` (its own namespace, so Preview traffic does not use up production limits), `ASSISTANT_ENABLED` and the privacy-safe observability settings under `previews`. Assets stay top level and apply to Previews as is.
-
-**Request path** (`handleAssistantRequest(request, env, { llm, config })`):
+## Request path
 
 ```
 method check (405)
-  → assistantGate          kill switch, then per-IP limit, before the body is read
-  → size cap               Content-Length and the bytes actually read
-  → assistantRequestSchema (zod, strict, a union on area so each area's context is checked)
-  → runAssistant           the assistant's turn, with no HTTP in it (shared with the evals):
-      → buildPrompt         system prompt + history as sent (user text escaped, assistant turns as the model's own reply JSON, prompt-safe) + newest user turn with escaped <context>, adjacent user turns joined into one
-      → LlmClient.run       one call, no streaming, tools for the request's agent only (AGENTS[area]) and left out when it has none, the agent's outputSchema as response_format unless structured output is off
-      → toAssistantResponse final ({ reply }, the model's JSON checked against the agent's outputSchema) | error (an error carries only its code; the client has its own text)
+  → assistantGate           kill switch, then rate limit, before the body is read
+  → size cap                header and actual bytes
+  → assistantRequestSchema  strict, a union on area
+  → runAssistant            no HTTP, shared with the evals
+      → buildPrompt           system prompt, escaped history and context
+      → LlmClient.run         one call, no streaming, the area's tools only
+      → toAssistantResponse   tool args checked against the agent's outputSchema
   → JSON response
 ```
 
-Every outcome except a wrong method is HTTP 200 with a JSON `AssistantResponse` and `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
+Every outcome except a wrong method is HTTP 200 with `Cache-Control: no-store`. `ErrorCode`: `invalid_request | disabled | rate_limited | quota_exhausted | model_error | unavailable`.
 
-**Seams.**
-- `LlmClient` (`llm-types.ts`, with the other `Llm*` types): `run(input): Promise<LlmResult>`, which yields text plus tool calls, or an error kind (`quota | capacity | model`). An input's optional `responseSchema` is sent as `response_format: { type: 'json_schema', json_schema }`; with it set, Workers AI can return `response` as a parsed object, which `parseWorkersAiResponse` turns back into JSON text. The output also carries `usage` (input and output tokens, and neurons) when the response reports it; the endpoint ignores it and evals report it. `createWorkersAiClient(ai, modelName)` (`llmClient.ts`) is the only Workers AI code; `parseWorkersAiResponse` reads the documented `{ response, tool_calls }` shape with the zod schemas in `llmSchema.ts` and tolerates the OpenAI-style `choices` shape. Tests pass a fake client and config in the endpoint's deps.
-- Agents (`assistant/agentRegistry.ts`): the request's `area` says where the user is, and the Worker routes each area to its agent. `AGENTS: Record<AssistantArea, AgentDefinition>`, where an `AgentDefinition` is `{ prompt, tools?, outputSchema }` (`assistant/agent-types.ts`). The prompt is an `AssistantPrompt` (`{ version, text }`) in `assistant/prompts/<agent>.ts`; the tools, left out when an agent has none so the model gets no `tools` key, are `ToolDefinition[]` (`{ name, description, argsSchema }`) in `assistant/tools/<agent>Tools.ts`, read tools only, since changes are proposed in the final reply; `outputSchema` is the zod schema every final reply must match. There is one agent, `sessions`, with no tools yet and `sessionResponseSchema` as its final reply. `toLlmTools(tools)` and `toModelSchema(schema)` (`llmClient.ts`) turn zod schemas into the model's tool and response formats. Until an agent has tools, any tool call is a `model_error`.
-- Adding an agent: a prompt in `assistant/prompts/<agent>.ts` with `version: 1`, its final reply schema and any read tools' schemas in `shared/assistant-tools.ts`, one `AGENTS` entry, the area in `AssistantArea` and the request schema, and a client resolver for its proposals.
-- Versions: each prompt carries its own `version`. Bump it when the prompt text, its agent's tools or its final reply change.
+## Agents
 
-**Logging.** One `console.log(JSON.stringify(...))` per request with `area`, `outcome` (the final reply's type, `answer`, `question` or `proposal`, or an error code), `promptVersion` and `model`. Message text, history, context, reply fields and token or neuron usage are never logged. Cloudflare's invocation logs are off (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), so request headers, IP addresses and locations are not stored either.
+`AGENTS` in `assistant/agentRegistry.ts` maps each `area` to `{ prompt, tools, outputSchema }`. There is one, `sessions`, with these tools:
 
-**Secrets (public repo).** No secrets, tokens or account ids in code, config or tests. Worker secrets go in the Cloudflare dashboard or `wrangler secret put`; local values go in `.dev.vars` (gitignored); only `.dev.vars.example` is committed. The client bundle holds no keys and secret scanning stays on.
+- `respond`, an answer or question.
+- `proposeSession`, a `proposal` reply with `null` text.
+- `findSessions`, a `lookup` reply that the app runs once the user approves.
 
-**Security headers.** `public/_headers` is copied to the assets and sets a Content-Security-Policy locked to `'self'` (no inline scripts or styles, no framing), plus `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`. It covers static assets only, not the Worker's `/api/*` responses, and `vite dev` ignores it; `npm run preview` serves it. Two things keep the policy strict: the pre-paint theme script lives in `public/theme-init.js` instead of inline in `index.html`, and `app/zodConfig.ts`, imported first in `main.tsx`, sets Zod to `jitless` so it never probes `new Function`, which the policy would report on every load. New external origins, inline scripts or `eval` need a matching policy change.
+Anything but exactly one known tool call is a `model_error`.
 
-**Service worker.** `vite.config.ts` adds `navigateFallbackDenylist: [/^\/api\//]`, so the PWA never answers `/api/` with the SPA shell. API responses are never precached.
+**Adding an agent:** a prompt in `assistant/prompts/` at `version: 1`, a reply schema in `shared/assistant-tools.ts`, tools in `assistant/tools/`, an `AGENTS` entry, the area in `AssistantArea` and the request schema, and a client resolver.
 
-**Local dev.** The `AI` binding only runs remotely, so `vite dev` starts without a Cloudflare login and the assistant call fails there. Run `npm run dev:remote` (it sets `REMOTE_BINDINGS=true`) after `wrangler login` to use the real model.
+Bump a prompt's `version` when its text, tools or reply shape change.
 
-## Shared types and schemas (`shared/`)
+**Lookup follow-ups** repeat the user's question with `lookup` attached, and `buildPrompt` adds the `findSessions` call and result. Older lookups replay only `matched`, to keep requests small. The app computes `totalKwh` and `totalCost`, since the model got long sums wrong.
 
-Imported by both the Worker and the client; no imports from `app/` or `worker/`.
+## Seams and validation
 
-- `assistant-types.ts`: `AssistantRequest`, a union on `area` that holds only `SessionsRequest` (context `SessionContext`) for now, with `message`, `history` and `context`, `AssistantResponse` (`final | error`, a `final` carrying the area's `reply`), `Turn` (user text, or an assistant turn with the `reply` the model wrote; notes on what the user did with a card are user turns), `SessionContext` (now and its `dayOfWeek`, vehicles, locations, `defaults`, the sessions in view, each with its `dayOfWeek`, and `hasMoreSessions`, set when the list shows more than `MAX_CONTEXT_SESSIONS`), `ContextDefaults` (the short ids of the vehicle and location the app fills in, each left out when there is no clear default), `ContextRef`, `ContextSession`, `ShortId`, `AssistantArea` (`sessions`). Dates are local date-time strings (`YYYY-MM-DDTHH:mm`) plus `timeZone`, never epoch ms.
-- `assistant-tools.ts`: the zod schemas (`assistantRequestSchema`, a discriminated union on `area`, so a new area's context is checked on its own; `assistantResponseSchema`; `sessionResponseSchema`, a union on `type` of `answer { text }`, `question { text }` and `proposal { text | null, proposeSession }`; `proposeSessionSchema`, `{ type: add | update, session? }`), the `ToolDefinition` type (`name`, `description`, `argsSchema`), `SessionResponse`, `ProposeSession`, `ErrorCode`, `SHORT_ID_LENGTH` and the caps (`MAX_HISTORY_EXCHANGES`, `MAX_HISTORY_TURNS` at 3 turns per exchange, `MAX_MESSAGE_CHARS`, `MAX_ASSISTANT_TEXT_CHARS`, `MAX_REFS`, `MAX_CONTEXT_SESSIONS`, `MAX_NAME_CHARS`, `MAX_NOTES_CHARS`). The client validates every response with `assistantResponseSchema`.
-- `result-types.ts` and `resultUtils.ts`: the `Result<T>` pattern, shared by the app and the Worker.
+- `LlmClient` (`llm-types.ts`) is the only model interface. `llmClient.ts` is the only Workers AI code and accepts both the documented and OpenAI-style response shapes. Tests pass a fake.
+- The model isn't held to a tool's schema, so the Worker parses args once with `outputSchema`. Invented fields are dropped, `null` or empty session fields count as left out, blank text is rejected.
+- The client then checks the response shape, ids and dates against local data.
+- Ids are sent as their first `SHORT_ID_LENGTH` characters. An unknown or truncated id becomes a question. Collisions are accepted, first match wins.
+- `shared/` holds request, response and tool schemas, types, caps and `Result<T>`. It imports nothing from `app/` or `worker/`. Dates are local date-time strings plus `timeZone`, never epoch ms.
 
-**Short ids.** Vehicles, locations and sessions are sent with the first `SHORT_ID_LENGTH` (5) characters of their id, and the model refers to them by that id. The client accepts an id only when it has at least that many characters and starts a record's id, so a truncated id becomes a question instead of a guess, and an id it cannot find becomes a question too. Collisions are accepted for now: the first match wins.
+## Privacy and security
 
-**Where validation happens.** The Worker parses the model's text as JSON, after stripping a surrounding markdown code fence, and checks it once with the agent's `outputSchema`, whether or not structured output is on: session fields the model invents are dropped, a session or session field sent as `null`, or a session field sent as an empty string, is treated as left out, blank answer or question text is rejected, and prose or any invalid value makes the reply a `model_error`. A proposal's `null` text is kept, since it means the card's own text says enough. The client checks the response shape, then checks ids and dates against local data while resolving.
+- **Logging:** one line per request with `area`, `outcome`, `promptVersion` and `model`. Never message text, history, context, reply fields or usage. Invocation logs are off because they stored headers, IP and location.
+- **Secrets:** none in the repo. Use the dashboard, `wrangler secret put` or `.dev.vars` (gitignored).
+- **Headers:** `public/_headers` locks the CSP to `'self'` for static assets (not `/api/*`, and `vite dev` ignores it). Keep it strict: the theme script lives in `public/theme-init.js`, and `app/zodConfig.ts` sets Zod to `jitless` to avoid `new Function`. New origins, inline scripts or `eval` need a policy change.
+- **Service worker:** `/api/` is excluded from the navigation fallback and never precached.
+
+## Deploys and local dev
+
+- Pushes to `main` run `wrangler deploy`, other branches run `wrangler preview`. Previews don't inherit production settings, so `wrangler.jsonc` repeats bindings under `previews`, with their own rate limit namespace.
+- `vite dev` starts without a Cloudflare login, but the assistant call fails. Use `wrangler login` then `npm run dev:remote`.
 
 ## Design decisions
 
-- No content logging. The Worker writes one outcome line per request, and Cloudflare invocation logs are off because they stored headers, IP and location.
-- One `version` per agent prompt, since tools and the final reply change with their prompt.
-- Every reply is one typed JSON object, not a tool call or free text, so the app routes it by `type`, evals check its intent, and a proposal is data the client validates instead of a call the model may write as text.
-- With structured output on, the model must write a session's fields in the schema's order (`id`, `vehicleId`, `locationId`, `energyKwh`, ...). Once it writes `energyKwh` it can no longer add `locationId`, so it dropped named locations and drifted into fields nobody gave, such as the date or a gas price of 0. Rules about order didn't fix it, but prompt examples written in the schema's order did. The Worker's `outputSchema` parse also rebuilds each reply in that order, so history replays proposals in the order the model can follow.
-- The request is a union on area, so each page sends its own typed context and a request can never mix them.
+- **One `version` per agent prompt**, since tools and replies change with it.
+- **Tool calls, not structured output.** Gemma never calls a tool while `response_format` is set, which would rule out read tools.
+- **A separate tool for proposals.** Gemma writes args sorted by name, so with one shared tool it wrote a correct proposal and then overwrote its `type` with a question.
+- **Outcomes are tool results.** A discarded lookup also says it never ran, or the model claims it found nothing. A pending card has none, since "not approved yet" made the model revise it as a saved session with an invented id.
+- **History replays tool calls, not JSON text.** Given text, Gemma copied it and answered in text half the time.
+- **Tool args are one flat object.** Gemma's chat template drops unions, including zod's `anyOf` for nullable, and then nests proposals and quotes numbers. `toLlmTools` uses the OpenAPI 3.0 target and marks optional fields nullable, or Gemma asks for a missing location instead of proposing.
+- **`exclusiveMinimum` is rewritten as a number.** Some Workers AI backends reject zod's boolean form, so calls failed at random.
+- **The request is a union on area**, so each page sends its own typed context.

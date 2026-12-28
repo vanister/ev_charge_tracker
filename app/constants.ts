@@ -157,8 +157,13 @@ export const ASSISTANT_ERROR_NOTICES: Partial<Record<ErrorCode, string>> = {
 export const ASSISTANT_EMPTY_STATES: Record<AssistantArea, { intro: string; examples: string[] }> =
   {
     sessions: {
-      intro: 'I can add a charging session, or change one shown in your sessions list.',
-      examples: ['Charged 30 kWh at home last night', 'Make the Nov 14 session 40 kWh']
+      intro:
+        'I can add a charging session, change one shown in your sessions list, or look up past sessions.',
+      examples: [
+        'Charged 30 kWh at home last night',
+        'Make the Nov 14 session 40 kWh',
+        'How much did I charge this month?'
+      ]
     }
   };
 

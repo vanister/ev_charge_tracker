@@ -10,8 +10,8 @@ export type ToolDefinition = {
 
 export const SHORT_ID_LENGTH = 5;
 export const MAX_HISTORY_EXCHANGES = 4;
-// The longest exchange is a card: the user turn, the reply and the note on what the user did with
-// it
+// An exchange is a user turn and up to two replies, a lookup and its answer. App versions still open
+// from before outcomes send a note after each card as their third turn
 export const MAX_HISTORY_TURNS = MAX_HISTORY_EXCHANGES * 3;
 export const MAX_MESSAGE_CHARS = 500;
 export const MAX_ASSISTANT_TEXT_CHARS = 2000;
@@ -19,7 +19,9 @@ export const MAX_REFS = 50;
 export const MAX_CONTEXT_SESSIONS = 30;
 export const MAX_NAME_CHARS = 100;
 export const MAX_NOTES_CHARS = 200;
+export const MAX_FOUND_SESSIONS = 100;
 export const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+export const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export const errorCodeSchema = z.enum([
   'invalid_request',
@@ -53,6 +55,24 @@ export const proposeSessionSchema = z.object({
     .optional()
 });
 
+// The lookup the model asks for, which the app runs on the device once the user approves it
+export const findSessionsSchema = z.object({
+  from: z
+    .string()
+    .regex(LOCAL_DATE_PATTERN)
+    .optional()
+    .describe('First day, YYYY-MM-DD. Leave out for no start.'),
+  to: z
+    .string()
+    .regex(LOCAL_DATE_PATTERN)
+    .optional()
+    .describe('Last day, YYYY-MM-DD. Leave out for no end.'),
+  vehicleId: shortIdSchema.optional(),
+  locationId: shortIdSchema.optional(),
+  order: z.enum(['asc', 'desc']).optional().describe('asc is oldest first, desc is newest first.'),
+  limit: z.number().int().min(1).optional().describe('Leave out for every match.')
+});
+
 // The sessions area's final reply. The type lets the app route it and evals check its intent,
 // and a proposal's text is null when the card's own text says enough
 export const sessionResponseSchema = z.discriminatedUnion('type', [
@@ -62,7 +82,8 @@ export const sessionResponseSchema = z.discriminatedUnion('type', [
     type: z.literal('proposal'),
     text: assistantTextSchema.nullable(),
     proposeSession: proposeSessionSchema
-  })
+  }),
+  z.object({ type: z.literal('lookup'), findSessions: findSessionsSchema })
 ]);
 
 const refSchema = z.strictObject({
@@ -86,7 +107,12 @@ const contextSessionSchema = z.strictObject({
 
 const turnSchema = z.discriminatedUnion('role', [
   z.strictObject({ role: z.literal('user'), text: z.string().max(MAX_MESSAGE_CHARS) }),
-  z.strictObject({ role: z.literal('assistant'), reply: sessionResponseSchema })
+  z.strictObject({
+    role: z.literal('assistant'),
+    reply: sessionResponseSchema,
+    outcome: z.enum(['approved', 'discarded']).optional(),
+    matched: z.number().int().min(0).optional()
+  })
 ]);
 
 const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE_CHARS);
@@ -106,13 +132,22 @@ const sessionContextSchema = z.strictObject({
   hasMoreSessions: z.boolean()
 });
 
+const lookupSchema = z.strictObject({
+  findSessions: findSessionsSchema,
+  matched: z.number().int().min(0),
+  totalKwh: z.number().min(0),
+  totalCost: z.number().min(0),
+  sessions: z.array(contextSessionSchema).max(MAX_FOUND_SESSIONS)
+});
+
 // Each area has its own context, so a request with another area's context is rejected
 export const assistantRequestSchema: z.ZodType<AssistantRequest> = z.discriminatedUnion('area', [
   z.strictObject({
     area: z.literal('sessions'),
     message: messageSchema,
     history: historySchema,
-    context: sessionContextSchema
+    context: sessionContextSchema,
+    lookup: lookupSchema.optional()
   })
 ]);
 
@@ -123,5 +158,6 @@ export const assistantResponseSchema: z.ZodType<AssistantResponse> = z.discrimin
 ]);
 
 export type ProposeSession = z.infer<typeof proposeSessionSchema>;
+export type FindSessions = z.infer<typeof findSessionsSchema>;
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

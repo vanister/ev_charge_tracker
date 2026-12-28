@@ -20,7 +20,7 @@ export type AssistantContextValue = {
   newConversation: () => void;
   activate: (area: AssistantArea) => void;
   send: (msg: string, assistantArea: ClientAssistantArea) => Promise<void>;
-  approve: (messageId: string) => Promise<void>;
+  approve: (messageId: string, assistantArea: ClientAssistantArea) => Promise<void>;
   discard: (messageId: string) => void;
 };
 

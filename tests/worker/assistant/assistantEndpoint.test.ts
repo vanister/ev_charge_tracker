@@ -5,7 +5,12 @@ import {
   type AssistantConfig
 } from '../../../worker/assistant/assistantConfig';
 import { handleAssistantRequest } from '../../../worker/assistant/assistantEndpoint';
-import type { LlmClient, LlmInput, LlmResult } from '../../../worker/assistant/llm-types';
+import type {
+  LlmClient,
+  LlmInput,
+  LlmOutput,
+  LlmResult
+} from '../../../worker/assistant/llm-types';
 import { SESSIONS_PROMPT } from '../../../worker/assistant/prompts/sessions';
 import type { AssistantDeps } from '../../../worker/assistant/run-assistant-types';
 import type { Env } from '../../../worker/worker-types';
@@ -44,7 +49,11 @@ function fakeLlm(result: LlmResult, onInput?: (input: LlmInput) => void): LlmCli
 }
 
 const ANSWER = { type: 'answer', text: 'Hello' };
-const OK_LLM = fakeLlm({ success: true, data: { text: JSON.stringify(ANSWER), toolCalls: [] } });
+const OK_LLM = fakeLlm({ success: true, data: toolOutput('respond', ANSWER) });
+
+function toolOutput(name: string, args: unknown): LlmOutput {
+  return { text: '', toolCalls: [{ name, rawArgs: JSON.stringify(args) }] };
+}
 
 function deps(llm: LlmClient = OK_LLM, config: Partial<AssistantConfig> = {}): AssistantDeps {
   return { llm, config: { ...readAssistantConfig(fakeEnv()), ...config } };
@@ -77,7 +86,7 @@ describe('handleAssistantRequest', () => {
       proposeSession: { type: 'add', session: { energyKwh: 30 } }
     };
     const llm = fakeLlm(
-      { success: true, data: { text: JSON.stringify(proposal), toolCalls: [] } },
+      { success: true, data: toolOutput('proposeSession', proposal.proposeSession) },
       (input) => (llmInput = input)
     );
 
@@ -87,8 +96,7 @@ describe('handleAssistantRequest', () => {
     expect(response.headers.get('Content-Type')).toContain('application/json');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ type: 'final', reply: proposal });
-    expect(llmInput?.tools).toBeUndefined();
-    expect(llmInput?.responseSchema).toBeDefined();
+    expect(llmInput?.tools).toHaveLength(3);
     expect(llmInput?.maxTokens).toBe(512);
   });
 
@@ -206,12 +214,7 @@ describe('handleAssistantRequest', () => {
     const llm = fakeLlm({
       success: true,
       data: {
-        text: JSON.stringify({
-          type: 'proposal',
-          text: null,
-          proposeSession: { type: 'add', session: { notes: 'private note' } }
-        }),
-        toolCalls: [],
+        ...toolOutput('proposeSession', { type: 'add', session: { notes: 'private note' } }),
         usage: { inputTokens: 1234, outputTokens: 56, neurons: 7.89 }
       }
     });

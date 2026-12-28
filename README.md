@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/57893c4e-99da-4cf5-8f8e-6f494296fe3b
 
 The assistant is optional and lives on the Sessions list. Type a sentence such as "charged 32 kWh at home last night" and it proposes a card to add or change a session, which you confirm before anything is saved.
 
-Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles and locations, plus the sessions in view), and the Worker calls Workers AI and returns the proposal or the question to answer. It can be turned off in Settings.
+Your data stays on the device. Each message goes to a Cloudflare Worker with the context it needs (your vehicles and locations, plus the sessions in view and any sessions you let it look up), and the Worker calls Workers AI and returns the proposal or the question to answer. It can be turned off in Settings.
 
 Details are in [assistant.md](./docs/assistant.md) and [worker.md](./docs/worker.md).
 

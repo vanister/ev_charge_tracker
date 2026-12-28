@@ -6,19 +6,19 @@ import { Icon } from '../Icon';
 const STATUS: Record<Exclude<CardState, 'pending'>, { icon: IconName; label: string }> = {
   approved: { icon: 'check-circle', label: 'Approved' },
   discarded: { icon: 'x-circle', label: 'Discarded' },
-  replaced: { icon: 'edit', label: 'Replaced by a newer proposal' }
+  replaced: { icon: 'edit', label: 'Replaced by a newer message' }
 };
 
-type ApprovalCardStatusProps = {
+type CardStatusProps = {
   cardState: Exclude<CardState, 'pending'>;
 };
 
-export function ApprovalCardStatus(props: ApprovalCardStatusProps) {
+export function CardStatus(props: CardStatusProps) {
   const { icon, label } = STATUS[props.cardState];
 
   return (
     <p
-      className={clsx('approval-card-status flex items-center gap-1.5 text-sm font-medium', {
+      className={clsx('card-status flex items-center gap-1.5 text-sm font-medium', {
         'text-secondary': props.cardState === 'approved',
         'text-body-secondary': props.cardState !== 'approved'
       })}
