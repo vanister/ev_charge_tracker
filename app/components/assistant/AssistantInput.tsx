@@ -44,18 +44,7 @@ export function AssistantInput(props: AssistantInputProps) {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className={clsx(
-        'assistant-input',
-        // Without viewport-fit=cover the safe area inset reads 0, so touch screens get a fixed space to clear the
-        // home indicator
-        'space-y-1 px-4 pt-3 pb-3 pointer-coarse:pb-12',
-        'border-default border-t',
-        // A focused field on a touch screen means the keyboard is up and already covers the home indicator
-        'pointer-coarse:focus-within:pb-2'
-      )}
-    >
+    <form onSubmit={handleSubmit} className="assistant-input border-default space-y-1 border-t p-4">
       {!isOnline && (
         <p className="text-body-secondary text-xs">The assistant needs an internet connection</p>
       )}
