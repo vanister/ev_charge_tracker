@@ -10,6 +10,8 @@ https://github.com/user-attachments/assets/d5b75650-6587-45f7-bc92-26c4588f5782
 
 https://github.com/user-attachments/assets/57893c4e-99da-4cf5-8f8e-6f494296fe3b
 
+https://github.com/user-attachments/assets/7411739a-e6e2-4e5c-8c2c-d13b0066baeb
+
 ## Features
 
 - Offline-first -- works completely without an internet connection
