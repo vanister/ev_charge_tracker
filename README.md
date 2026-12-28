@@ -6,9 +6,9 @@ An offline, mobile-optimized Progressive Web App for tracking electric vehicle c
 
 ## Demo
 
-https://github.com/user-attachments/assets/d5b75650-6587-45f7-bc92-26c4588f5782
+https://github.com/user-attachments/assets/e22bd11d-9eee-40ce-81a4-3b37ef357556
 
-https://github.com/user-attachments/assets/57893c4e-99da-4cf5-8f8e-6f494296fe3b
+https://github.com/user-attachments/assets/8c2ddf98-31d5-4d53-9d90-ec207bed677e
 
 https://github.com/user-attachments/assets/7411739a-e6e2-4e5c-8c2c-d13b0066baeb
 
