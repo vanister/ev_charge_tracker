@@ -50,7 +50,7 @@ export function SessionForm(props: SessionFormProps) {
         ]}
       />
 
-      {/* No fixed step on energy and rate, since the assistant can save more decimals than one allows */}
+      {/* No fixed step on energy and rate, the assistant can save more decimals than one allows */}
       <FormInput
         id="energy"
         label="Energy (kWh)"
