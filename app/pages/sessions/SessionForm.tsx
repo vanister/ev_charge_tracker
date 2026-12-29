@@ -50,12 +50,13 @@ export function SessionForm(props: SessionFormProps) {
         ]}
       />
 
+      {/* No fixed step on energy and rate, since the assistant can save more decimals than one allows */}
       <FormInput
         id="energy"
         label="Energy (kWh)"
         type="number"
         required
-        step="0.01"
+        step="any"
         min="0.01"
         value={props.formData.energyKwh}
         onChange={(e) => props.onChange('energyKwh', e.target.value)}
@@ -68,7 +69,7 @@ export function SessionForm(props: SessionFormProps) {
         label="Rate ($/kWh)"
         type="number"
         required
-        step="0.001"
+        step="any"
         min="0"
         value={props.formData.ratePerKwh}
         onChange={(e) => props.onChange('ratePerKwh', e.target.value)}

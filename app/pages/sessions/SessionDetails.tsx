@@ -16,7 +16,8 @@ import { timestampToDatetimeLocal } from '../../utilities/dateUtils';
 import {
   calculateCostCents,
   getDefaultDateTime,
-  datetimeLocalToTimestamp
+  datetimeLocalToTimestamp,
+  toDecimalInput
 } from './sessionFormHelpers';
 import { DEFAULT_GAS_PRICE_CENTS } from '../../constants';
 
@@ -131,8 +132,8 @@ export function SessionDetails() {
       setFormState((draft) => {
         draft.vehicleId = session.vehicleId;
         draft.locationId = session.locationId;
-        draft.energyKwh = session.energyKwh.toFixed(2);
-        draft.ratePerKwh = session.ratePerKwh.toFixed(2);
+        draft.energyKwh = toDecimalInput(session.energyKwh);
+        draft.ratePerKwh = toDecimalInput(session.ratePerKwh);
         draft.gasPriceStr = ((session.gasPriceCents ?? DEFAULT_GAS_PRICE_CENTS) / 100).toFixed(2);
         draft.chargedAt = timestampToDatetimeLocal(session.chargedAt);
         draft.notes = session.notes || '';
@@ -155,7 +156,7 @@ export function SessionDetails() {
 
     if (location) {
       setFormState((draft) => {
-        draft.ratePerKwh = location.defaultRate.toFixed(2);
+        draft.ratePerKwh = toDecimalInput(location.defaultRate);
       });
     }
   }, [

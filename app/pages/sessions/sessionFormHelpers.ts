@@ -17,3 +17,11 @@ export function getDefaultDateTime(): string {
 
   return defaultDateTime;
 }
+
+// Pads to two decimals but never rounds, since saving a rounded rate would change the session's cost
+export function toDecimalInput(value: number): string {
+  const padded = value.toFixed(2);
+  const decimalInput = +padded === value ? padded : `${value}`;
+
+  return decimalInput;
+}
