@@ -38,8 +38,8 @@ Dashboard, Sessions and Service keep the whole filter in the URL through `usePag
 
 ## Where code lives
 
-- **Shared components** (`app/components/`): form fields, `Button`, `Section`, `EmptyState`, `FilterPanel`, `RecordFormPage`, toasts, loaders and backup buttons.
-- **Hooks** (`app/hooks/`): theme, toasts, page config, record forms (`useRecordForm`), navigation guard, backup reminder, notifications and app updates. Data hooks are in [data.md](./data.md#data-hooks).
+- **Shared components** (`app/components/`): form fields, `Button`, `Section`, `EmptyState`, `FilterPanel`, `AddEditFormPage`, toasts, loaders and backup buttons.
+- **Hooks** (`app/hooks/`): theme, toasts, page config, add and edit forms (`useAddEditForm`), navigation guard, backup reminder, notifications and app updates. Data hooks are in [data.md](./data.md#data-hooks).
 - **Page hooks** sit next to their page: `useDashboardData`, `useSessionsList`.
 - **Domain logic** (`app/helpers/`): session grouping and filtering, stats, charts, gas comparison, filter params and preferences.
 - **Utilities** (`app/utilities/`): ids, dates, formatting, backup, theme and notifications.

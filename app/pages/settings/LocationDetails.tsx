@@ -1,9 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLocations } from '../../hooks/useLocations';
 import { usePageConfig } from '../../hooks/usePageConfig';
-import { useRecordForm } from '../../hooks/useRecordForm';
+import { useAddEditForm } from '../../hooks/useAddEditForm';
 import { useToast } from '../../hooks/useToast';
-import { RecordFormPage } from '../../components/RecordFormPage';
+import { AddEditFormPage } from '../../components/AddEditFormPage';
 import { LocationForm } from './LocationForm';
 import { DEFAULT_LOCATION_FORM_DATA, toLocationForm, toLocationInput } from './locationHelpers';
 
@@ -22,7 +22,7 @@ export function LocationDetails() {
     return values;
   };
 
-  const form = useRecordForm({
+  const form = useAddEditForm({
     initialValues: DEFAULT_LOCATION_FORM_DATA,
     load: loadExisting,
     save: (values) => updateLocation(id, toLocationInput(values)),
@@ -33,7 +33,7 @@ export function LocationDetails() {
   });
 
   return (
-    <RecordFormPage
+    <AddEditFormPage
       formId="location-form"
       status={form.status}
       recordName="Location"
@@ -49,6 +49,6 @@ export function LocationDetails() {
         isLoading={form.status === 'saving'}
         error={form.error}
       />
-    </RecordFormPage>
+    </AddEditFormPage>
   );
 }

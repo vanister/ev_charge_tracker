@@ -121,7 +121,7 @@ export function MyComponent(props: MyComponentProps) {
 ### Pages & Forms
 
 - `usePageConfig(title)` at the top of every page component
-- `useRecordForm` and `RecordFormPage` for record forms, `useImmerState` for other form state
+- `useAddEditForm` and `AddEditFormPage` for record forms, `useImmerState` for other form state
 - `React.FormEvent` is deprecated — use `React.SubmitEvent<T>` for form submit handlers
 - `FormFooter` for form action buttons
 - Toasts via `useToast().showToast()` for mutation feedback

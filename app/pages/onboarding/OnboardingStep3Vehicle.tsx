@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useVehicles } from '../../hooks/useVehicles';
-import { useRecordForm } from '../../hooks/useRecordForm';
+import { useAddEditForm } from '../../hooks/useAddEditForm';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { OnboardingHeader } from './OnboardingHeader';
 import { FormFooter } from '../../components/FormFooter';
@@ -18,7 +18,7 @@ export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
   const { activeVehicles } = useVehiclesAndLocations();
   // Taken once, so saving a vehicle here doesn't swap the form for the "ready" view before moving on
   const [vehicles] = useState(activeVehicles);
-  const form = useRecordForm({
+  const form = useAddEditForm({
     initialValues: DEFAULT_VEHICLE_FORM_DATA,
     save: (values) => createVehicle(toVehicleInput(values)),
     onSaved: props.onContinue

@@ -1,9 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useVehicles } from '../../../hooks/useVehicles';
 import { usePageConfig } from '../../../hooks/usePageConfig';
-import { useRecordForm } from '../../../hooks/useRecordForm';
+import { useAddEditForm } from '../../../hooks/useAddEditForm';
 import { useToast } from '../../../hooks/useToast';
-import { RecordFormPage } from '../../../components/RecordFormPage';
+import { AddEditFormPage } from '../../../components/AddEditFormPage';
 import { VehicleForm } from './VehicleForm';
 import { DEFAULT_VEHICLE_FORM_DATA, toVehicleForm, toVehicleInput } from './vehicleHelpers';
 
@@ -22,7 +22,7 @@ export function VehicleDetails() {
     return values;
   };
 
-  const form = useRecordForm({
+  const form = useAddEditForm({
     initialValues: DEFAULT_VEHICLE_FORM_DATA,
     load: id ? () => loadExisting(id) : undefined,
     save: (values) =>
@@ -34,7 +34,7 @@ export function VehicleDetails() {
   });
 
   return (
-    <RecordFormPage
+    <AddEditFormPage
       formId="vehicle-form"
       status={form.status}
       recordName="Vehicle"
@@ -50,6 +50,6 @@ export function VehicleDetails() {
         isLoading={form.status === 'saving'}
         error={form.error}
       />
-    </RecordFormPage>
+    </AddEditFormPage>
   );
 }

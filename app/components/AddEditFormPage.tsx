@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import type { RecordFormStatus } from '../hooks/useRecordForm';
+import type { AddEditFormStatus } from '../hooks/useAddEditForm';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 import { FormFooter } from './FormFooter';
 
-type RecordFormPageProps = {
+type AddEditFormPageProps = {
   formId: string;
-  status: RecordFormStatus;
+  status: AddEditFormStatus;
   // What the record is called, such as "Vehicle"
   recordName: string;
   backLabel: string;
@@ -15,12 +15,12 @@ type RecordFormPageProps = {
   children: ReactNode;
 };
 
-export function RecordFormPage(props: RecordFormPageProps) {
+export function AddEditFormPage(props: AddEditFormPageProps) {
   const isSaving = props.status === 'saving';
 
   if (props.status === 'loading') {
     return (
-      <div className="record-form-page flex min-h-100 items-center justify-center">
+      <div className="add-edit-form-page flex min-h-100 items-center justify-center">
         <div className="text-body-secondary">Loading...</div>
       </div>
     );
@@ -38,7 +38,7 @@ export function RecordFormPage(props: RecordFormPageProps) {
   }
 
   return (
-    <div className="record-form-page mx-auto max-w-2xl px-4 pt-8 pb-20">
+    <div className="add-edit-form-page mx-auto max-w-2xl px-4 pt-8 pb-20">
       {props.children}
 
       <FormFooter>

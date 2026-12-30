@@ -32,7 +32,7 @@ app/
 3. **Route** in `router.tsx`, inside the Layout children.
 4. **Types** in `<feature>-types.ts` next to the feature. Move to `app/types/` only when shared.
 5. **Soft delete** with `isActive: ActiveState` (0/1), filtered by `.where('isActive').equals(1)`.
-6. **Forms** use `useRecordForm` and `RecordFormPage` for records and `useImmerState` for other form
+6. **Forms** use `useAddEditForm` and `AddEditFormPage` for records and `useImmerState` for other form
    state, plus `FormInput`/`FormSelect`/`FormTextarea`, `FormFooter` and `useNavigationGuard`.
 
 Page titles, cost and date storage, and toasts are covered in [AGENTS.md](../AGENTS.md).

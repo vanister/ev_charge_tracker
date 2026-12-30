@@ -1,5 +1,5 @@
 import { useSettings } from '../../hooks/useSettings';
-import { useRecordForm } from '../../hooks/useRecordForm';
+import { useAddEditForm } from '../../hooks/useAddEditForm';
 import { FormFooter } from '../../components/FormFooter';
 import { OnboardingHeader } from './OnboardingHeader';
 import { OnboardingNavigationButtons } from './OnboardingNavigationButtons';
@@ -26,7 +26,7 @@ export function OnboardingStep4GasComparison(props: OnboardingStep4GasComparison
     return values;
   };
 
-  const form = useRecordForm({
+  const form = useAddEditForm({
     initialValues: DEFAULT_GAS_COMPARISON_FORM_DATA,
     load: loadSettings,
     save: (values) => updateSettings(toGasComparisonInput(values)),

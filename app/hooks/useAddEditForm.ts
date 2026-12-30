@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import type { Result } from '../../shared/result-types';
 import { useImmerState } from './useImmerState';
 
-export type RecordFormStatus = 'loading' | 'notFound' | 'ready' | 'saving';
+export type AddEditFormStatus = 'loading' | 'notFound' | 'ready' | 'saving';
 
-type RecordFormOptions<TForm> = {
+type AddEditFormOptions<TForm> = {
   initialValues: TForm;
   // Reads the starting values, undefined when the record doesn't exist
   load?: () => Promise<TForm | undefined>;
@@ -12,16 +12,16 @@ type RecordFormOptions<TForm> = {
   onSaved: (values: TForm) => void | Promise<void>;
 };
 
-type RecordFormState<TForm> = {
+type AddEditFormState<TForm> = {
   values: TForm;
-  status: RecordFormStatus;
+  status: AddEditFormStatus;
   error: string;
 };
 
-export function useRecordForm<TForm extends Record<string, string>>(
-  options: RecordFormOptions<TForm>
+export function useAddEditForm<TForm extends Record<string, string>>(
+  options: AddEditFormOptions<TForm>
 ) {
-  const [state, setState] = useImmerState<RecordFormState<TForm>>({
+  const [state, setState] = useImmerState<AddEditFormState<TForm>>({
     values: options.initialValues,
     status: options.load ? 'loading' : 'ready',
     error: ''
@@ -78,7 +78,7 @@ export function useRecordForm<TForm extends Record<string, string>>(
     await options.onSaved(state.values);
   };
 
-  const recordForm = { ...state, setValues, handleChange, handleSubmit };
+  const addEditForm = { ...state, setValues, handleChange, handleSubmit };
 
-  return recordForm;
+  return addEditForm;
 }

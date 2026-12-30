@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useSettings } from '../../hooks/useSettings';
 import { usePageConfig } from '../../hooks/usePageConfig';
-import { useRecordForm } from '../../hooks/useRecordForm';
+import { useAddEditForm } from '../../hooks/useAddEditForm';
 import { useToast } from '../../hooks/useToast';
-import { RecordFormPage } from '../../components/RecordFormPage';
+import { AddEditFormPage } from '../../components/AddEditFormPage';
 import { GasComparisonForm } from './GasComparisonForm';
 import {
   DEFAULT_GAS_COMPARISON_FORM_DATA,
@@ -26,7 +26,7 @@ export function GasComparisonDetails() {
     return values;
   };
 
-  const form = useRecordForm({
+  const form = useAddEditForm({
     initialValues: DEFAULT_GAS_COMPARISON_FORM_DATA,
     load: loadSettings,
     save: (values) => updateSettings(toGasComparisonInput(values)),
@@ -37,7 +37,7 @@ export function GasComparisonDetails() {
   });
 
   return (
-    <RecordFormPage
+    <AddEditFormPage
       formId="gas-comparison-form"
       status={form.status}
       recordName="Settings"
@@ -53,6 +53,6 @@ export function GasComparisonDetails() {
         isLoading={form.status === 'saving'}
         error={form.error}
       />
-    </RecordFormPage>
+    </AddEditFormPage>
   );
 }
