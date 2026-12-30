@@ -5,7 +5,7 @@ import {
   readBackupFile as readBackupFileUtil,
   restoreBackup as restoreBackupUtil
 } from '../utilities/backupUtils';
-import type { BackupFile } from '../pages/settings/settings-types';
+import type { BackupFile } from '../data/backup-schema';
 
 export function useBackup() {
   const { db } = useDatabase();

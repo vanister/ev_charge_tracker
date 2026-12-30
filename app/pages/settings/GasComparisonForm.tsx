@@ -1,10 +1,5 @@
 import { FormInput } from '../../components/FormInput';
-
-export type GasComparisonFormData = {
-  gasPriceStr: string;
-  comparisonMpgStr: string;
-  defaultMiPerKwhStr: string;
-};
+import type { GasComparisonFormData } from './gasComparisonFormHelpers';
 
 type GasComparisonFormProps = {
   id?: string;

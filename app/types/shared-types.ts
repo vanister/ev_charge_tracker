@@ -1,3 +1,4 @@
+import type { SettingsRecord } from '../data/data-types';
 import type { UserPreferences } from './preference-types';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -57,8 +58,8 @@ export type PageFilterConfig = {
   prefKeys: Partial<Record<FilterKey, keyof UserPreferences>>;
 };
 
-export type DateFormatValue = 'medium' | 'us-short' | 'eu-short' | 'iso';
-export type TimeFormatValue = 'auto' | '12h' | '24h' | '24h-seconds';
+export type DateFormatValue = NonNullable<SettingsRecord['dateFormat']>;
+export type TimeFormatValue = NonNullable<SettingsRecord['timeFormat']>;
 
 export type DateTimeFormatPrefs = {
   dateFormat?: DateFormatValue;

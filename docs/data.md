@@ -38,7 +38,7 @@ Each calls `useDatabase()` and returns functions that resolve to a `Result`.
 | Hook                        | Does                                                                                     |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `useVehicles`               | Get, create, update, delete one vehicle                                                  |
-| `useLocations`              | Get, create, update, delete one location                                                 |
+| `useLocations`              | Get, update, delete one location                                                         |
 | `useSessions`               | Get, list, create, update, delete sessions                                               |
 | `useLiveSessions`           | All sessions, newest first, live                                                         |
 | `useVehiclesAndLocations`   | Vehicle and location lists, live                                                         |

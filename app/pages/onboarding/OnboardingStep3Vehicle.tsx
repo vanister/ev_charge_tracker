@@ -1,30 +1,16 @@
 import { useState } from 'react';
 import { useVehicles } from '../../hooks/useVehicles';
-import { useImmerState } from '../../hooks/useImmerState';
+import { useAddEditForm } from '../../hooks/useAddEditForm';
 import { useVehiclesAndLocations } from '../../hooks/useVehiclesAndLocations';
 import { OnboardingHeader } from './OnboardingHeader';
 import { FormFooter } from '../../components/FormFooter';
 import { OnboardingNavigationButtons } from './OnboardingNavigationButtons';
 import { VehicleForm } from '../settings/vehicles/VehicleForm';
-import {
-  DEFAULT_VEHICLE_FORM_DATA,
-  type VehicleFormData
-} from '../settings/vehicles/vehicleHelpers';
+import { DEFAULT_VEHICLE_FORM_DATA, toVehicleInput } from '../settings/vehicles/vehicleHelpers';
 
 type OnboardingStep3VehicleProps = {
   onBack: () => void;
   onContinue: () => Promise<void>;
-};
-
-type Step3State = VehicleFormData & {
-  isLoading: boolean;
-  error: string;
-};
-
-const DEFAULT_STATE: Step3State = {
-  ...DEFAULT_VEHICLE_FORM_DATA,
-  isLoading: false,
-  error: ''
 };
 
 export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
@@ -32,44 +18,14 @@ export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
   const { activeVehicles } = useVehiclesAndLocations();
   // Taken once, so saving a vehicle here doesn't swap the form for the "ready" view before moving on
   const [vehicles] = useState(activeVehicles);
-  const [formState, setFormState] = useImmerState<Step3State>(DEFAULT_STATE);
+  const form = useAddEditForm({
+    initialValues: DEFAULT_VEHICLE_FORM_DATA,
+    save: (values) => createVehicle(toVehicleInput(values)),
+    onSaved: props.onContinue
+  });
 
   const hasVehicles = vehicles && vehicles.length > 0;
-
-  const handleFieldChange = (field: keyof VehicleFormData, value: string) => {
-    setFormState((draft) => {
-      draft[field] = value;
-      draft.error = '';
-    });
-  };
-
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    setFormState((draft) => {
-      draft.isLoading = true;
-      draft.error = '';
-    });
-
-    const vehicleInput = {
-      year: parseInt(formState.year, 10),
-      make: formState.make.trim(),
-      model: formState.model.trim(),
-      name: formState.name.trim() || undefined,
-      icon: '🚗'
-    };
-    const result = await createVehicle(vehicleInput);
-
-    if (!result.success) {
-      setFormState((draft) => {
-        draft.error = result.error || 'Failed to create vehicle';
-        draft.isLoading = false;
-      });
-      return;
-    }
-
-    await props.onContinue();
-  };
+  const isSaving = form.status === 'saving';
 
   // todo - DRY this up
   if (hasVehicles) {
@@ -121,20 +77,20 @@ export function OnboardingStep3Vehicle(props: OnboardingStep3VehicleProps) {
 
       <VehicleForm
         id="onboarding-vehicle-form"
-        formData={formState}
-        onChange={handleFieldChange}
-        onSubmit={handleSubmit}
-        isLoading={formState.isLoading}
-        error={formState.error}
+        formData={form.values}
+        onChange={form.handleChange}
+        onSubmit={form.handleSubmit}
+        isLoading={isSaving}
+        error={form.error}
       />
 
       <FormFooter>
         <OnboardingNavigationButtons
           onBack={props.onBack}
-          continueLabel={formState.isLoading ? 'Saving...' : 'Create Vehicle'}
+          continueLabel={isSaving ? 'Saving...' : 'Create Vehicle'}
           type="submit"
           form="onboarding-vehicle-form"
-          disabled={formState.isLoading}
+          disabled={isSaving}
         />
       </FormFooter>
     </div>

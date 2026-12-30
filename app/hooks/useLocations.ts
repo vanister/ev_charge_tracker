@@ -1,10 +1,8 @@
 import { useCallback } from 'react';
 import { useDatabase } from './useDatabase';
-import type { ActiveState, LocationRecord } from '../data/data-types';
+import type { LocationRecord } from '../data/data-types';
 import { success, failure } from '../../shared/resultUtils';
 import type { Result } from '../../shared/result-types';
-import { generateId } from '../utilities/dataUtils';
-import type { NewLocation } from '../pages/settings/locationHelpers';
 
 type UpdateLocation = Partial<Omit<LocationRecord, 'id' | 'createdAt'>>;
 
@@ -21,30 +19,6 @@ export function useLocations() {
       } catch (err) {
         console.error('Failed to get location:', err);
         const result = failure('Failed to load location');
-
-        return result;
-      }
-    },
-    [db]
-  );
-
-  const createLocation = useCallback(
-    async (loc: NewLocation): Promise<Result<LocationRecord>> => {
-      const location: LocationRecord = {
-        ...loc,
-        id: generateId(),
-        createdAt: Date.now(),
-        isActive: 1 as ActiveState
-      };
-
-      try {
-        await db.locations.add(location);
-        const result = success(location);
-
-        return result;
-      } catch (err) {
-        console.error('Failed to create location:', err);
-        const result = failure('Failed to create location');
 
         return result;
       }
@@ -107,7 +81,6 @@ export function useLocations() {
 
   const locationsApi = {
     getLocation,
-    createLocation,
     updateLocation,
     deleteLocation
   };
