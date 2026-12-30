@@ -1,21 +1,37 @@
 import type { LocationRecord } from '../../data/data-types';
 import { LOCATION_COLOR_HEX } from '../../constants';
+import type { IconName } from '../../types/shared-types';
 
-export type LocationFormData = {
-  name: string;
-  icon: string;
-  color: string;
-  defaultRate: string;
-};
-
-export const DEFAULT_LOCATION_FORM_DATA: LocationFormData = {
+export const DEFAULT_LOCATION_FORM_DATA = {
   name: '',
-  icon: 'map-pin',
-  color: LOCATION_COLOR_HEX.blue,
+  icon: '',
+  color: '',
   defaultRate: ''
 };
 
-export type NewLocation = Omit<LocationRecord, 'id' | 'createdAt' | 'isActive'>;
+export type LocationFormData = typeof DEFAULT_LOCATION_FORM_DATA;
+
+export function toLocationForm(location: LocationRecord): LocationFormData {
+  const form = {
+    name: location.name,
+    icon: location.icon,
+    color: migrateColorToHex(location.color),
+    defaultRate: `${location.defaultRate}`
+  };
+
+  return form;
+}
+
+export function toLocationInput(form: LocationFormData) {
+  const input = {
+    name: form.name.trim(),
+    icon: form.icon as IconName,
+    color: migrateColorToHex(form.color),
+    defaultRate: +form.defaultRate
+  };
+
+  return input;
+}
 
 // @deprecated Named colors are no longer used; this map exists only to migrate legacy data on save.
 // The retired 'teal' name maps to the current blue, since teal is no longer part of the palette.

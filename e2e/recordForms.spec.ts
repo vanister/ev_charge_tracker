@@ -99,6 +99,23 @@ test.describe('record forms', () => {
 
     expect(saved).toMatchObject({ costCents: 500, gasPriceCents: 350 });
   });
+
+  test('keeps the battery capacity typed during onboarding', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Get Started' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Year').fill('2024');
+    await page.getByLabel('Make').fill('Ford');
+    await page.getByLabel('Model').fill('Mach-E');
+    await page.getByLabel('Battery Capacity (kWh)').fill('91');
+    await page.getByRole('button', { name: 'Create Vehicle' }).click();
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page).toHaveURL(/:\d+\/(\?|$)/);
+
+    const [vehicle] = await readRecords(page, 'vehicles');
+
+    expect(vehicle).toMatchObject({ model: 'Mach-E', batteryCapacity: 91 });
+  });
 });
 
 async function readRecords<TStore extends keyof RecordsByStore>(
