@@ -1,10 +1,3 @@
-export type SessionFormData = {
-  vehicleId: string;
-  locationId: string;
-  energyKwh: string;
-  ratePerKwh: string;
-  gasPriceStr: string;
-  chargedAt: string;
-  notes: string;
-  odometerStr: string;
-};
+import type { DEFAULT_SESSION_FORM_DATA } from './sessionFormHelpers';
+
+export type SessionFormData = typeof DEFAULT_SESSION_FORM_DATA;
