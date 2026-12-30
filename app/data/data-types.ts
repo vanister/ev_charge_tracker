@@ -22,6 +22,11 @@ export type ProviderConfigRecord = z.infer<typeof ProviderConfigRecordSchema>;
 export type OAuthTokensRecord = z.infer<typeof OAuthTokensRecordSchema>;
 export type MaintenanceRecord = z.infer<typeof MaintenanceRecordSchema>;
 
+export type CreateVehicleInput = Omit<VehicleRecord, 'id' | 'createdAt' | 'isActive'>;
+export type UpdateVehicleInput = Partial<Omit<VehicleRecord, 'id' | 'createdAt'>>;
+// Cost is derived from energy and rate on save
+export type CreateSessionInput = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
+
 // Every vehicle and location, including soft-deleted ones, so old sessions and records keep their names
 export type VehiclesAndLocations = {
   vehicles: VehicleRecord[];

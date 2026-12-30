@@ -8,7 +8,7 @@ import type {
   SettingsRecord,
   VehicleRecord
 } from '../data/data-types';
-import type { BackupFile } from '../pages/settings/settings-types';
+import type { BackupFile } from '../data/backup-schema';
 import { BACKUP_FILE_VERSION } from '../data/constants';
 import { BackupFileSchema } from '../data/backup-schema';
 import {
@@ -156,7 +156,7 @@ function validateBackup(parsed: unknown): Result<BackupFile> {
     return failure(`Invalid backup file at "${field}": ${firstIssue.message}`);
   }
 
-  const validated = success(result.data as BackupFile);
+  const validated = success(result.data);
 
   return validated;
 }

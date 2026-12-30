@@ -23,3 +23,5 @@ export const BackupFileSchema = z.object({
   deviceId: z.string().optional(),
   data: z.array(StoreExportSchema).min(4)
 });
+
+export type BackupFile = z.infer<typeof BackupFileSchema>;

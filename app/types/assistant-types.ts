@@ -1,15 +1,17 @@
 import type { FindSessions, SessionResponse } from '../../shared/assistant-tools';
 import type { AssistantArea, Turn } from '../../shared/assistant-types';
-import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type {
+  ChargingSessionRecord,
+  CreateSessionInput,
+  LocationRecord,
+  VehicleRecord
+} from '../data/data-types';
 import type { UserPreferences } from './preference-types';
 import type { DateTimeFormatPrefs } from './shared-types';
 
 export type AssistantPanelSize = 'half' | 'full';
 
-// Every field the session form has; cost is derived on save
-export type ResolvedSession = Omit<ChargingSessionRecord, 'id' | 'costCents'>;
-
-export type SessionField = keyof ResolvedSession;
+export type SessionField = keyof CreateSessionInput;
 
 export type ProposalRow = {
   label: string;
@@ -21,7 +23,7 @@ export type ProposalRow = {
 export type SessionProposal = {
   // Set for an update, missing for a new session
   sessionId?: string;
-  session: ResolvedSession;
+  session: CreateSessionInput;
   rows: ProposalRow[];
   // The app's note on the fields it filled in, kept apart so a model lead-in never replaces it
   callout?: string;

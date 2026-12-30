@@ -8,12 +8,16 @@ import {
   SHORT_ID_LENGTH,
   type ProposeSession
 } from '../../shared/assistant-tools';
-import type { ChargingSessionRecord, LocationRecord, VehicleRecord } from '../data/data-types';
+import type {
+  ChargingSessionRecord,
+  LocationRecord,
+  VehicleRecord,
+  CreateSessionInput
+} from '../data/data-types';
 import type {
   ProposalRow,
   AssistantData,
   AssistantMessage,
-  ResolvedSession,
   SessionField
 } from '../types/assistant-types';
 import { formatDateTime, formatWeekday, timestampToDatetimeLocal } from '../utilities/dateUtils';
@@ -132,7 +136,7 @@ export function resolveProposal(
   }
 
   const location = data.locations.find((candidate) => candidate.id === locationId);
-  const session: ResolvedSession = {
+  const session: CreateSessionInput = {
     vehicleId,
     locationId,
     energyKwh,
@@ -205,7 +209,7 @@ export function askWhich(label: string, names: string[]): AssistantMessage {
 
 function toCardMessage(
   sessionId: string | undefined,
-  session: ResolvedSession,
+  session: CreateSessionInput,
   defaulted: Defaulted,
   data: AssistantData
 ): AssistantMessage {

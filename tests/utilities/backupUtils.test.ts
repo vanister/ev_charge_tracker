@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { ChargingSessionRecord, EvChargTrackerDb } from '../../app/data/data-types';
-import type { BackupFile } from '../../app/pages/settings/settings-types';
+import type { BackupFile } from '../../app/data/backup-schema';
 import {
   exportBackup,
   isBackupOverdue,
