@@ -38,7 +38,7 @@ export function SessionDetails() {
     return values;
   };
 
-  // A new session starts on the last used vehicle and location, unless they were deleted since
+  // A new session starts on the last used vehicle and location, unless that vehicle was deleted since
   const loadNew = async () => {
     const settings = await getSettings();
     const gasPriceCents =
