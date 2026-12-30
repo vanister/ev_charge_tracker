@@ -3,6 +3,7 @@ import type {
   ChargingSessionRecord,
   LocationRecord,
   MaintenanceRecord,
+  SettingsRecord,
   VehicleRecord
 } from '../app/data/data-types';
 import { seedData, TEST_VEHICLE_ID } from './e2eFixtures';
@@ -12,6 +13,7 @@ type RecordsByStore = {
   locations: LocationRecord;
   sessions: ChargingSessionRecord;
   maintenanceRecords: MaintenanceRecord;
+  settings: SettingsRecord;
 };
 
 // The forms convert what was typed before saving, so these check the stored records and not only
@@ -27,7 +29,7 @@ test.describe('record forms', () => {
     await page.getByLabel('Battery Capacity (kWh)').fill('91');
     await page.getByLabel('Range (mi)').fill('290');
     await page.getByRole('button', { name: 'Add Vehicle' }).click();
-    await expect(page).toHaveURL(/\/settings/);
+    await expect(page).toHaveURL(/\/settings#vehicles$/);
 
     const added = (await readRecords(page, 'vehicles')).find((v) => v.model === 'Mach-E');
 
@@ -36,7 +38,7 @@ test.describe('record forms', () => {
     await page.goto(`/settings/vehicles/${added!.id}/edit`);
     await page.getByLabel('Range (mi)').fill('300');
     await page.getByRole('button', { name: 'Save Changes' }).click();
-    await expect(page).toHaveURL(/\/settings/);
+    await expect(page).toHaveURL(/\/settings#vehicles$/);
 
     const edited = (await readRecords(page, 'vehicles')).find((v) => v.id === added!.id);
 
@@ -55,6 +57,18 @@ test.describe('record forms', () => {
     const saved = (await readRecords(page, 'locations')).find((l) => l.id === 'loc-home');
 
     expect(saved).toEqual({ ...original, defaultRate: 0.125 });
+  });
+
+  test('saves the gas price typed in dollars as cents', async ({ page }) => {
+    await seedData(page, []);
+    await page.goto('/settings/gas-comparison/edit');
+    await page.getByLabel('Average Gas Price ($/gal)').fill('3.99');
+    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    const [settings] = await readRecords(page, 'settings');
+
+    expect(settings).toMatchObject({ gasPriceCents: 399 });
   });
 
   test('adds a maintenance record and saves an edit to its cost', async ({ page }) => {

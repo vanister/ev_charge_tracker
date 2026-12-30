@@ -34,6 +34,8 @@ export function OnboardingStep4GasComparison(props: OnboardingStep4GasComparison
   });
 
   const isSaving = form.status === 'saving';
+  // The form is on screen while it loads, and submitting then would race the loaded values
+  const isBusy = form.status !== 'ready';
 
   return (
     <div>
@@ -47,7 +49,7 @@ export function OnboardingStep4GasComparison(props: OnboardingStep4GasComparison
         formData={form.values}
         onChange={form.handleChange}
         onSubmit={form.handleSubmit}
-        isLoading={isSaving}
+        isLoading={isBusy}
         error={form.error}
       />
 
@@ -57,7 +59,7 @@ export function OnboardingStep4GasComparison(props: OnboardingStep4GasComparison
           continueLabel={isSaving ? 'Saving...' : 'Finish'}
           type="submit"
           form="onboarding-gas-comparison-form"
-          disabled={isSaving}
+          disabled={isBusy}
         />
       </FormFooter>
     </div>

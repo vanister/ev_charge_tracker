@@ -125,7 +125,7 @@ export function MyComponent(props: MyComponentProps) {
 - `React.FormEvent` is deprecated — use `React.SubmitEvent<T>` for form submit handlers
 - `FormFooter` for form action buttons
 - Toasts via `useToast().showToast()` for mutation feedback
-- Detail pages handle both create and edit — `:id` param presence determines mode
+- Detail pages handle both create and edit where the record can be created — `:id` param presence determines mode
 
 ### Versioning
 
