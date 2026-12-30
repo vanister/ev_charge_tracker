@@ -36,4 +36,15 @@ describe('mergePreferences', () => {
     expect(merged.dashboardFilterVehicleId).toBe('v1');
     expect(merged.sessionsFilterVehicleId).toBe('v2');
   });
+
+  it('does not throw when storage is full, so a record already saved is not left hanging', () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      }
+    } as unknown as Storage;
+
+    expect(() => mergePreferences({ lastVehicleId: 'v1' }, storage)).not.toThrow();
+  });
 });

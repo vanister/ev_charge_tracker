@@ -22,7 +22,12 @@ export function readPreferences(storage: Storage = localStorage): UserPreference
 }
 
 export function writePreferences(prefs: UserPreferences, storage: Storage = localStorage): void {
-  storage.setItem(USER_PREFERENCES_STORAGE_KEY, JSON.stringify(prefs));
+  // Full or blocked storage only loses the preference, it must not fail a save that already happened
+  try {
+    storage.setItem(USER_PREFERENCES_STORAGE_KEY, JSON.stringify(prefs));
+  } catch (err) {
+    console.error('Failed to save preferences:', err);
+  }
 }
 
 // Merges into a fresh read so one page's stale copy can't overwrite keys another page saved
